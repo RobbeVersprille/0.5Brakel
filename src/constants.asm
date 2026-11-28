@@ -23,6 +23,16 @@ SCREEN_HEIGHT = $1E
 ATTR_DIM = 2
 
 ;; ==============================================
+;;  OAM SLOT MAP (oam_copy: 4 bytes per sprite)
+;; ==============================================
+
+OAM_SLOT_SIZE = 4                                ; bytes per sprite: y, tile, attributes, x
+OAM_CURSOR = $00                                 ; sprite 0: the cursor (lowest index = drawn in front of the others)
+
+OAM_ITEMS_START = $9C                            ; sprite 37: first item (lowest index = drawn in front of the others)
+; => first 7 positions reserved for the cursor, following 32 positions reserved for the workers (might be wrong, but this is how I remember it)
+
+;; ==============================================
 ;;  FACTORY CONSTANTS
 ;; ==============================================
 
