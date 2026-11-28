@@ -69,14 +69,32 @@ COST_BYTES = 3
 
 DEBUG_COIN_AMOUNT = 50 ; amount of money given by the debug
 
-COST_DEPOSIT = 10
-COST_CONVEYOR = 2
-COST_AREA_SELECT = 5
-COST_FACTORY = 50
-COST_REFINERY = 100
-COST_COLLECTION = 10
-COST_WORKER = 0
-COST_DESTROY = 0
+;; ==============================================
+;;  COST CONSTANTS
+;; ==============================================
+COST_DEPOSIT_BYTE1 = 10
+COST_DEPOSIT_BYTE2 = 00     ; Value = 10
+
+COST_CONVEYOR_BYTE1 = 02
+COST_CONVEYOR_BYTE2 = 00    ; Value = 2
+
+COST_AREA_SELECT_BYTE1 = 05
+COST_AREA_SELECT_BYTE2 = 00 ; Value = 5
+
+COST_FACTORY_BYTE1 = 50    
+COST_FACTORY_BYTE2 = 00     ; Value = 50
+
+COST_REFINERY_BYTE1 = 00   
+COST_REFINERY_BYTE2 = 01    ; Value = 100
+
+COST_COLLECTION_BYTE1 = 10
+COST_COLLECTION_BYTE2 = 00  ; Value = 10
+
+COST_WORKER_BYTE1 = 00    
+COST_WORKER_BYTE2 = 00      ; Value = 0
+
+COST_DESTROY_BYTE1 = 00
+COST_DESTROY_BYTE2 = 00     ; Value = 0
 
 
 ;; ==============================================

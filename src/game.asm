@@ -19,7 +19,9 @@
 .import PaletteData ; import the pallete data from chr.asm
 .import InitOamData, TransferOamData, oam_copy ; importing the OAMDMA logic
 .import InitMoney, InitNumbers, AddMoney, SubMoney
-.import ShowHud, InitHud, SelectableItemTable
+.import cost
+.import ShowHud, InitHud, UpdateItemAmount, ShowCost, HideCost
+.import SelectableItemTable
 .import InitText
 
 .setcpu "6502"
@@ -634,7 +636,7 @@ attributeLoop:
     ; A-BUTTON CODE HOLD:
 
     LDA old_buttons     ; Load old button input
-    AND #A_BUTTON      ; Isolate bit 7, A-Button
+    AND #A_BUTTON       ; Isolate bit 7, A-Button
     BNE checkB          ; If A was pressed, skip new A-Button press code and check B-Button
 
     ; A-BUTTON CODE NEW PRESS:
@@ -695,31 +697,32 @@ checkB:                            ; Checks B button
 
 
 checkSelect:                       ; Checks SELECT button
-    LDA buttons         ; Load button input
-    AND #SELECT_BUTTON  ; Isolate bit 5, SELECT-Button
+    LDA buttons              ; Load button input
+    AND #SELECT_BUTTON       ; Isolate bit 5, SELECT-Button
     BEQ checkBuildState      ; If SELECT not pressed, skip SELECT-Button code and check build state
 
     ; SELECT-BUTTON CODE HOLD:
 
-    LDA old_buttons     ; Load old button input
-    AND #SELECT_BUTTON  ; Isolate bit 5, SELECT-Button
+    LDA old_buttons          ; Load old button input
+    AND #SELECT_BUTTON       ; Isolate bit 5, SELECT-Button
     BNE checkBuildState      ; If SELECT was pressed, skip new SELECT-Button press code and check build state
 
     ; SELECT-BUTTON CODE NEW PRESS:
 
     ; Toggle build flag
-    LDA flags        ; Load flags
-    EOR #BUILD_MENU_FLAG  ; Flip bit 1 (Build flag)
+    LDA flags                       ; Load flags
+    EOR #BUILD_MENU_FLAG            ; Flip bit 1 (Build flag)
     AND #(IS_BUILDING_FLAG ^ $FF)   ; disable is building flag 
-    STA flags        ; Save new state
-    LDA #DEPOSIT_STATE ; Set cursor to deposit
-    STA selected_building_mode ; Store the new flag 
+    STA flags                       ; Save new state
+    
+    LDA #DEPOSIT_STATE              ; Set cursor to deposit
+    STA selected_building_mode      ; Store the new flag 
     JSR ResetCursorPos
 
-    ;; Sound code for in death
-    JSR famistudio_music_stop ; kill the background music
-    LDA #SFX_DEATH            ; Load the SFX index
-    JSR play_sfx              ; Uses A to know witch SFX to play
+    ; ;; Sound code for in death
+    ; JSR famistudio_music_stop ; kill the background music
+    ; LDA #SFX_DEATH            ; Load the SFX index
+    ; JSR play_sfx              ; Uses A to know witch SFX to play
     
 checkBuildState:                        ; Checks the build state before continueing with the D-pad checks if in build mode skip the D-PAD checks here
     LDA flags
@@ -902,17 +905,34 @@ nmi:                               ; NMI INTERUPT
 
     JSR TransferOamData         ; Transfer the OAM_Copy to the PPU
     
-    ;LDA buttons
-    ;AND #A_BUTTON
-    ;BEQ SkipHudUpdate           ; A was not pressed
+    ; LDA buttons
+    ; AND #A_BUTTON
+    ; BEQ SkipHudUpdate           ; A was not pressed
 
-    ;LDA selected_building_mode
-    ;CMP #DEBUG_COIN_STATE
-    ;BNE SkipHudUpdate
+    ; ;LDA selected_building_mode
+    ; ;CMP #DEBUG_COIN_STATE
+    ; ;BNE SkipHudUpdate
 
-    ;JSR ShowHud
+    ; ;JSR ShowHud
+    LDA buttons
+    AND #SELECT_BUTTON
+    BEQ SkipHudUpdate           ; SELECT was not pressed
 
-    ; SkipHudUpdate:
+    LDA flags
+    AND #BUILD_MENU_FLAG
+    BNE displayCost
+
+    JSR HideCost
+    JMP endCostDisplay
+    displayCost:
+        LDA #10
+        STA cost
+        JSR ShowCost
+    endCostDisplay:
+
+    SkipHudUpdate:
+
+    
 
 
     JSR HandleBuild             ; Handles the building of selected item
