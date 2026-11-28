@@ -18,9 +18,9 @@
 
 .import PaletteData ; import the pallete data from chr.asm
 .import InitOamData, TransferOamData, oam_copy ; importing the OAMDMA logic
-.import InitMoney, InitNumbers, AddMoney, SubMoney
-.import ShowHud, InitHud, SelectableItemTable, UpdateItemAmount
-.import InitText, cost, AddMoney, SubMoney, ShowCost, HideCost
+.import InitMoney, InitNumbers
+.import ShowHud, InitHud, SelectableItemTable
+.import InitText
 
 .setcpu "6502"
 
@@ -886,7 +886,7 @@ nmi:                               ; NMI INTERUPT
 
     JSR TransferOamData         ; Transfer the OAM_Copy to the PPU
     JSR HandleBuild             ; Handles the building of selected item
-    
+
     JSR ConveyorUpload          ; palette writes, returns PPUCTRL bit 4 in A
     ORA #%10000000              ; PPUCTRL bit 7: keep NMI enabled (OR in your other PPUCTRL bits)
     STA PPU_CTRL                ; must come after the palette writes
