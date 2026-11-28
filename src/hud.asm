@@ -13,6 +13,20 @@
 ;;  Draws the hud at the bottom of the screen
 ;;  registers used: A, X, Y
 
+;; UpdateItemAmount
+;;  updates the value of a HUD item displayed on the HUD
+;;  @param A: hud item type
+;;  registers used: A, X, Y
+
+;; ShowCost
+;;  shows the cost of the currently selected item
+;;  @param cost: the cost that needs to be displayed
+;;  registers used: A, X, Y
+
+;; HideCost
+;;  hides the cost amount
+;;  registers used: A, X
+
 ;; ---------------- TABLES --------------------------------
 ;; SelectableItemTable: contains all HUD items that are selectable by the cursor (related: SELECTABLE_ITEM_AMOUNT)
 
@@ -21,11 +35,12 @@
 .include "constants.asm"
 .include "macros.asm"
 
-.export ShowHud, InitHud
+.export ShowHud, InitHud, UpdateItemAmount, ShowCost, HideCost
 .export SelectableItemTable
 
-.import money, number, number_size
-.import ConvertNumberToDecimal
+.importzp string_ptr
+.import money, cost, number, number_size, string_size
+.import ConvertNumberToDecimal, DrawText
 
 ;; ========================================================
 ;;  LOCAL HUD CONSTANTS
@@ -48,10 +63,12 @@ HUD_ATTRIBUTE_HEIGHT = (HUD_HEIGHT / ATTR_DIM) + 2
 
 .segment "BSS"
     WORKERS_SIZE = 1
-    Workers:  .res WORKERS_SIZE     ; reserve 1 byte for the amount of Workers
+    workers:  .res WORKERS_SIZE     ; reserve 1 byte for the amount of workers
 
     FOOD_SIZE = 1
     food:       .res FOOD_SIZE      ; reserve 1 byte for the amount of food
+
+    temp:   .res 1
 .segment "CODE"
 
 .proc InitHud
@@ -60,7 +77,7 @@ HUD_ATTRIBUTE_HEIGHT = (HUD_HEIGHT / ATTR_DIM) + 2
     STA food
 
     LDA #69
-    STA Workers
+    STA workers
 
     RTS
 
@@ -254,7 +271,11 @@ end:
 ;; registers used: A, X, Y
 .proc DrawSegments
     LDX number_size ; byte index in reverse to get highest byte first
-
+    
+    TXA         ; transfer amount of bytes to draw to A
+    ASL         ; *2 since you need the amount in nibbles
+    STA temp    ; store this in temporary variable as the amount of blank tiles to draw at the end of the subroutine
+    
     ;; check when the drawing needs to start (first nonzero segment)
 findFirstSegment:
     DEX                     ; decrement current byte index
@@ -263,8 +284,9 @@ findFirstSegment:
     ;; since entire value is 0, only draw 1 tile with zero
     LDA #NUMBER_TILE_0  ; load first number tile into A
     STA PPU_DATA        ; store first number tile in nametable
+    DEC temp            ; decrement the temp variable containing amount of blank tiles to load at the end
 
-    RTS ; return since the byte index is not valid anymore
+    JMP fillWithBlanks  ; go to the end since the byte index is not valid anymore
 
 checkByteSegments:
     LDA number, X   ; load first 2 segments into A
@@ -281,12 +303,13 @@ checkByteSegments:
 drawUnalignedSegment:
     TYA ; reload original byte int A
 
-    CLC             ; clear carry so it doesnt interfere
-    ADC #NUMBER_TILE_0 ; add the first number tile index to the segment
-    STA PPU_DATA     ; store number tile into nametable
-    
-    DEX     ; decrement byte index
-    BMI end ; if byte index < 0, go to end of subroutine
+    CLC                 ; clear carry so it doesnt interfere
+    ADC #NUMBER_TILE_0  ; add the first number tile index to the segment
+    STA PPU_DATA        ; store number tile into nametable
+    DEC temp            ; decrement the amount of blank tiles to load at the end of subroutine
+
+    DEX                 ; decrement byte index
+    BMI fillWithBlanks  ; if byte index < 0, go to end of subroutine
 
     ;; start drawing at current byte index
 drawLoop:
@@ -302,6 +325,7 @@ drawLoop:
     CLC                 ; clear carry
     ADC #NUMBER_TILE_0  ; add index of first number tile
     STA PPU_DATA        ; store number tile into nametable
+    DEC temp            ; decrement amount of blank tiles to load at the end of subroutine
 
     TYA         ; reload segment byte into A
     AND #$0F    ; only keep the low byte
@@ -309,13 +333,68 @@ drawLoop:
     CLC                 ; clear carry
     ADC #NUMBER_TILE_0  ; add index of number tile into nametable
     STA PPU_DATA        ; store number tile into nametable
-    
+    DEC temp            ; decrement amount of blank tile to load at the end of the subroutine
+
     DEX                 ; decrement current byte index
     BPL drawLoop        ; keep drawing bytes while byte index >= 0
+
+fillWithBlanks:
+    LDX temp            ; fill amount of tile to fill with blank in X
+    BEQ end             ; if the temp variable was 0, jump to the end
+    LDA #EMPTY_HUD_TILE ; load blank tile in A
+
+@loop:
+    STA PPU_DATA    ; load blank tile in nametable
+    DEX             ; decrement amount of tile to blank out
+    BNE @loop       ; while amount of tiles to blank hasnt reached 0, keep blanking out tiles
 
 end:
     RTS
 
+.endproc
+
+;; updates the value of a HUD item displayed on the HUD
+;; @param A: hud item type
+;; registers used: A, X, Y
+.proc UpdateItemAmount
+    TAY ; keep type in y
+
+setPPUAddr:
+    STA temp    ; store type in temp (needs to be variable to be able to do arithmetic with A)
+
+    ;; multiply type by 3 to get ItemTable index
+    ASL         ; shift left => A *= 2
+    CLC         ; clear carry for addition
+    ADC temp    ; add the type value to the doubled value => (index * 2) + index = index * 3 
+    
+    TAX         ; transfer byte index to X
+
+    ;; set address
+    LDA ItemTable, X        ; load byte of item into a
+    ADC #<HUD_POS_NAMETABLE ; add low byte of nametable pos with nametable offset
+    TAX                     ; transfer low byte to X to store
+    LDA #>HUD_POS_NAMETABLE ; load high byte of nametable pos
+    ADC #$00                ; add carry of previous addition
+
+    STA PPU_ADDR    ; store high byte into ppuaddr
+    INX             ; increment lower byte since first byte would be pos of the icon
+    TXA             ; transfer low byte stored in X to A
+    STA PPU_ADDR    ; store low byte into ppuaddr
+
+checkWorker:
+    CPY #WORKER_AMOUNT_ITEM
+    BNE checkMoney
+    JMP DrawWorkerAmount
+checkMoney:
+    CPY #MONEY_AMOUNT_ITEM
+    BNE checkFood
+    JMP DrawMoneyAmount
+checkFood:
+    CPY #FOOD_AMOUNT_ITEM
+    BNE end
+    JMP DrawFoodAmount
+end:
+    RTS
 .endproc
 
 ;; helper function that fills the number variable in numbers.asm
@@ -323,8 +402,8 @@ end:
 ;; registers used: A, X, Y
 .proc DrawWorkerAmount
     ;; setup worker variable in numbers for decimal display
-    FillBinaryNumber Workers, WORKERS_SIZE      ; macro that fills number and number_size variables with arguments
-    JSR ConvertNumberToDecimal                      ; call function to convert loaded values into decimal repr
+    FillBinaryNumber workers, WORKERS_SIZE  ; macro that fills number and number_size variables with arguments
+    JSR ConvertNumberToDecimal              ; call function to convert loaded values into decimal repr
 
     ;; dont JSR since DrawSegments will RTS so you skip A JSR and a RTS
     JMP DrawSegments
@@ -352,6 +431,59 @@ end:
     
     ;; dont JSR since DrawSegments will RTS so you skip A JSR and a RTS
     JMP DrawSegments                    ; draw money segments
+.endproc
+
+;; shows the cost of the currently selected item
+;; @param cost: the cost that needs to be displayed
+;; registers used: A, X, Y
+.proc ShowCost
+    ;; setup ppu_addr
+    LDA #>SHOW_COST_POS
+    STA PPU_ADDR
+    LDA #<SHOW_COST_POS
+    STA PPU_ADDR
+
+    ;; load address of string into string ptr
+    LDA #<show_cost_str ; load lower byte of address
+    STA string_ptr      ; store lower byte in string ptr to draw
+    LDA #>show_cost_str ; load high byte of address
+    STA string_ptr + 1  ; store high byte in string ptr to draw
+
+    ;; store string size for drawing
+    LDA #SHOW_COST_STR_LENGTH   ; load size of string
+    STA string_size             ; store in string_size
+
+drawTotal:
+    JSR DrawText    ; draw cost text
+
+    ;; draw cost value
+    FillBinaryNumber cost, COST_BYTES   ; fill number variable with cost
+    JSR ConvertNumberToDecimal          ; convert number variable to decimal
+    JMP DrawSegments                    ; draw cost in number variable
+
+    ; RTS => not necessary as JMP DrawSegments will RTS out of this subroutine
+
+.endproc
+
+;; hides the cost amount
+;; registers used: A, X
+.proc HideCost
+    ;; set ppu_addr
+    LDA #>SHOW_COST_POS
+    STA PPU_ADDR
+    LDA #<SHOW_COST_POS
+    STA PPU_ADDR
+
+    LDA #EMPTY_HUD_TILE     ; load tile to overwrite show cost with
+    LDX #SHOW_COST_LENGTH   ; load amount of tiles to overwrite
+
+@loop:
+    STA PPU_DATA    ; write empty tile to nametable
+    DEX             ; decrement amount of tiles to write
+    BNE @loop        ; if amount of tiles didnt reach 0, keep looping
+
+    RTS
+
 .endproc
 
 ;; Item table stores positions of hud items
@@ -383,3 +515,12 @@ SelectableItemTable:
 
     .byte ((5 << 5) | 30), COIN_TILE, $FF    ; reserved for money debug item
 ItemTableEnd:
+
+;; data corresponding to cost displaying on the hud, used in ShowCost, Hidecost
+SHOW_COST_POS = $238E                                       ; start position to draw in nametable
+SHOW_COST_LENGTH = SHOW_COST_STR_LENGTH + (COST_BYTES * 2)  ; max amount of bytes the total text can take up (string length + max amount of segments in cost)
+
+;; variable containing text for showing the cost
+SHOW_COST_STR_LENGTH = show_cost_str_end - show_cost_str
+show_cost_str:      .byte "cost:"
+show_cost_str_end:
