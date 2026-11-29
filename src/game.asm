@@ -562,7 +562,7 @@ attributeLoop:
         RTS
 .endproc
 
-.proc UpdateCostDisplay                ; Set cost for the currently selected build item
+.proc UpdateCostDisplay            ; Set cost for the currently selected build item
     LDA selected_building_mode
 
     CMP #DEPOSIT_STATE
@@ -573,7 +573,7 @@ attributeLoop:
     STA cost + 1
     RTS
 
-@conveyor:
+    @conveyor:
     CMP #CONVEYOR_STATE
     BNE @areaSelect
     LDA #COST_CONVEYOR_BYTE1
@@ -582,7 +582,7 @@ attributeLoop:
     STA cost + 1
     RTS
 
-@areaSelect:
+    @areaSelect:
     CMP #AREA_SELECT_STATE
     BNE @factory
     LDA #COST_AREA_SELECT_BYTE1
@@ -591,7 +591,7 @@ attributeLoop:
     STA cost + 1
     RTS
 
-@factory:
+    @factory:
     CMP #FACTORY_STATE
     BNE @refinery
     LDA #COST_FACTORY_BYTE1
@@ -600,7 +600,7 @@ attributeLoop:
     STA cost + 1
     RTS
 
-@refinery:
+    @refinery:
     CMP #REFINERY_STATE
     BNE @collection
     LDA #COST_REFINERY_BYTE1
@@ -609,16 +609,16 @@ attributeLoop:
     STA cost + 1
     RTS
 
-@collection:
+    @collection:
     CMP #COLLECTION_STATE
-    BNE @people
+    BNE @worker
     LDA #COST_COLLECTION_BYTE1
     STA cost
     LDA #COST_COLLECTION_BYTE2
     STA cost + 1
     RTS
 
-@people:
+    @worker:
     CMP #WORKER_STATE
     BNE @destroy
     LDA #COST_WORKER_BYTE1
@@ -627,18 +627,21 @@ attributeLoop:
     STA cost + 1
     RTS
 
-@destroy:
+    @destroy:
     CMP #DESTROY_STATE
-    BNE @done                      ; DEBUG_COIN_STATE (and anything else): leave cost unchanged
+    BNE @done                   
     LDA #COST_DESTROY_BYTE1
     STA cost
     LDA #COST_DESTROY_BYTE2
     STA cost + 1
+    RTS
 
-@done:
+    @done:                          ; Items with no cost set cost to 0 (TODO check if other things should have no cost)
+    LDA #0
+    STA cost
+    STA cost + 1
     RTS
 .endproc
-
 
 .proc Rotate                       ; Rotate logic
     LDA selected_building_mode
@@ -981,19 +984,19 @@ SkipBuild:
 .endproc
 
 
-.proc HandleCostDisplay
+.proc HandleCostDisplay            ; Determens wheter the cost should be displayed or not
     LDA flags
     AND #BUILD_MENU_FLAG
-    BEQ unDisplayCost
+    BEQ unDisplayCost              ; Not in build menu mode so hide the cost
 
     LDA selected_building_mode
     CMP #DEBUG_COIN_STATE
-    BEQ unDisplayCost
+    BEQ unDisplayCost              ; Debug coin is selected so hide the cost 
 
-    JSR ShowCost                ; Show the cost (cost gets set outside of NMI)
+    JSR ShowCost                   ; Show the cost (cost value gets set outside of NMI)
     RTS
     
-    unDisplayCost:              ; Hide the cost (no longer in Menu or on debug item)
+    unDisplayCost:                 ; Hide the cost (no longer in Menu or on debug item)
         JSR HideCost
         RTS
 .endproc
