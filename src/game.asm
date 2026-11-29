@@ -23,6 +23,7 @@
 .import InitOamData, TransferOamData, oam_copy ; importing the OAMDMA logic
 .import InitMoney, InitNumbers
 .import ShowHud, InitHud, SelectableItemTable
+.import InitText
 
 .setcpu "6502"
 
@@ -142,6 +143,7 @@ clearOam:
     JSR InitRefinery
     JSR InitMoney
     JSR InitNumbers
+    JSR InitText
 
     ;; code from the book
     LDA #1

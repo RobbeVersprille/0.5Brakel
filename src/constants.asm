@@ -71,11 +71,29 @@ HUD_HEIGHT  = 7
 HUD_POS_X   = 0
 HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
 
+.enum
+    WORKER_AMOUNT_ITEM
+    FOOD_AMOUNT_ITEM
+    MONEY_AMOUNT_ITEM
+
+    TBD1_ITEM
+    CONVEYER_ITEM
+    TBD2_ITEM
+    TBD3_ITEM
+    TBD4_ITEM
+    TBD5_ITEM
+    WORKER_ITEM
+    TBD6_ITEM
+    
+    MONEY_DEBUG_ITEM
+.endenum
+
 ;; ==============================================
 ;;  MONEY CONSTANTS
 ;; ==============================================
 
 MONEY_BYTES = 5
+COST_BYTES = 3
 
 ;; ==============================================
 ;;  PALETTE ENUM
@@ -138,6 +156,30 @@ MONEY_BYTES = 5
     ;; item tiles
     PLACEHOLDER_TILE
 
+    TILE_ID_19
+    TILE_ID_1A
+    TILE_ID_1B
+    TILE_ID_1C
+    TILE_ID_1D
+    TILE_ID_1E
+    TILE_ID_1F
+    TILE_ID_20
+    TILE_ID_21
+    TILE_ID_22
+    TILE_ID_23
+    TILE_ID_24
+    TILE_ID_25
+    TILE_ID_26
+    TILE_ID_27
+    TILE_ID_28
+    TILE_ID_29
+    TILE_ID_2A
+    TILE_ID_2B
+    TILE_ID_2C
+    TILE_ID_2D
+    TILE_ID_2E
+    TILE_ID_2F
+
     ;; number tiles
     NUMBER_TILE_0
     NUMBER_TILE_1
@@ -149,4 +191,73 @@ MONEY_BYTES = 5
     NUMBER_TILE_7
     NUMBER_TILE_8
     NUMBER_TILE_9
+
+    FONT_TILE_COLON
+
+    TILE_ID_3B
+    TILE_ID_3C
+    TILE_ID_3D
+    TILE_ID_3E
+    TILE_ID_3F
+    TILE_ID_40
+    TILE_ID_41
+    TILE_ID_42
+    TILE_ID_43
+    TILE_ID_44
+    TILE_ID_45
+    TILE_ID_46
+    TILE_ID_47
+    TILE_ID_48
+    TILE_ID_49
+    TILE_ID_4A
+    TILE_ID_4B
+    TILE_ID_4C
+    TILE_ID_4D
+    TILE_ID_4E
+    TILE_ID_4F
+    TILE_ID_50
+    TILE_ID_51
+    TILE_ID_52
+    TILE_ID_53
+    TILE_ID_54
+    TILE_ID_55
+    TILE_ID_56
+    TILE_ID_57
+    TILE_ID_58
+    TILE_ID_59
+    TILE_ID_5A
+    TILE_ID_5B
+    TILE_ID_5C
+    TILE_ID_5D
+    TILE_ID_5E
+    TILE_ID_5F
+    TILE_ID_60
+
+    ;; font tiles
+    FONT_TILE_A
+    FONT_TILE_B
+    FONT_TILE_C
+    FONT_TILE_D
+    FONT_TILE_E
+    FONT_TILE_F
+    FONT_TILE_G
+    FONT_TILE_H
+    FONT_TILE_I
+    FONT_TILE_J
+    FONT_TILE_K
+    FONT_TILE_L
+    FONT_TILE_M
+    FONT_TILE_N
+    FONT_TILE_O
+    FONT_TILE_P
+    FONT_TILE_Q
+    FONT_TILE_R
+    FONT_TILE_S
+    FONT_TILE_T
+    FONT_TILE_U
+    FONT_TILE_V
+    FONT_TILE_W
+    FONT_TILE_X
+    FONT_TILE_Y
+    FONT_TILE_Z
 .endenum
