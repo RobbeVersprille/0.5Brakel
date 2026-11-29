@@ -562,10 +562,80 @@ attributeLoop:
         RTS
 .endproc
 
-.proc UpdateCostDisplay                ; Check the current selected build item and update the cost
+.proc UpdateCostDisplay                ; Set cost for the currently selected build item
     LDA selected_building_mode
-    CMP #DEPOSIT_STATE
 
+    CMP #DEPOSIT_STATE
+    BNE @conveyor
+    LDA #COST_DEPOSIT_BYTE1
+    STA cost
+    LDA #COST_DEPOSIT_BYTE2
+    STA cost + 1
+    RTS
+
+@conveyor:
+    CMP #CONVEYOR_STATE
+    BNE @areaSelect
+    LDA #COST_CONVEYOR_BYTE1
+    STA cost
+    LDA #COST_CONVEYOR_BYTE2
+    STA cost + 1
+    RTS
+
+@areaSelect:
+    CMP #AREA_SELECT_STATE
+    BNE @factory
+    LDA #COST_AREA_SELECT_BYTE1
+    STA cost
+    LDA #COST_AREA_SELECT_BYTE2
+    STA cost + 1
+    RTS
+
+@factory:
+    CMP #FACTORY_STATE
+    BNE @refinery
+    LDA #COST_FACTORY_BYTE1
+    STA cost
+    LDA #COST_FACTORY_BYTE2
+    STA cost + 1
+    RTS
+
+@refinery:
+    CMP #REFINERY_STATE
+    BNE @collection
+    LDA #COST_REFINERY_BYTE1
+    STA cost
+    LDA #COST_REFINERY_BYTE2
+    STA cost + 1
+    RTS
+
+@collection:
+    CMP #COLLECTION_STATE
+    BNE @people
+    LDA #COST_COLLECTION_BYTE1
+    STA cost
+    LDA #COST_COLLECTION_BYTE2
+    STA cost + 1
+    RTS
+
+@people:
+    CMP #WORKER_STATE
+    BNE @destroy
+    LDA #COST_WORKER_BYTE1
+    STA cost
+    LDA #COST_WORKER_BYTE2
+    STA cost + 1
+    RTS
+
+@destroy:
+    CMP #DESTROY_STATE
+    BNE @done                      ; DEBUG_COIN_STATE (and anything else): leave cost unchanged
+    LDA #COST_DESTROY_BYTE1
+    STA cost
+    LDA #COST_DESTROY_BYTE2
+    STA cost + 1
+
+@done:
     RTS
 .endproc
 
@@ -741,7 +811,7 @@ checkSelect:                       ; Checks SELECT button
     ; LDA #SFX_DEATH            ; Load the SFX index
     ; JSR play_sfx              ; Uses A to know witch SFX to play
     
-checkBuildState:                        ; Checks the build state before continueing with the D-pad checks if in build mode skip the D-PAD checks here
+checkBuildState:                   ; Checks the build state before continueing with the D-pad checks if in build mode skip the D-PAD checks here
     LDA flags
     AND #BUILD_MENU_FLAG
     BEQ checkUp             ; menu closed, movement allowed
@@ -921,11 +991,10 @@ SkipBuild:
     BEQ unDisplayCost
 
     JSR ShowCost                ; Show the cost (cost gets set outside of NMI)
-    JMP end
+    RTS
     
     unDisplayCost:              ; Hide the cost (no longer in Menu or on debug item)
         JSR HideCost
-    end:
         RTS
 .endproc
 
