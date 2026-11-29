@@ -1,7 +1,7 @@
 ; Tom's Favourite NES Game
 .include "constants.asm"
 
-.import InitConveyor, ConveyorTick, ConveyorUpload 
+.import InitConveyor, UpdateConveyor, DrawConveyor 
 .import FindConveyor                  ; is there a conveyor on this tile? (A = x, X = y)  CPU only, use it in the input
 .import PlaceConveyor                 ; add a conveyor (A = x, X = y), its tile is queued for the NMI   CALL FROM THE MAIN LOOP
 .import RotateConveyor                ; turn the direction that PlaceConveyor uses
@@ -203,7 +203,7 @@ reset_scroll:
     AND #PAUSED_FLAG               ; check bit 0 of the flags is set
     BNE end                        ; Game paused skip al other btn handling (TODO CHECK: for now)
 
-    JSR ConveyorTick               ; once per frame
+    JSR UpdateConveyor               ; once per frame
     JSR UpdateFactory
 
     JSR HandleButtonInput          ; Handles the button input and sets or calls the according flags/subroutines
@@ -893,7 +893,7 @@ nmi:                               ; NMI INTERUPT
     JSR HandleBuild             ; Handles the building of selected item
     JSR FlushPpuQueue           ; send the PPU writes that the main loop queued (conveyor tiles)
     
-    JSR ConveyorUpload          ; palette writes, returns PPUCTRL bit 4 in A
+    JSR DrawConveyor            ; palette writes, returns PPUCTRL bit 4 in A
     ORA #%10000000              ; PPUCTRL bit 7: keep NMI enabled (OR in your other PPUCTRL bits)
     STA PPU_CTRL                ; must come after the palette writes
     LDA #$00                    ; scroll 0, 0

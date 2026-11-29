@@ -19,8 +19,8 @@
 ;                    PPU queue was full: nothing changed)
 ;                    Removes the entry from conveyor_list and queues the empty tile.
 ;   InitConveyor   - IN: none; call once in reset, before NMI is enabled
-;   ConveyorTick   - IN: none; call once per frame from the main loop
-;   ConveyorUpload - IN: none; call from NMI, while VBlank is running
+;   UpdateConveyor   - IN: none; call once per frame from the main loop
+;   DrawConveyor - IN: none; call from NMI, while VBlank is running
 ;                    OUT: A = value for PPUCTRL bit 4 (OR it into $2000)
 ;
 ; All of them may change A, X and Y.
@@ -58,8 +58,8 @@
 .export RotateConveyor                ; make visible to other files
 .export RemoveConveyor                ; make visible to other files
 .export InitConveyor                  ; make visible to other files
-.export ConveyorTick                  ; make visible to other files
-.export ConveyorUpload                ; make visible to other files
+.export UpdateConveyor                  ; make visible to other files
+.export DrawConveyor                ; make visible to other files
 .export FindConveyor                  ; make visible to other files
 .export conveyor_list                 ; the list itself, for code that wants to walk through it
 .exportzp conveyor_dir                ; make zp var visible to other files
@@ -94,8 +94,8 @@ ITEM_HIDDEN_Y = $F0                   ; OAM y value that hides a sprite
     conveyor_find_x: .res 1           ; FindConveyor: column it is looking for
     conveyor_find_y: .res 1           ; FindConveyor: row it is looking for
     conveyor_dir: .res 1              ; direction of the conveyor to place (0..3)
-    conveyor_step: .res 1             ; animation step that must be on screen (0..3), written by ConveyorTick
-    conveyor_shown: .res 1            ; animation step that the PPU shows now, written by ConveyorUpload
+    conveyor_step: .res 1             ; animation step that must be on screen (0..3), written by UpdateConveyor
+    conveyor_shown: .res 1            ; animation step that the PPU shows now, written by DrawConveyor
     conveyor_timer: .res 1            ; video frames left until the next animation step
     item_x: .res MAX_ITEMS            ; item x position in pixels (= OAM x)
     item_y: .res MAX_ITEMS            ; item y position in pixels (= OAM y, the sprite is drawn 1 line lower)
@@ -259,7 +259,7 @@ notFound:
     STA conveyor_dir                  ; the first conveyor to place points right (direction 0)
     STA conveyor_list_end             ; the conveyor list is empty
     LDA #$FF                          ; a value that is not a step
-    STA conveyor_shown                ; forces the first ConveyorUpload to write the palette
+    STA conveyor_shown                ; forces the first DrawConveyor to write the palette
 
     LDX #$00                          ; X = item index
     LDY #$00                          ; Y = offset of that item's sprite inside the item block of OAM
@@ -283,11 +283,11 @@ initLoop:
 .endproc
 
 ; ---------------------------------------------------------------------
-; ConveyorTick - main loop, once per frame (NOT in NMI)
+; UpdateConveyor - main loop, once per frame (NOT in NMI)
 ; Counts frames; on every CONVEYOR_STEP_FRAMES-th frame it moves all items
 ; 1 px and then publishes the next step for the NMI.
 ; ---------------------------------------------------------------------
-.proc ConveyorTick
+.proc UpdateConveyor
     DEC conveyor_timer                ; one more video frame has passed
     BNE done                          ; not time for a new step yet
 
@@ -341,12 +341,12 @@ itemLoop:
 .endproc
 
 ; ---------------------------------------------------------------------
-; ConveyorUpload - call from NMI, VBlank only
+; DrawConveyor - call from NMI, VBlank only
 ; Writes the two palette bytes when the step changed (about 80 cycles) and
 ; always returns the PPUCTRL background pattern table bit in A.
 ; The caller must write PPUCTRL ($2000) and the scroll AFTER this call.
 ; ---------------------------------------------------------------------
-.proc ConveyorUpload
+.proc DrawConveyor
     LDA conveyor_step                 ; step that must be on screen
     CMP conveyor_shown                ; is it already on screen?
     BEQ ready                         ; yes: no palette write needed
