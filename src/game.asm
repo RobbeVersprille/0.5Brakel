@@ -734,6 +734,11 @@ attributeLoop:
     AND #BUILD_MENU_FLAG
     BEQ checkB                ; Not in build menu jet
     
+    LDA selected_building_mode
+
+    CMP #DEBUG_COIN_STATE
+    BEQ AddDebugAmount        ; Add money instead of going 
+
     LDA flags
     AND #IS_BUILDING_FLAG
     BEQ SetIsBuilding         ; set is building
@@ -742,11 +747,6 @@ attributeLoop:
     AND #BUILD_FLAG
     BNE checkB                ; Build already set
 
-    LDA selected_building_mode
-
-    CMP #DEBUG_COIN_STATE
-    BEQ AddDebugAmount
-
     LDA flags
     ORA #BUILD_FLAG           ; set build
     STA flags
@@ -754,15 +754,15 @@ attributeLoop:
 
     SetIsBuilding:
         LDA flags
-        ORA #IS_BUILDING_FLAG        ; set is building 
+        ORA #IS_BUILDING_FLAG      ; set is building 
         STA flags
-        JSR ResetCursorPos           ; Reset the cursor to the grid
+        JSR ResetCursorPos         ; Reset the cursor to the grid
         JMP checkB
     
-    AddDebugAmount:
+    AddDebugAmount:                ; Add the debug amount of coins to money 
        LDX #$00
        LDA #DEBUG_COIN_AMOUNT
-       JSR AddMoney
+       JSR AddMoney                ; Subroutine from money
 
 checkB:                            ; Checks B button
     LDA buttons         ; Load button input
