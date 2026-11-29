@@ -742,10 +742,10 @@ attributeLoop:
     AND #BUILD_FLAG
     BNE checkB                ; Build already set
 
-    ;LDA selected_building_mode
+    LDA selected_building_mode
 
-    ;CMP #DEBUG_COIN_STATE
-    ;BEQ AddDebugAmount
+    CMP #DEBUG_COIN_STATE
+    BEQ AddDebugAmount
 
     LDA flags
     ORA #BUILD_FLAG           ; set build
@@ -759,10 +759,10 @@ attributeLoop:
         JSR ResetCursorPos           ; Reset the cursor to the grid
         JMP checkB
     
-;    AddDebugAmount:
-;        LDX #$00
-;       LDA DEBUG_COIN_AMOUNT
-;        JSR AddMoney
+    AddDebugAmount:
+       LDX #$00
+       LDA #DEBUG_COIN_AMOUNT
+       JSR AddMoney
 
 checkB:                            ; Checks B button
     LDA buttons         ; Load button input
@@ -1012,17 +1012,17 @@ nmi:                               ; NMI INTERUPT
 
     JSR TransferOamData         ; Transfer the OAM_Copy to the PPU
     
-    ; LDA buttons
-    ; AND #A_BUTTON
-    ; BEQ SkipHudUpdate           ; A was not pressed
+    LDA buttons
+    AND #A_BUTTON
+    BEQ SkipHudUpdate           ; A was not pressed
 
-    ; ;LDA selected_building_mode
-    ; ;CMP #DEBUG_COIN_STATE
-    ; ;BNE SkipHudUpdate
+    LDA selected_building_mode
+    CMP #DEBUG_COIN_STATE
+    BNE SkipHudUpdate
+    LDA #MONEY_AMOUNT_ITEM
+    JSR UpdateItemAmount
 
-    ; ;JSR ShowHud
-
-   
+   SkipHudUpdate:
 
     
 
