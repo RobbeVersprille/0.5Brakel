@@ -48,12 +48,21 @@
 .export InitConveyor                  ; make visible to other files
 .export ConveyorTick                  ; make visible to other files
 .export ConveyorUpload                ; make visible to other files
+.export FindConveyor                  ; make visible to other files
+.export conveyor_list                 ; the list itself, for code that wants to walk through it
 .exportzp conveyor_dir                ; make zp var visible to other files
-
+.exportzp conveyor_list_end           ; number of used bytes in conveyor_list (a multiple of CONVEYOR_ENTRY_SIZE)
 
 ; Conveyor directions (value of 'conveyor_dir')
 CONVEYOR_DIR_MASK = %00000011         ; 4 directions: 0..3
 CONVEYOR_FIRST_TILE = CONVEYER_RIGHT  ; tile index of the right conveyor, + conveyor_dir for the others
+
+; The conveyor list: one entry per placed conveyor, entries follow each other without gaps
+CONVEYOR_ENTRY_X = 0                  ; byte 1 of an entry: x position (tile column 0..31)
+CONVEYOR_ENTRY_Y = 1                  ; byte 2 of an entry: y position (tile row 0..29)
+CONVEYOR_ENTRY_DIR = 2                ; byte 3 of an entry: direction (0 right, 1 down, 2 left, 3 up)
+CONVEYOR_ENTRY_SIZE = 3               ; bytes per entry
+CONVEYOR_LIST_SIZE = MAX_CONVEYORS * CONVEYOR_ENTRY_SIZE ; bytes of the whole list
 
 ; Animation
 CONVEYOR_STEP_FRAMES = 9              ; video frames per animation step (belt speed = 1 px per step)
@@ -66,7 +75,12 @@ MAX_ITEMS = 16                        ; item slots (hardware: 64 sprites, 8 per 
 ITEM_HIDDEN_Y = $F0                   ; OAM y value that hides a sprite
 
 .segment "ZEROPAGE"                   ; variables private to this file
-    conveyor_ptr: .res 2              ; address of the tile being edited (low, high)
+    conveyor_x: .res 1                ; tile column of the conveyor that PlaceConveyor / RemoveConveyor is working on
+    conveyor_y: .res 1                ; tile row of that conveyor
+    conveyor_slot: .res 1             ; RemoveConveyor: offset of the entry that is being removed
+    conveyor_list_end: .res 1         ; offset of the first free entry of conveyor_list = bytes in use
+    conveyor_find_x: .res 1           ; FindConveyor: column it is looking for
+    conveyor_find_y: .res 1           ; FindConveyor: row it is looking for
     conveyor_dir: .res 1              ; direction of the conveyor to place (0..3)
     conveyor_step: .res 1             ; animation step that must be on screen (0..3), written by ConveyorTick
     conveyor_shown: .res 1            ; animation step that the PPU shows now, written by ConveyorUpload
@@ -76,7 +90,44 @@ ITEM_HIDDEN_Y = $F0                   ; OAM y value that hides a sprite
     item_dx: .res MAX_ITEMS           ; item x speed per step: $00, $01 or $FF (-1)
     item_dy: .res MAX_ITEMS           ; item y speed per step: $00, $01 or $FF (-1)
 
+.segment "BSS"                        ; RAM variables
+    conveyor_list: .res CONVEYOR_LIST_SIZE ; per conveyor: x, y, direction. Only the first conveyor_list_end bytes are in use
+
 .segment "CODE"                       ; code goes into PRG-ROM
+
+;---------------------------------------------------------------------
+; FindConveyor - is there a conveyor on this tile?
+; IN:  A = x (tile column), X = y (tile row)
+; OUT: carry set = yes, X = offset of its entry in conveyor_list
+;      carry clear = no
+; Does not touch the PPU. Changes A and X.
+;---------------------------------------------------------------------
+.proc FindConveyor
+    STA conveyor_find_x               ; remember the column we look for
+    STX conveyor_find_y               ; remember the row we look for
+    LDX #$00                          ; X = offset of the entry that is being checked
+searchLoop:
+    CPX conveyor_list_end             ; checked every entry in use?
+    BEQ notFound                      ; yes: it is not in the list
+    LDA conveyor_list + CONVEYOR_ENTRY_X,X ; x of this entry
+    CMP conveyor_find_x               ; same column?
+    BNE nextEntry                     ; no: next entry
+    LDA conveyor_list + CONVEYOR_ENTRY_Y,X ; y of this entry
+    CMP conveyor_find_y               ; same row?
+    BEQ found                         ; yes: found it
+nextEntry:
+    INX                               ; skip the 3 bytes of this entry
+    INX                               ; ...
+    INX                               ; ...
+    JMP searchLoop                    ; check the next entry
+found:
+    SEC                               ; carry set = there is a conveyor, X = its offset
+    RTS                               ; return to caller
+notFound:
+    CLC                               ; carry clear = no conveyor here
+    RTS                               ; return to caller
+.endproc
+
 
 .proc PlaceConveyor
     STA conveyor_ptr                  ; store low byte of the address
