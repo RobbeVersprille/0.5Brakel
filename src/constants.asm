@@ -60,6 +60,26 @@ HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
     MONEY_DEBUG_ITEM
 .endenum
 
+
+;; ==============================================
+;;  POPUP SCREEN CONSTANTS
+;; ==============================================
+
+;; enum for pause screen states
+.enum
+    IDLE_POPUP_SCREEN
+    SHOW_PAUSE_SCREEN
+    SHOW_GAMEOVER_SCREEN
+    CLOSE_POPUP
+.endenum
+
+;; enum for pause screen items
+.enum
+    PAUSE_TEXT_ITEM
+    CONTINUE_ITEM
+    QUIT_ITEM
+.endenum
+
 ;; ==============================================
 ;;  MONEY CONSTANTS
 ;; ==============================================
@@ -127,7 +147,8 @@ COST_BYTES = 3
     ;; item tiles
     PLACEHOLDER_TILE
 
-    TILE_ID_19
+    OPTION_INDICATOR_TILE
+    
     TILE_ID_1A
     TILE_ID_1B
     TILE_ID_1C
