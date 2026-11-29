@@ -2,11 +2,22 @@
 ; Conveyor logic
 ;
 ; Public subroutines (callable from any file that does .import):
-;   PlaceConveyor  - IN: A = low byte of tile address, X = high byte
+;   FindConveyor   - IN: A = x (tile column 0..31), X = y (tile row 0..29)
+;                    OUT: carry set = there is a conveyor on that tile and X = the offset of its
+;                    entry in conveyor_list (its direction: LDA conveyor_list + CONVEYOR_ENTRY_DIR,X)
+;                    carry clear = no conveyor on that tile
+;                    CPU only: it never touches the PPU, so call it from the input code.
+;   PlaceConveyor  - IN: A = x (tile column), X = y (tile row)
+;                    OUT: carry clear = placed, carry set = refused (list full or PPU queue full)
+;                    Adds (x, y, conveyor_dir) to conveyor_list and queues the tile write, which the
+;                    NMI sends (FlushPpuQueue). It does NOT check if the tile is free: the caller
+;                    must do that first with FindConveyor (and with the other buildings), because
+;                    two entries on one tile would corrupt the list.
 ;   RotateConveyor - IN: none; turns conveyor_dir 90 degrees
-;   RemoveConveyor - IN: A = low byte of tile address, X = high byte
-;                    (Place/Remove write straight to the PPU: call them only
-;                    while rendering is off or during VBlank)
+;   RemoveConveyor - IN: A = x (tile column), X = y (tile row)
+;                    OUT: carry clear = removed, carry set = there was no conveyor there (or the
+;                    PPU queue was full: nothing changed)
+;                    Removes the entry from conveyor_list and queues the empty tile.
 ;   InitConveyor   - IN: none; call once in reset, before NMI is enabled
 ;   ConveyorTick   - IN: none; call once per frame from the main loop
 ;   ConveyorUpload - IN: none; call from NMI, while VBlank is running
