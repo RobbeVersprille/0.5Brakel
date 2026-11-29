@@ -200,17 +200,40 @@ refused:
 .endproc
 
 .proc RemoveConveyor
-    STA conveyor_ptr                  ; store low byte of the address
-    STX conveyor_ptr + 1              ; store high byte of the address
+    STA conveyor_x                    ; remember the column
+    STX conveyor_y                    ; remember the row
 
-    BIT PPU_STATUS                    ; reset the PPU address latch
-    LDA conveyor_ptr + 1              ; high byte of the tile address
-    STA PPU_ADDR                      ; first address write
-    LDA conveyor_ptr                  ; low byte of the tile address
-    STA PPU_ADDR                      ; second address write
-    LDA #$00                          ; tile 0 = empty tile
-    STA PPU_DATA                      ; write the tile
+    LDA conveyor_x                    ; column
+    LDX conveyor_y                    ; row
+    JSR FindConveyor                  ; X = offset of its entry
+    BCC notFound                      ; there is no conveyor here: nothing to remove
+    STX conveyor_slot                 ; keep the offset of the entry
 
+    LDY #EMPTY_TILE                   ; Y = the tile to write: the empty tile
+    JSR PositionToAddress             ; A = low byte, X = high byte of its PPU address
+    JSR QueueTileWrite                ; the NMI will write it
+    BCS notFound                      ; queue full: nothing was changed
+
+    ; fill the hole with the last entry, so the list stays without gaps
+    LDX conveyor_slot                 ; X = offset of the removed entry
+    LDA conveyor_list_end             ; bytes in use
+    SEC                               ; set carry before subtracting
+    SBC #CONVEYOR_ENTRY_SIZE          ; offset of the last entry
+    STA conveyor_list_end             ; the list is one entry shorter
+    TAY                               ; Y = offset of the last entry
+    CPX conveyor_list_end             ; was the removed entry the last one?
+    BEQ removed                       ; yes: nothing to move
+    LDA conveyor_list + CONVEYOR_ENTRY_X,Y ; x of the last entry
+    STA conveyor_list + CONVEYOR_ENTRY_X,X ; into the hole
+    LDA conveyor_list + CONVEYOR_ENTRY_Y,Y ; y of the last entry
+    STA conveyor_list + CONVEYOR_ENTRY_Y,X ; into the hole
+    LDA conveyor_list + CONVEYOR_ENTRY_DIR,Y ; direction of the last entry
+    STA conveyor_list + CONVEYOR_ENTRY_DIR,X ; into the hole
+removed:
+    CLC                               ; carry clear = removed
+    RTS                               ; return to caller
+notFound:
+    SEC                               ; carry set = nothing was removed
     RTS                               ; return to caller
 .endproc
 
