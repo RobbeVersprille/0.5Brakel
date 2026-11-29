@@ -41,6 +41,7 @@
 
 .import PaletteData                   ; palette bytes from chr.asm
 .import oam_copy                      ; sprite buffer from oam.asm (sent to the PPU by TransferOamData)
+.import QueueTileWrite                ; queues a PPU write for the NMI, from ppuqueue.asm
 
 .export PlaceConveyor                 ; make visible to other files
 .export RotateConveyor                ; make visible to other files
@@ -154,19 +155,37 @@ notFound:
 .endproc
 
 .proc PlaceConveyor
-    STA conveyor_ptr                  ; store low byte of the address
-    STX conveyor_ptr + 1              ; store high byte of the address
+    STA conveyor_x                    ; remember the column
+    STX conveyor_y                    ; remember the row
 
-    BIT PPU_STATUS                    ; reset the PPU address latch
-    LDA conveyor_ptr + 1              ; high byte of the tile address
-    STA PPU_ADDR                      ; first address write
-    LDA conveyor_ptr                  ; low byte of the tile address
-    STA PPU_ADDR                      ; second address write
+    LDX conveyor_list_end             ; offset of the first free entry
+    CPX #CONVEYOR_LIST_SIZE           ; is the list full?
+    BEQ refused                       ; yes: no room for another conveyor
+
     LDA conveyor_dir                  ; direction 0..3
     CLC                               ; clear carry before adding
     ADC #CONVEYOR_FIRST_TILE          ; tile index = first conveyor tile + direction
-    STA PPU_DATA                      ; write the tile (the animation never rewrites it)
+    TAY                               ; Y = the tile to write
+    JSR PositionToAddress             ; A = low byte, X = high byte of its PPU address
+    JSR QueueTileWrite                ; the NMI will write it
+    BCS refused                       ; queue full: do not touch the list either
 
+    LDX conveyor_list_end             ; offset of the first free entry
+    LDA conveyor_x                    ; byte 1: x position
+    STA conveyor_list + CONVEYOR_ENTRY_X,X ; store it
+    LDA conveyor_y                    ; byte 2: y position
+    STA conveyor_list + CONVEYOR_ENTRY_Y,X ; store it
+    LDA conveyor_dir                  ; byte 3: direction
+    STA conveyor_list + CONVEYOR_ENTRY_DIR,X ; store it
+    INX                               ; the list is one entry longer
+    INX                               ; ...
+    INX                               ; ...
+    STX conveyor_list_end             ; save the new end of the list
+
+    CLC                               ; carry clear = placed
+    RTS                               ; return to caller
+refused:
+    SEC                               ; carry set = not placed, nothing was changed
     RTS                               ; return to caller
 .endproc
 
