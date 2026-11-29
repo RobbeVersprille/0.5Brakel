@@ -2,11 +2,31 @@
 ;;  Displaying a pause screen
 ;; ========================================================
 
+;; ========================EXPORTS=========================
+
+;; -----------------------VARIABLES------------------------
+
+;; popup_state: state the next update should handle, this gets cleared after each update
+;;              (see constants.asm for possible states)
+
+;; ----------------------SUBROUTINES-----------------------
+;; InitPopupScreen
+;;  initialises pause screen variables
+;;  registers used: A
+
+;; UpdatePopupScreen
+;;  handles the state that was set
+;;  This needs to be called inside of each NMI
+;;  @param popup_state: new state the popup should update to
+;;  registers used A, X, Y
+
+;; =========================================================
+
 .include "constants.asm"
 .include "macros.asm"
 
 .export popup_state
-.export InitPopupScreen, UpdatePopupScreen
+.export InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
 
 .importzp string_ptr
 .import string_size
@@ -46,6 +66,30 @@ table_size:     .res 1  ; size of the table to use in ShowPopupScreen
     RTS
 .endproc
 
+;; Sets everything up so UpdatePopupScreen can be called
+;; @param A: popup type
+;; registers used: A, X, Y
+.proc SetupPopupScreen
+    STA popup_state
+
+    ;; check if pause screen needs to be showed
+checkPauseShow:
+    CMP #SHOW_PAUSE_SCREEN  ; compare value in A to SHOW_PAUSE_SCREEN state
+    BNE checkGameoverShow   ; check next state if they are not equal
+    
+    JMP SetupPauseScreen ; go to show pause screen subroutine
+
+    ;; check if gameover screen needs to be shown
+checkGameoverShow:
+    CMP #SHOW_GAMEOVER_SCREEN   ; compare value in A to show gameover screen state
+    BNE end                     ; check next state if they are not equal
+
+    JMP SetupGameoverScreen  ; go to show game over screen subroutine
+
+end:
+    RTS
+.endproc
+
 ;; handles the state that was set
 ;; This needs to be called inside of each NMI
 ;; registers used A, X, Y
@@ -57,36 +101,24 @@ table_size:     .res 1  ; size of the table to use in ShowPopupScreen
     LDX #IDLE_POPUP_SCREEN
     STX popup_state
 
-    ;; check if pause screen needs to be showed
-checkPauseShow:
-    CMP #SHOW_PAUSE_SCREEN  ; compare value in A to SHOW_PAUSE_SCREEN state
-    BNE checkGameoverShow   ; check next state if they are not equal
-    
-    JMP ShowPauseScreen ; go to show pause screen subroutine
-
-    ;; check if gameover screen needs to be shown
-checkGameoverShow:
-    CMP #SHOW_GAMEOVER_SCREEN   ; compare value in A to show gameover screen state
-    BNE checkClose              ; check next state if they are not equal
-
-    JMP ShowGameoverScreen  ; go to show game over screen subroutine
-
     ;; check if popup screen needs to be closed
 checkClose:
     CMP #CLOSE_POPUP    ; compare value in A to close popup state
-    BNE end             ; go to end if value is not equal
+    BNE handleShow      ; if value is not equal, it needs to show the popup
 
-    JMP ClosePauseScreen ; go to close popup screen subroutine
+    JMP ClosePopupScreen ; go to close popup screen subroutine
+
+handleShow:
+    JMP ShowPopupScreen
 
 end:
     RTS
 .endproc
 
-;; Displays a black box on the screen
+;; sets up the pause popup screen
 ;; and puts the necessary text in it
-.proc ShowPauseScreen
-    LDA #EMPTY_HUD_TILE
-    JSR DrawBackdrop
+;; registers used: A, X, Y
+.proc SetupPauseScreen
 
     ;; set item table to use in ShowPopupScreen
     LDA #<PauseItemTable
@@ -98,12 +130,13 @@ end:
     LDA #PAUSE_ITEM_TABLE_SIZE
     STA table_size
 
-    JMP ShowPopupScreen
+    RTS
 .endproc
 
-.proc ShowGameoverScreen
-    LDA #EMPTY_HUD_TILE
-    JSR DrawBackdrop
+;; sets up the game over popup screen
+;; and puts the necessary text in it
+;; registers used: A, X, Y
+.proc SetupGameoverScreen
 
     ;; set item table to use in ShowPopupScreen
     LDA #<GameoverItemTable
@@ -115,10 +148,19 @@ end:
     LDA #GAMEOVER_ITEM_TABLE_SIZE
     STA table_size
 
-    JMP ShowPopupScreen
+    RTS
 .endproc
 
+;; shows a popup screen
+;; @param table_address: address of table where it should get its items from
+;; @param table_size: size of the table
+;; registers_used: A, X, Y
 .proc ShowPopupScreen
+
+    ;; draw backdrop
+    LDA #EMPTY_HUD_TILE
+    JSR DrawBackdrop
+
     ;; draw the items on the popup
     LDY #$00    ; load byte index in item table (one item has 4 bytes)
 
@@ -176,11 +218,11 @@ end:
     RTS
 .endproc
 
-.proc ClosePauseScreen
+;; clears the vram positions of the popup
+;; registers used: A, X, Y
+.proc ClosePopupScreen
     LDA #EMPTY_TILE
-    JSR DrawBackdrop
-
-    RTS
+    JMP DrawBackdrop
 .endproc
 
 ;; draws a backdrop color to ppu vram
@@ -229,6 +271,7 @@ drawColumn:
     RTS
 .endproc
 
+;; strings for popups
 PAUSE_TEXT_SIZE = pause_text_end - pause_text
 pause_text:     .byte "paused" 
 pause_text_end:
