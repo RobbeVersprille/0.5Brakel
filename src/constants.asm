@@ -33,6 +33,24 @@ OAM_ITEMS_START = $9C                            ; sprite 37: first item (lowest
 ; => first 7 positions reserved for the cursor, following 32 positions reserved for the workers (might be wrong, but this is how I remember it)
 
 ;; ==============================================
+;;  ITEM IDENTIFIERS (shared by conveyors/refineries/factories)
+;; ==============================================
+
+ITEM_WOOD   = $00
+ITEM_STONE  = $01
+ITEM_WHEAT  = $02
+ITEM_POTION = $03
+ITEM_PLANK  = $04
+ITEM_SAND   = $05
+ITEM_FOOD   = $06
+
+;; ==============================================
+;;  CONVEYOR CONSTANTS
+;; ==============================================
+
+MAX_CONVEYORS = 64              ; Maximum number of conveyors in conveyor_list
+
+;; ==============================================
 ;;  FACTORY CONSTANTS
 ;; ==============================================
 
@@ -66,7 +84,7 @@ MONEY_BYTES = 5
 ;; background palette enums
 .enum
     BG_PAL_1
-    BG_PAL_2
+    BG_PAL_2 ; CONVEYOR_PALETTE
     BG_PAL_3
     BG_PAL_4
 .endenum
@@ -103,6 +121,7 @@ MONEY_BYTES = 5
     LOG_TILE
     STONE_TILE
     DUVEL_TILE
+    
     FACTORY_TILE
     
     WORKER_TILE

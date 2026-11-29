@@ -2,9 +2,6 @@
 .import TransferOamData, oam_copy ; importing OAM
 .export InitRefinery, PlaceRefinery, RotateRefinery
 ;macros
-ITEM_WOOD = $00                 ;Wood item ID
-ITEM_STONE = $01                ;Stone item ID
-ITEM_WHEAT = $02                ;Wheat item ID
 DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
 .segment "ZEROPAGE"          ; Zero page variables
 
