@@ -64,7 +64,7 @@ START_ADDRESS_CURSOR_OAM = $00;
         FACTORY_STATE     = $03      ; Factory     
         REFINERY_STATE    = $04      ; Refinery      
         COLLECTION_STATE  = $05      ; Collection     
-        PEOPLE_STATE      = $06      ; People 
+        WORKER_STATE      = $06      ; Worker 
         DESTROY_STATE     = $07      ; Destroy
         DEBUG_COIN_STATE  = $08      ; Debug (Add coins)
 
@@ -515,43 +515,60 @@ attributeLoop:
     RTS
 
     browseMenu:                       ; Start of the logic for cursor movement inside the HUD
+
+        ;; Start with checking left
         LDA buttons
         AND #LEFT_BUTTON
-        BEQ checkRight                 ; not pressed
+        BEQ checkRight                ; not pressed, check right
+       
         LDA old_buttons
         AND #LEFT_BUTTON
-        BNE checkRight                 ; held, not a new press so jump
-        LDA selected_building_mode
-        CMP #DEPOSIT_STATE
-        BEQ loopToBack                 ; At the first option loop back
-        DEC selected_building_mode
-        JMP checkRight                 ; Jump to avoid the loopback code
+        BNE checkRight                ; held, not a new press, check right
+        
+        LDA selected_building_mode    ; Left was a new press, load the value of selected_building_mode in A
+        CMP #DEPOSIT_STATE            ; Check if the first option is selected
+        BEQ loopToBack                ; At the first option loop to back 
+        DEC selected_building_mode    ; Otherwise selected_building_mode - 1 
+        JMP checkRight                ; Jump to avoid the loopback code
 
     loopToBack:                       ; Reset the selected building mode to #DEBUG_COIN_STATE (8 -> back)
         LDA #DEBUG_COIN_STATE
         STA selected_building_mode 
-
+    
     checkRight:                       ; The logic for Right cursor movement inside the HUD
         LDA buttons
         AND #RIGHT_BUTTON
-        BEQ skipRight               ; not pressed
+        BEQ skipRight                 ; not pressed
+        
         LDA old_buttons
         AND #RIGHT_BUTTON
-        BNE skipRight               ; held, not a new press so jump
+        BNE skipRight                 ; held, not a new press so jump
+        
         LDA selected_building_mode
         CMP #DEBUG_COIN_STATE
         BEQ loopToFront               ; already at the last option 
         INC selected_building_mode
-        JMP skipRight                ; Jump to avoid the loopback code
+        JMP skipRight                 ; Jump to avoid the loopback code
 
     loopToFront:                      ; Reset the selected building mode to #DEPOSIT_STATE (0 -> front)
         LDA #DEPOSIT_STATE
         STA selected_building_mode 
-
-    skipRight:                        ; Skip the logic for Right cursor movement inside the HUD
+        
+    skipRight:                         ; Skip the logic for Right cursor movement inside the HUD
         JSR UpdateCursorInHud          ; Updates the cursor to be on the correct Hud Button
+        JSR UpdateCostDisplay
+    
+        
         RTS
 .endproc
+
+.proc UpdateCostDisplay                ; Check the current selected build item and update the cost
+    LDA selected_building_mode
+    CMP #DEPOSIT_STATE
+
+    RTS
+.endproc
+
 
 .proc Rotate                       ; Rotate logic
     LDA selected_building_mode
@@ -861,7 +878,7 @@ BuildFactory:                   ; Build logic for factory
     JMP EndBuild
 
 BuildRefinery:                  ; Build logic for refinery
-LDA cursor_y
+    LDA cursor_y
     LSR
     LSR
     LSR                         ; y / 8
@@ -894,6 +911,24 @@ SkipBuild:
 .endproc
 
 
+.proc HandleCostDisplay
+    LDA flags
+    AND #BUILD_MENU_FLAG
+    BEQ unDisplayCost
+
+    LDA selected_building_mode
+    CMP #DEBUG_COIN_STATE
+    BEQ unDisplayCost
+
+    JSR ShowCost                ; Show the cost (cost gets set outside of NMI)
+    JMP end
+    
+    unDisplayCost:              ; Hide the cost (no longer in Menu or on debug item)
+        JSR HideCost
+    end:
+        RTS
+.endproc
+
 
 ; INTERRUPTROUTINES
 nmi:                               ; NMI INTERUPT
@@ -914,28 +949,14 @@ nmi:                               ; NMI INTERUPT
     ; ;BNE SkipHudUpdate
 
     ; ;JSR ShowHud
-    LDA buttons
-    AND #SELECT_BUTTON
-    BEQ SkipHudUpdate           ; SELECT was not pressed
 
-    LDA flags
-    AND #BUILD_MENU_FLAG
-    BNE displayCost
-
-    JSR HideCost
-    JMP endCostDisplay
-    displayCost:
-        LDA #10
-        STA cost
-        JSR ShowCost
-    endCostDisplay:
-
-    SkipHudUpdate:
+   
 
     
 
 
     JSR HandleBuild             ; Handles the building of selected item
+    JSR HandleCostDisplay       ; Handles the displaying of the cost indicator
 
     JSR ConveyorUpload          ; palette writes, returns PPUCTRL bit 4 in A
     ORA #%10000000              ; PPUCTRL bit 7: keep NMI enabled (OR in your other PPUCTRL bits)
