@@ -128,6 +128,30 @@ notFound:
     RTS                               ; return to caller
 .endproc
 
+;---------------------------------------------------------------------
+; PositionToAddress - the PPU address of the tile at conveyor_x / conveyor_y (nametable 0)
+; OUT: A = low byte, X = high byte.  Changes A and X.
+;---------------------------------------------------------------------
+.proc PositionToAddress
+    LDA conveyor_y                    ; row
+    LSR A                             ; / 2
+    LSR A                             ; / 4
+    LSR A                             ; / 8: which block of 8 rows
+    CLC                               ; clear carry before adding
+    ADC #>NAMETABLE_0                 ; + $20, the high byte of nametable 0
+    TAX                               ; X = high byte
+
+    LDA conveyor_y                    ; row
+    AND #%00000111                    ; the row inside its block of 8 rows
+    ASL A                             ; * 2
+    ASL A                             ; * 4
+    ASL A                             ; * 8
+    ASL A                             ; * 16
+    ASL A                             ; * 32
+    ORA conveyor_x                    ; + the column = low byte
+
+    RTS                               ; return to caller
+.endproc
 
 .proc PlaceConveyor
     STA conveyor_ptr                  ; store low byte of the address
