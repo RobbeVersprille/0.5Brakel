@@ -21,6 +21,7 @@
 .import InitMoney, InitNumbers
 .import ShowHud, InitHud, SelectableItemTable
 .import InitText
+.import popup_state, InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
 
 .setcpu "6502"
 
@@ -54,6 +55,8 @@ START_ADDRESS_CURSOR_OAM = $00;
         LEFT_BUTTON   = %00000010    ; bit 6 = Left
         RIGHT_BUTTON  = %00000001    ; bit 7 = Right    
     nmi_flag:    .res 1        ; set by the NMI, cleared by the main loop 
+        HANDLE_FRAME        = %00000001
+        DISABLE_RENDERING   = %00000010
 
     selected_building_mode: .res 1   ; Keeps track of the selected HUD element (factory, depo, area, belt,....) 
         DEPOSIT_STATE     = $00      ; Deposit
@@ -74,7 +77,8 @@ START_ADDRESS_CURSOR_OAM = $00;
         ROTATE_FLAG      = %00010000  ; bit 4 = rotate selected item
         SELECTING_FLAG   = %00100000  ; bit 5 = selecting area
     
-
+.segment "BSS"
+ppu_mask_copy: .res 1    ; copy of the ppu_mask register
 
 .segment "CODE"
 ;;code from the book
@@ -115,6 +119,7 @@ reset:                             ; Reset label
 
     INX             ; X = 0 (FF + 1 = 0 )
     STX PPU_CTRL    ; Disable NMI
+    STX ppu_mask_copy
     STX PPU_MASK    ; Disable rendering
     STX $4010       ; Disable DMC IRQ
     STX $4015       ; Disable APU channels
@@ -143,6 +148,7 @@ clearOam:
     JSR InitMoney
     JSR InitNumbers
     JSR InitText
+    JSR InitPopupScreen
 
     ;; code from the book
     LDA #1
@@ -161,6 +167,8 @@ wait_vblank:                       ; Wait for the PPU to start
 vblank2:                           ; second vblank wait so the PPU is fully warmed up
     BIT PPU_STATUS
     BPL vblank2
+
+    LDA #$00
     STA nmi_flag                ; no NMI has happened yet
 
     ; Rendering is still off, so the PPU may be written at any time
@@ -173,6 +181,7 @@ enable_rendering:
 	LDA #%10000000	; Enable NMI
 	STA PPU_CTRL
 	LDA #%00011110	; Enable Sprites
+    STA ppu_mask_copy
 	STA PPU_MASK
 
 reset_scroll:
@@ -194,9 +203,10 @@ reset_scroll:
 .proc Main                         ; MAIN LOOP OF THE GAME
     waitNmi:
         LDA nmi_flag                ; did the NMI run since the last frame?
+        AND #HANDLE_FRAME
         BEQ waitNmi                 ; no: wait
-        LDA #$00                    ; yes: clear the flag
-        STA nmi_flag                ; for the next frame
+        DEC nmi_flag
+
     JSR ConveyorTick            ; once per frame
 
     JSR ReadController             ; Read controller input
@@ -453,11 +463,21 @@ attributeLoop:
     AND #PAUSED_FLAG    ; test the flag we just stored
     BNE now_paused
 
+    LDA #CLOSE_POPUP
+    JSR SetupPopupScreen
+
     LDA #1              ; now unpaused -> SFX 1
     JSR play_sfx
     JMP end
 
     now_paused:
+        LDA nmi_flag
+        ORA #DISABLE_RENDERING
+        STA nmi_flag
+
+        LDA #SHOW_PAUSE_SCREEN
+        JSR SetupPopupScreen
+
         LDA #0              ; now paused -> SFX 0
         JSR play_sfx    
 
@@ -877,15 +897,39 @@ SkipBuild:
 
 
 ; INTERRUPTROUTINES
-nmi:                               ; NMI INTERUPT
+.proc nmi                       ; NMI INTERUPT
     PHA                         ; save A
     TXA                         ; save X
     PHA                         ; ...
     TYA                         ; save Y
     PHA                         ; ...
 
+    LDA nmi_flag
+    AND #DISABLE_RENDERING
+    BEQ enable_rendering
+
+disable_rendering:
+    LDA ppu_mask_copy
+    AND #%11100111
+    STA ppu_mask_copy
+    STA PPU_MASK
+
+    LDA nmi_flag
+    AND #(DISABLE_RENDERING ^ $FF)
+    STA nmi_flag
+
+    JMP update
+
+enable_rendering:
+    LDA ppu_mask_copy
+    ORA #%00011000
+    STA ppu_mask_copy
+    STA PPU_MASK
+
+update:
     JSR TransferOamData         ; Transfer the OAM_Copy to the PPU
     JSR HandleBuild             ; Handles the building of selected item
+    JSR UpdatePopupScreen
 
     JSR ConveyorUpload          ; palette writes, returns PPUCTRL bit 4 in A
     ORA #%10000000              ; PPUCTRL bit 7: keep NMI enabled (OR in your other PPUCTRL bits)
@@ -893,17 +937,19 @@ nmi:                               ; NMI INTERUPT
     LDA #$00                    ; scroll 0, 0
     STA PPU_SCROLL              ; x scroll
     STA PPU_SCROLL              ; y scroll
-    LDA #$01                    ; tell the main loop that a new frame started
-    STA nmi_flag                ; ...
-    
+
+end:
     jsr famistudio_update       ; code from the book
-    
+    inc nmi_flag                ; sets the first bit
+
     PLA                         ; restore Y
     TAY                         ; ...
     PLA                         ; restore X
     TAX                         ; ...
     PLA                         ; restore A
     RTI                            ; Return from NMI-interrupt
+
+.endproc
 
 irq:                               ; IRA INTERUPT
     RTI                    ; Return from IRQ-interrupt
