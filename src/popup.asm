@@ -270,5 +270,5 @@ GAMEOVER_ITEM_TABLE_SIZE = GameoverItemTableEnd - GameoverItemTable
 GameoverItemTable:
     .byte ((1 << 5) | 4), <gameover_text, >gameover_text, GAMEOVER_TEXT_SIZE
 SelectableGameoverItemTable:
-    .byte ((4 << 5) | 1), <continue_text, >continue_text, CONTINUE_TEXT_SIZE
+    .byte ((4 << 5) | 1), <quit_text, >quit_text, QUIT_TEXT_SIZE
 GameoverItemTableEnd:
