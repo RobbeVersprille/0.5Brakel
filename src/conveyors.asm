@@ -246,6 +246,7 @@ notFound:
     LDA #$00                          ; step 0 = frame A, normal colours
     STA conveyor_step                 ; the step that must be on screen
     STA conveyor_dir                  ; the first conveyor to place points right (direction 0)
+    STA conveyor_list_end             ; the conveyor list is empty
     LDA #$FF                          ; a value that is not a step
     STA conveyor_shown                ; forces the first ConveyorUpload to write the palette
 
