@@ -29,11 +29,13 @@ TITLE_NAMETABLE_OFFSET = NAMETABLE_0 + (TITLE_POS_Y * SCREEN_WIDTH) + TITLE_POS_
 LOGO_WIDTH = 9
 LOGO_HEIGHT = 3
 
+;; relative to the title screen position and dimensions
 LOGO_POS_X = (TITLE_SCREEN_WIDTH - LOGO_WIDTH) / 2
 LOGO_POS_Y = 0
 
 LOGO_NAMETABLE_OFFSET = TITLE_NAMETABLE_OFFSET + (LOGO_POS_Y * SCREEN_WIDTH) + LOGO_POS_X
 
+;; relative to the title screen position and dimensions
 CREDITS_POS_X = 0
 CREDITS_POS_Y = 6
 CREDITS_NAMETABLE_OFFSET = TITLE_NAMETABLE_OFFSET + (CREDITS_POS_Y * SCREEN_WIDTH) + CREDITS_POS_X
@@ -103,24 +105,20 @@ loopRow:
     LDA write_address   ; load low byte of current row to write in A
     STA PPU_ADDR        ; store low byte in vram
 
-    TXA             ; load
-    LDX #LOGO_WIDTH
+    TXA             ; load current logo tile back into A
+    LDX #LOGO_WIDTH ; load width of the logo in X to use as counter
 
     ;; write a tile
 loopCol:
-    STA PPU_DATA
-    CLC
-    ADC #$01
+    STA PPU_DATA    ; store current logo tile in vram
+    CLC             ; clear carry for arithmetic
+    ADC #$01        ; increment current logo tile
 
-    ;; decrement amount of tiles to draw in row
-    DEX
-    BNE loopCol
+    DEX         ; decrement amount of tiles to draw
+    BNE loopCol ; if amount of cols to draw is bigger than 0, keep drawing
 
-    ;; decrement amount of rows to draw
-    DEY
-    BNE loopRow
-
-    ;; RTS
+    DEY         ; decrement amount of rows to draw
+    BNE loopRow ; if amount of rows to draw is bigger than 0, keep drawing lines
 
 showCredits:
 
@@ -173,6 +171,8 @@ end:
 
 .endproc
 
+;; ======================= Text ===========================
+
 CREDITS_TEXT_SIZE = credits_text_end - credits_text
 credits_text: .byte "by 50%brakel"
 credits_text_end:
@@ -192,6 +192,8 @@ milan_credit_end:
 VIKTOR_CREDIT_SIZE = viktor_credit_end - viktor_credit
 viktor_credit: .byte "viktor kindt"
 viktor_credit_end:
+
+;; ===================== Text table =======================
 
 CREDIT_ITEM_TABLE_SIZE = CreditItemTableEnd - CreditItemTable
 CreditItemTable:
