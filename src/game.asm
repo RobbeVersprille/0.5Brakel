@@ -18,7 +18,7 @@
 
 .import PaletteData ; import the pallete data from chr.asm
 .import InitOamData, TransferOamData, oam_copy ; importing the OAMDMA logic
-.import InitMoney, InitNumbers, AddMoney, SubMoney
+.import InitMoney, InitNumbers, AddMoney, SubMoney, SubCostFromMoney
 .import cost
 .import ShowHud, InitHud, UpdateItemAmount, ShowCost, HideCost
 .import SelectableItemTable
@@ -69,13 +69,13 @@ START_ADDRESS_CURSOR_OAM = $00;
         DEBUG_COIN_STATE  = $08      ; Debug (Add coins)
 
     flags: .res 1
-        PAUSED_FLAG      = %00000001  ; bit 0 = paused
-        BUILD_MENU_FLAG  = %00000010  ; bit 1 = build mode
-        IS_BUILDING_FLAG = %00000100  ; bit 2 = is building flag
-        BUILD_FLAG       = %00001000  ; bit 3 = build selcted item
-        ROTATE_FLAG      = %00010000  ; bit 4 = rotate selected item
-        SELECTING_FLAG   = %00100000  ; bit 5 = selecting area
-    
+        PAUSED_FLAG       = %00000001  ; bit 0 = paused
+        BUILD_MENU_FLAG   = %00000010  ; bit 1 = build mode
+        IS_BUILDING_FLAG  = %00000100  ; bit 2 = is building flag
+        BUILD_FLAG        = %00001000  ; bit 3 = build selcted item
+        ROTATE_FLAG       = %00010000  ; bit 4 = rotate selected item
+        SELECTING_FLAG    = %00100000  ; bit 5 = selecting area
+        UPDATE_MONEY_FLAG = %01000000  ; bit 6 = Should the money in the HUD be updated
 
 
 .segment "CODE"
@@ -738,6 +738,9 @@ attributeLoop:
 
     CMP #DEBUG_COIN_STATE
     BEQ AddDebugAmount        ; Add money instead of going 
+    LDA flags
+    ORA UPDATE_MONEY_FLAG       ; Set the MoneyUpdateFlag
+    STA flags
 
     LDA flags
     AND #IS_BUILDING_FLAG
@@ -977,7 +980,10 @@ BuildCollection:                ; Build logic for collection
 EndBuild:                       ; Clear the build flag
     LDA flags
     AND #(BUILD_FLAG ^ $FF)
+
+    ORA UPDATE_MONEY_FLAG       ; Set the MoneyUpdateFlag
     STA flags
+    JSR SubCostFromMoney
 
 SkipBuild:
     RTS
@@ -1012,12 +1018,8 @@ nmi:                               ; NMI INTERUPT
 
     JSR TransferOamData         ; Transfer the OAM_Copy to the PPU
     
-    LDA buttons
-    AND #A_BUTTON
-    BEQ SkipHudUpdate           ; A was not pressed
-
-    LDA selected_building_mode
-    CMP #DEBUG_COIN_STATE
+    LDA flags
+    AND #UPDATE_MONEY_FLAG
     BNE SkipHudUpdate
     LDA #MONEY_AMOUNT_ITEM
     JSR UpdateItemAmount
