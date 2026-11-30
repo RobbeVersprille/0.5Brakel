@@ -50,6 +50,7 @@ write_address: .res 2
 .endproc
 
 .proc ShowTitleScreen
+    ;; load nametable position in variable
     LDA #>LOGO_NAMETABLE_OFFSET
     STA write_address + 1
     STA PPU_ADDR
@@ -63,46 +64,46 @@ drawLogo:
 drawFirstRow:
 
     ;; first tile is empty
-    LDA #EMPTY_TILE
-    STA PPU_DATA
+    LDA #EMPTY_TILE ; load emtpy tile in A
+    STA PPU_DATA    ; store first empty tile
 
-    LDA #LOGO_TILE_0
+    LDA #LOGO_TILE_0    ; load the first logo tile in A
 
     ;; load first row of logo tiles
 @loop:
-    STA PPU_DATA
-    CLC
-    ADC #$01
-    DEX
-    BNE @loop
+    STA PPU_DATA    ; store current logo tile in vram
+    CLC             ; clear carry for incrementing logo tile
+    ADC #$01        ; increment logo tile in A
+    DEX             ; decrement amount of tiles to write in current row
+    BNE @loop       ; keep writing to row if amount did not reach 0
 
     ;; last tile is empty
-    TAX
-    LDA #EMPTY_TILE
-    STA PPU_DATA
-    TXA
+    TAX             ; save current logo tile to draw in X
+    LDA #EMPTY_TILE ; load empty tile in A
+    STA PPU_DATA    ; store empty tile in vram
+    TXA             ; load saved current logo tile back into A
 
 drawOtherRows:
-    LDY #LOGO_HEIGHT
+    LDY #LOGO_HEIGHT    ; load amount of rows in logo in Y
 
 loopRow:
-    TAX
+    TAX ; save current logo tile to draw in X
 
     ;; set ppu write to next row
-    CLC
-    LDA write_address
-    ADC #SCREEN_WIDTH
-    STA write_address
-    LDA write_address + 1
-    ADC #$00
-    STA write_address + 1
+    CLC                     ; clear carry for arithmetic
+    LDA write_address       ; load low byte of start address of prev row to write in A
+    ADC #SCREEN_WIDTH       ; increment with screen width to get next row
+    STA write_address       ; store low byte of start address of current row to write in variable
+    LDA write_address + 1   ; load high byte of start address of prev row to write in A
+    ADC #$00                ; add potential previous carry
+    STA write_address + 1   ; store high byte of start address of current row to write in variable
 
     ;; set ppu address
-    STA PPU_ADDR
-    LDA write_address
-    STA PPU_ADDR
+    STA PPU_ADDR        ; store high byte of current row to write in vram
+    LDA write_address   ; load low byte of current row to write in A
+    STA PPU_ADDR        ; store low byte in vram
 
-    TXA
+    TXA             ; load
     LDX #LOGO_WIDTH
 
     ;; write a tile
