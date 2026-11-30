@@ -22,6 +22,41 @@ SCREEN_HEIGHT = $1E
 
 ATTR_DIM = 2
 
+;; ----------------------------------------------
+;; PPU QUEUE CONSTANTS
+;; ----------------------------------------------
+
+PPU_QUEUE_ENTRIES = 16                ; ring buffer slots; one stays empty to tell full from empty, so 15 writes fit
+PPU_QUEUE_ENTRY_SIZE = 3              ; bytes per entry
+
+;; ==============================================
+;;  OAM SLOT MAP (oam_copy: 4 bytes per sprite)
+;; ==============================================
+
+OAM_SLOT_SIZE = 4                                ; bytes per sprite: y, tile, attributes, x
+OAM_CURSOR = $00                                 ; sprite 0: the cursor (lowest index = drawn in front of the others)
+
+OAM_ITEMS_START = $9C                            ; sprite 37: first item (lowest index = drawn in front of the others)
+; => first 7 positions reserved for the cursor, following 32 positions reserved for the workers (might be wrong, but this is how I remember it)
+
+;; ==============================================
+;;  ITEM IDENTIFIERS (shared by conveyors/refineries/factories)
+;; ==============================================
+
+ITEM_WOOD   = $00
+ITEM_STONE  = $01
+ITEM_WHEAT  = $02
+ITEM_POTION = $03
+ITEM_PLANK  = $04
+ITEM_SAND   = $05
+ITEM_FOOD   = $06
+
+;; ==============================================
+;;  CONVEYOR CONSTANTS
+;; ==============================================
+
+MAX_CONVEYORS = 64              ; Maximum number of conveyors in conveyor_list
+
 ;; ==============================================
 ;;  FACTORY CONSTANTS
 ;; ==============================================
@@ -48,14 +83,14 @@ HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
     FOOD_AMOUNT_ITEM
     MONEY_AMOUNT_ITEM
 
-    TBD1_ITEM
+    DEPOSIT_ITEM
     CONVEYER_ITEM
-    TBD2_ITEM
-    TBD3_ITEM
-    TBD4_ITEM
-    TBD5_ITEM
+    AREASELECT_ITEM
+    FACTORY_ITEM
+    REFINERY_ITEM
+    COLLECTION_ITEM
     WORKER_ITEM
-    TBD6_ITEM
+    DESTROY_ITEM
     
     MONEY_DEBUG_ITEM
 .endenum
@@ -87,6 +122,44 @@ HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
 MONEY_BYTES = 5
 COST_BYTES = 3
 
+DEBUG_COIN_AMOUNT = 50 ; amount of money given by the debug
+
+;; ==============================================
+;;  COST CONSTANTS
+;; ==============================================
+COST_DEPOSIT_BYTE1 = 10
+COST_DEPOSIT_BYTE2 = 00     ; Value = 10
+
+COST_CONVEYOR_BYTE1 = 02
+COST_CONVEYOR_BYTE2 = 00    ; Value = 2
+
+COST_AREA_SELECT_BYTE1 = 05
+COST_AREA_SELECT_BYTE2 = 00 ; Value = 5
+
+COST_FACTORY_BYTE1 = 50    
+COST_FACTORY_BYTE2 = 00     ; Value = 50
+
+COST_REFINERY_BYTE1 = 00   
+COST_REFINERY_BYTE2 = 01    ; Value = 100
+
+COST_COLLECTION_BYTE1 = 10
+COST_COLLECTION_BYTE2 = 00  ; Value = 10
+
+COST_WORKER_BYTE1 = 01    
+COST_WORKER_BYTE2 = 00      ; Value = 1
+
+COST_DESTROY_BYTE1 = 00
+COST_DESTROY_BYTE2 = 00     ; Value = 0
+
+
+;; ==============================================
+;;  SoundEffect ENUM
+;; ==============================================
+.enum
+    SFX_BUTTON_PRESSED
+    SFX_BUTTON_UNPRESSED
+    SFX_DEATH
+.endenum
 ;; ==============================================
 ;;  PALETTE ENUM
 ;; ==============================================
@@ -94,7 +167,7 @@ COST_BYTES = 3
 ;; background palette enums
 .enum
     BG_PAL_1
-    BG_PAL_2
+    BG_PAL_2 ; CONVEYOR_PALETTE
     BG_PAL_3
     BG_PAL_4
 .endenum
@@ -131,6 +204,7 @@ COST_BYTES = 3
     LOG_TILE
     STONE_TILE
     DUVEL_TILE
+    
     FACTORY_TILE
     
     WORKER_TILE

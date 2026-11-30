@@ -19,13 +19,6 @@
 
 ;factory inventory
 MAX_INVENTORY = 15             ;Limit of 1 resource that a factory can hold
-ITEM_WOOD = $00                 ;Wood item ID
-ITEM_STONE = $01                ;Stone item ID
-ITEM_WHEAT = $02                ;Wheat item ID
-ITEM_POTION = $03               ;Potion item ID
-ITEM_PLANK = $04                ;Plank item ID 
-ITEM_SAND = $05                 ;Sand item ID 
-ITEM_FOOD = $06                 ;Food item ID
 
 ;factory tile for drawing factory on background
 FACTORY_TILE_COUNT = 6          ;Total number of factory tiles to draw
