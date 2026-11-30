@@ -790,6 +790,8 @@ inputDone:                         ; END of input checks
     RTS ; Return to Main
 .endproc
 
+;; TODO: refactor this to be more generic, so it can handle all building types, not just conveyors 
+;; Thibe told me to do this
 .proc HandleConveyorBuild            ; MAIN LOOP: builds a conveyor on the cursor tile when the build button was pressed
     LDA flags                      ; LOAD the flags
     AND #BUILD_FLAG                ; was the build button pressed?
