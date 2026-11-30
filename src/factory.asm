@@ -388,7 +388,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 
     LDA factory_dir                  ; load current direction
     CLC                               ; clear carry before adding
-    ADC #$01                          ; next direction
+    ADC #$01                          ; next direction  
     AND #DIRECTION_MASK               ; wrap 3 -> 0
     STA factory_dir                  ; save new direction
 .endproc                     ; End subroutine
