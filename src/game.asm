@@ -1,11 +1,14 @@
 ; Tom's Favourite NES Game
 .include "constants.asm"
 
-.import InitConveyor, ConveyorTick, ConveyorUpload 
-.import PlaceConveyor                 ; write one conveyor tile (PPU address in A / X)      ONLY USE IN NMI
+.import InitConveyor, UpdateConveyor, DrawConveyor 
+.import FindConveyor                  ; is there a conveyor on this tile? (A = x, X = y)  CPU only, use it in the input
+.import PlaceConveyor                 ; add a conveyor (A = x, X = y), its tile is queued for the NMI   CALL FROM THE MAIN LOOP
 .import RotateConveyor                ; turn the direction that PlaceConveyor uses
-.import RemoveConveyor                ; remove one conveyor tile (PPU address in A / X)     ONLY USE IN NMI
+.import RemoveConveyor                ; remove a conveyor (A = x, X = y), its tile is queued for the NMI   CALL FROM THE MAIN LOOP
 .importzp conveyor_dir                ; zp variable for conveyor direction
+
+.import InitPpuQueue, FlushPpuQueue   ; queue for PPU writes that are made outside the NMI
 
 .import InitFactory, UpdateFactory                   
 .import PlaceFactory                   ; write one factory tile (PPU address in A / X)      ONLY USE IN NMI
@@ -38,7 +41,6 @@ START_ADDRESS_CURSOR_OAM = $00;
     .byte $00                  ; Overige headerinstellingen 
     .byte $00, $00, $00, $00   ; Ongebruikte headerbytes
     .byte $00, $00, $00, $00   ; Extra ongebruikte headerbytes
-
 
 .segment "ZEROPAGE"   
     temp:             .res 10        ; to store temperary shit for various functions
@@ -139,6 +141,7 @@ clearOam:
     JSR InitOamData
     JSR InitCursor
     JSR InitConveyor            ; conveyor animation and items start from step 0
+    JSR InitPpuQueue            ; empty queue for the PPU writes of the main loop
     JSR InitHud
     JSR InitFactory
     JSR InitRefinery
@@ -192,14 +195,12 @@ reset_scroll:
         JSR Main ; Main loop | START YOUR ADVENTURE HERE !!!!!!!!! |
         JMP forever
 
-
 .proc Main                         ; MAIN LOOP OF THE GAME
     waitNmi:
         LDA nmi_flag                ; did the NMI run since the last frame?
         BEQ waitNmi                 ; no: wait
         LDA #$00                    ; yes: clear the flag
         STA nmi_flag                ; for the next frame
-    JSR ConveyorTick            ; once per frame
 
     JSR ReadController             ; Read controller input
     JSR HandlePaused               ; Handles/Updates the paused state of the game
@@ -208,9 +209,11 @@ reset_scroll:
     AND #PAUSED_FLAG               ; check bit 0 of the flags is set
     BNE end                        ; Game paused skip al other btn handling (TODO CHECK: for now)
 
+    JSR UpdateConveyor               ; once per frame
     JSR UpdateFactory
 
     JSR HandleButtonInput          ; Handles the button input and sets or calls the according flags/subroutines
+    JSR HandleConveyorBuild        ; Checks and places a conveyor (main loop: the check may take a while)
 
     LDA flags                      ; LOAD the flags
     AND #BUILD_MENU_FLAG           ; check bit for BUILD_MENU_FLAG of the flags is set
@@ -283,7 +286,6 @@ attributeLoop:
     BNE attributeLoop           ; until all are done
     RTS                         ; return to caller
 .endproc
-
 
 .proc InitCursor                   ; Init the cursor attribute and pallet in the OAM_copy and sets its location to the center of the screen
     ; start in the center of the tile grid
@@ -399,7 +401,6 @@ attributeLoop:
         LDA #PLACEHOLDER_TILE
         STA oam_copy, X
         JMP endBuildModes                ; No valid Mode
-
 
 
         SetSpriteAsDeposit:                   ; Set Sprite as Deposit
@@ -914,6 +915,35 @@ inputDone:                         ; END of input checks
     RTS ; Return to Main
 .endproc
 
+;; TODO: refactor this to be more generic, so it can handle all building types, not just conveyors 
+;; Thibe told me to do this
+.proc HandleConveyorBuild            ; MAIN LOOP: builds a conveyor on the cursor tile when the build button was pressed
+    LDA flags                      ; LOAD the flags
+    AND #BUILD_FLAG                ; was the build button pressed?
+    BEQ done                       ; no: nothing to do
+
+    LDA selected_building_mode     ; which building is selected?
+    CMP #CONVEYOR_STATE            ; a conveyor?
+    BNE done                       ; no: HandleBuild (NMI) builds the other buildings
+
+    LDA cursor_x                   ; the tile column under the cursor
+    LDX cursor_y                   ; the tile row under the cursor
+    JSR FindConveyor               ; is there already a conveyor on this tile?
+    BCS handled                    ; yes: can not build here
+
+    ; TODO: also refuse when a factory or refinery is on this tile
+
+    LDA cursor_x                   ; the tile column under the cursor
+    LDX cursor_y                   ; the tile row under the cursor
+    JSR PlaceConveyor              ; add it to the list, the NMI draws it
+handled:
+    LDA flags                      ; LOAD the flags
+    AND #(BUILD_FLAG ^ $FF)        ; the build request is handled
+    STA flags                      ; save the flags
+done:
+    RTS                            ; return to Main
+.endproc
+
 .proc HandleBuild
     LDA flags
     AND #BUILD_FLAG
@@ -942,24 +972,7 @@ BuildDeposit:                   ; Build logic for Deposit
     JMP EndBuild
 
 BuildConveyor:                  ; Build logic for conveyors
-    LDA cursor_y
-    LSR
-    LSR
-    LSR                         ; y / 8
-    CLC
-    ADC #>NAMETABLE_0           ; + $20 (high byte of NAMETABLE_0)
-    TAX                         ; X = high byte
-
-    LDA cursor_y
-    AND #%00000111              ; y mod 8
-    ASL
-    ASL
-    ASL
-    ASL
-    ASL                         ; * 32
-    ORA cursor_x                ; A = low byte
-    JSR PlaceConveyor
-    JMP EndBuild
+    JMP SkipBuild
 
 BuildFactory:                   ; Build logic for factory
     JMP EndBuild
@@ -1046,8 +1059,9 @@ nmi:                               ; NMI INTERUPT
 
     JSR HandleBuild             ; Handles the building of selected item
     JSR HandleCostDisplay       ; Handles the displaying of the cost indicator
-
-    JSR ConveyorUpload          ; palette writes, returns PPUCTRL bit 4 in A
+    JSR FlushPpuQueue           ; send the PPU writes that the main loop queued (conveyor tiles)
+    
+    JSR DrawConveyor            ; palette writes, returns PPUCTRL bit 4 in A
     ORA #%10000000              ; PPUCTRL bit 7: keep NMI enabled (OR in your other PPUCTRL bits)
     STA PPU_CTRL                ; must come after the palette writes
     LDA #$00                    ; scroll 0, 0

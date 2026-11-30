@@ -2,14 +2,25 @@
 ; Conveyor logic
 ;
 ; Public subroutines (callable from any file that does .import):
-;   PlaceConveyor  - IN: A = low byte of tile address, X = high byte
+;   FindConveyor   - IN: A = x (tile column 0..31), X = y (tile row 0..29)
+;                    OUT: carry set = there is a conveyor on that tile and X = the offset of its
+;                    entry in conveyor_list (its direction: LDA conveyor_list + CONVEYOR_ENTRY_DIR,X)
+;                    carry clear = no conveyor on that tile
+;                    CPU only: it never touches the PPU, so call it from the input code.
+;   PlaceConveyor  - IN: A = x (tile column), X = y (tile row)
+;                    OUT: carry clear = placed, carry set = refused (list full or PPU queue full)
+;                    Adds (x, y, conveyor_dir) to conveyor_list and queues the tile write, which the
+;                    NMI sends (FlushPpuQueue). It does NOT check if the tile is free: the caller
+;                    must do that first with FindConveyor (and with the other buildings), because
+;                    two entries on one tile would corrupt the list.
 ;   RotateConveyor - IN: none; turns conveyor_dir 90 degrees
-;   RemoveConveyor - IN: A = low byte of tile address, X = high byte
-;                    (Place/Remove write straight to the PPU: call them only
-;                    while rendering is off or during VBlank)
+;   RemoveConveyor - IN: A = x (tile column), X = y (tile row)
+;                    OUT: carry clear = removed, carry set = there was no conveyor there (or the
+;                    PPU queue was full: nothing changed)
+;                    Removes the entry from conveyor_list and queues the empty tile.
 ;   InitConveyor   - IN: none; call once in reset, before NMI is enabled
-;   ConveyorTick   - IN: none; call once per frame from the main loop
-;   ConveyorUpload - IN: none; call from NMI, while VBlank is running
+;   UpdateConveyor   - IN: none; call once per frame from the main loop
+;   DrawConveyor - IN: none; call from NMI, while VBlank is running
 ;                    OUT: A = value for PPUCTRL bit 4 (OR it into $2000)
 ;
 ; All of them may change A, X and Y.
@@ -40,19 +51,30 @@
 .setcpu "6502"                        ; target CPU of this file
 
 .import PaletteData                   ; palette bytes from chr.asm
+.import oam_copy                      ; sprite buffer from oam.asm (sent to the PPU by TransferOamData)
+.import QueueTileWrite                ; queues a PPU write for the NMI, from ppuqueue.asm
 
 .export PlaceConveyor                 ; make visible to other files
 .export RotateConveyor                ; make visible to other files
 .export RemoveConveyor                ; make visible to other files
 .export InitConveyor                  ; make visible to other files
-.export ConveyorTick                  ; make visible to other files
-.export ConveyorUpload                ; make visible to other files
+.export UpdateConveyor                  ; make visible to other files
+.export DrawConveyor                ; make visible to other files
+.export FindConveyor                  ; make visible to other files
+.export conveyor_list                 ; the list itself, for code that wants to walk through it
 .exportzp conveyor_dir                ; make zp var visible to other files
-
+.exportzp conveyor_list_end           ; number of used bytes in conveyor_list (a multiple of CONVEYOR_ENTRY_SIZE)
 
 ; Conveyor directions (value of 'conveyor_dir')
 CONVEYOR_DIR_MASK = %00000011         ; 4 directions: 0..3
 CONVEYOR_FIRST_TILE = CONVEYER_RIGHT  ; tile index of the right conveyor, + conveyor_dir for the others
+
+; The conveyor list: one entry per placed conveyor, entries follow each other without gaps
+CONVEYOR_ENTRY_X = 0                  ; byte 1 of an entry: x position (tile column 0..31)
+CONVEYOR_ENTRY_Y = 1                  ; byte 2 of an entry: y position (tile row 0..29)
+CONVEYOR_ENTRY_DIR = 2                ; byte 3 of an entry: direction (0 right, 1 down, 2 left, 3 up)
+CONVEYOR_ENTRY_SIZE = 3               ; bytes per entry
+CONVEYOR_LIST_SIZE = MAX_CONVEYORS * CONVEYOR_ENTRY_SIZE ; bytes of the whole list
 
 ; Animation
 CONVEYOR_STEP_FRAMES = 9              ; video frames per animation step (belt speed = 1 px per step)
@@ -62,37 +84,119 @@ CONVEYOR_PALETTE_LOW = $05            ; low byte of $3F05; colour 2 is the next 
 
 ; Items (sprites that ride on the conveyors)
 MAX_ITEMS = 16                        ; item slots (hardware: 64 sprites, 8 per scanline)
-ITEM_OAM_START = $00                  ; first OAM byte used by the items (multiple of 4)
 ITEM_HIDDEN_Y = $F0                   ; OAM y value that hides a sprite
-OAM_SHADOW = $0200                    ; RAM page that is sent to OAM by $4014
 
 .segment "ZEROPAGE"                   ; variables private to this file
-    conveyor_ptr: .res 2              ; address of the tile being edited (low, high)
+    conveyor_x: .res 1                ; tile column of the conveyor that PlaceConveyor / RemoveConveyor is working on
+    conveyor_y: .res 1                ; tile row of that conveyor
+    conveyor_slot: .res 1             ; RemoveConveyor: offset of the entry that is being removed
+    conveyor_list_end: .res 1         ; offset of the first free entry of conveyor_list = bytes in use
+    conveyor_find_x: .res 1           ; FindConveyor: column it is looking for
+    conveyor_find_y: .res 1           ; FindConveyor: row it is looking for
     conveyor_dir: .res 1              ; direction of the conveyor to place (0..3)
-    conveyor_step: .res 1             ; animation step that must be on screen (0..3), written by ConveyorTick
-    conveyor_shown: .res 1            ; animation step that the PPU shows now, written by ConveyorUpload
+    conveyor_step: .res 1             ; animation step that must be on screen (0..3), written by UpdateConveyor
+    conveyor_shown: .res 1            ; animation step that the PPU shows now, written by DrawConveyor
     conveyor_timer: .res 1            ; video frames left until the next animation step
     item_x: .res MAX_ITEMS            ; item x position in pixels (= OAM x)
     item_y: .res MAX_ITEMS            ; item y position in pixels (= OAM y, the sprite is drawn 1 line lower)
     item_dx: .res MAX_ITEMS           ; item x speed per step: $00, $01 or $FF (-1)
     item_dy: .res MAX_ITEMS           ; item y speed per step: $00, $01 or $FF (-1)
 
+.segment "BSS"                        ; RAM variables
+    conveyor_list: .res CONVEYOR_LIST_SIZE ; per conveyor: x, y, direction. Only the first conveyor_list_end bytes are in use
+
 .segment "CODE"                       ; code goes into PRG-ROM
 
-.proc PlaceConveyor
-    STA conveyor_ptr                  ; store low byte of the address
-    STX conveyor_ptr + 1              ; store high byte of the address
+;---------------------------------------------------------------------
+; FindConveyor - is there a conveyor on this tile?
+; IN:  A = x (tile column), X = y (tile row)
+; OUT: carry set = yes, X = offset of its entry in conveyor_list
+;      carry clear = no
+; Does not touch the PPU. Changes A and X.
+;---------------------------------------------------------------------
+.proc FindConveyor
+    STA conveyor_find_x               ; remember the column we look for
+    STX conveyor_find_y               ; remember the row we look for
+    LDX #$00                          ; X = offset of the entry that is being checked
+searchLoop:
+    CPX conveyor_list_end             ; checked every entry in use?
+    BEQ notFound                      ; yes: it is not in the list
+    LDA conveyor_list + CONVEYOR_ENTRY_X,X ; x of this entry
+    CMP conveyor_find_x               ; same column?
+    BNE nextEntry                     ; no: next entry
+    LDA conveyor_list + CONVEYOR_ENTRY_Y,X ; y of this entry
+    CMP conveyor_find_y               ; same row?
+    BEQ found                         ; yes: found it
+nextEntry:
+    INX                               ; skip the 3 bytes of this entry
+    INX                               ; ...
+    INX                               ; ...
+    JMP searchLoop                    ; check the next entry
+found:
+    SEC                               ; carry set = there is a conveyor, X = its offset
+    RTS                               ; return to caller
+notFound:
+    CLC                               ; carry clear = no conveyor here
+    RTS                               ; return to caller
+.endproc
 
-    BIT PPU_STATUS                    ; reset the PPU address latch
-    LDA conveyor_ptr + 1              ; high byte of the tile address
-    STA PPU_ADDR                      ; first address write
-    LDA conveyor_ptr                  ; low byte of the tile address
-    STA PPU_ADDR                      ; second address write
+;---------------------------------------------------------------------
+; PositionToAddress - the PPU address of the tile at conveyor_x / conveyor_y (nametable 0)
+; OUT: A = low byte, X = high byte.  Changes A and X.
+;---------------------------------------------------------------------
+.proc PositionToAddress
+    LDA conveyor_y                    ; row
+    LSR A                             ; / 2
+    LSR A                             ; / 4
+    LSR A                             ; / 8: which block of 8 rows
+    CLC                               ; clear carry before adding
+    ADC #>NAMETABLE_0                 ; + $20, the high byte of nametable 0
+    TAX                               ; X = high byte
+
+    LDA conveyor_y                    ; row
+    AND #%00000111                    ; the row inside its block of 8 rows
+    ASL A                             ; * 2
+    ASL A                             ; * 4
+    ASL A                             ; * 8
+    ASL A                             ; * 16
+    ASL A                             ; * 32
+    ORA conveyor_x                    ; + the column = low byte
+
+    RTS                               ; return to caller
+.endproc
+
+.proc PlaceConveyor
+    STA conveyor_x                    ; remember the column
+    STX conveyor_y                    ; remember the row
+
+    LDX conveyor_list_end             ; offset of the first free entry
+    CPX #CONVEYOR_LIST_SIZE           ; is the list full?
+    BEQ refused                       ; yes: no room for another conveyor
+
     LDA conveyor_dir                  ; direction 0..3
     CLC                               ; clear carry before adding
     ADC #CONVEYOR_FIRST_TILE          ; tile index = first conveyor tile + direction
-    STA PPU_DATA                      ; write the tile (the animation never rewrites it)
+    TAY                               ; Y = the tile to write
+    JSR PositionToAddress             ; A = low byte, X = high byte of its PPU address
+    JSR QueueTileWrite                ; the NMI will write it
+    BCS refused                       ; queue full: do not touch the list either
 
+    LDX conveyor_list_end             ; offset of the first free entry
+    LDA conveyor_x                    ; byte 1: x position
+    STA conveyor_list + CONVEYOR_ENTRY_X,X ; store it
+    LDA conveyor_y                    ; byte 2: y position
+    STA conveyor_list + CONVEYOR_ENTRY_Y,X ; store it
+    LDA conveyor_dir                  ; byte 3: direction
+    STA conveyor_list + CONVEYOR_ENTRY_DIR,X ; store it
+    INX                               ; the list is one entry longer
+    INX                               ; ...
+    INX                               ; ...
+    STX conveyor_list_end             ; save the new end of the list
+
+    CLC                               ; carry clear = placed
+    RTS                               ; return to caller
+refused:
+    SEC                               ; carry set = not placed, nothing was changed
     RTS                               ; return to caller
 .endproc
 
@@ -107,17 +211,40 @@ OAM_SHADOW = $0200                    ; RAM page that is sent to OAM by $4014
 .endproc
 
 .proc RemoveConveyor
-    STA conveyor_ptr                  ; store low byte of the address
-    STX conveyor_ptr + 1              ; store high byte of the address
+    STA conveyor_x                    ; remember the column
+    STX conveyor_y                    ; remember the row
 
-    BIT PPU_STATUS                    ; reset the PPU address latch
-    LDA conveyor_ptr + 1              ; high byte of the tile address
-    STA PPU_ADDR                      ; first address write
-    LDA conveyor_ptr                  ; low byte of the tile address
-    STA PPU_ADDR                      ; second address write
-    LDA #$00                          ; tile 0 = empty tile
-    STA PPU_DATA                      ; write the tile
+    ; LDA conveyor_x                    ; column
+    ; LDX conveyor_y                    ; row
+    JSR FindConveyor                  ; X = offset of its entry
+    BCC notFound                      ; there is no conveyor here: nothing to remove
+    STX conveyor_slot                 ; keep the offset of the entry
 
+    LDY #EMPTY_TILE                   ; Y = the tile to write: the empty tile
+    JSR PositionToAddress             ; A = low byte, X = high byte of its PPU address
+    JSR QueueTileWrite                ; the NMI will write it
+    BCS notFound                      ; queue full: nothing was changed
+
+    ; fill the hole with the last entry, so the list stays without gaps
+    LDX conveyor_slot                 ; X = offset of the removed entry
+    LDA conveyor_list_end             ; bytes in use
+    SEC                               ; set carry before subtracting
+    SBC #CONVEYOR_ENTRY_SIZE          ; offset of the last entry
+    STA conveyor_list_end             ; the list is one entry shorter
+    TAY                               ; Y = offset of the last entry
+    CPX conveyor_list_end             ; was the removed entry the last one?
+    BEQ removed                       ; yes: nothing to move
+    LDA conveyor_list + CONVEYOR_ENTRY_X,Y ; x of the last entry
+    STA conveyor_list + CONVEYOR_ENTRY_X,X ; into the hole
+    LDA conveyor_list + CONVEYOR_ENTRY_Y,Y ; y of the last entry
+    STA conveyor_list + CONVEYOR_ENTRY_Y,X ; into the hole
+    LDA conveyor_list + CONVEYOR_ENTRY_DIR,Y ; direction of the last entry
+    STA conveyor_list + CONVEYOR_ENTRY_DIR,X ; into the hole
+removed:
+    CLC                               ; carry clear = removed
+    RTS                               ; return to caller
+notFound:
+    SEC                               ; carry set = nothing was removed
     RTS                               ; return to caller
 .endproc
 
@@ -130,8 +257,9 @@ OAM_SHADOW = $0200                    ; RAM page that is sent to OAM by $4014
     LDA #$00                          ; step 0 = frame A, normal colours
     STA conveyor_step                 ; the step that must be on screen
     STA conveyor_dir                  ; the first conveyor to place points right (direction 0)
+    STA conveyor_list_end             ; the conveyor list is empty
     LDA #$FF                          ; a value that is not a step
-    STA conveyor_shown                ; forces the first ConveyorUpload to write the palette
+    STA conveyor_shown                ; forces the first DrawConveyor to write the palette
 
     LDX #$00                          ; X = item index
     LDY #$00                          ; Y = offset of that item's sprite inside the item block of OAM
@@ -142,7 +270,7 @@ initLoop:
     STA item_dy,X                     ; not moving vertically
     LDA #ITEM_HIDDEN_Y                ; park the item below the visible screen
     STA item_y,X                      ; y = hidden
-    STA OAM_SHADOW + ITEM_OAM_START,Y ; hide its sprite too
+    STA oam_copy + OAM_ITEMS_START,Y  ; hide its sprite too (items own OAM_ITEMS_START.., never the cursor)
     INY                               ; next sprite is 4 bytes further
     INY                               ; ...
     INY                               ; ...
@@ -155,11 +283,11 @@ initLoop:
 .endproc
 
 ; ---------------------------------------------------------------------
-; ConveyorTick - main loop, once per frame (NOT in NMI)
+; UpdateConveyor - main loop, once per frame (NOT in NMI)
 ; Counts frames; on every CONVEYOR_STEP_FRAMES-th frame it moves all items
 ; 1 px and then publishes the next step for the NMI.
 ; ---------------------------------------------------------------------
-.proc ConveyorTick
+.proc UpdateConveyor
     DEC conveyor_timer                ; one more video frame has passed
     BNE done                          ; not time for a new step yet
 
@@ -179,7 +307,7 @@ done:
 
 ; ---------------------------------------------------------------------
 ; ConveyorMoveItems - add each item's speed to its position and copy the
-; position to the OAM shadow. A parked or blocked item has speed 0.
+; position to its sprite in oam_copy. A parked or blocked item has speed 0.
 ; ---------------------------------------------------------------------
 .proc ConveyorMoveItems
     LDX #$00                          ; X = item index
@@ -189,12 +317,12 @@ itemLoop:
     CLC                               ; clear carry before adding
     ADC item_dx,X                     ; add 0, +1 or -1
     STA item_x,X                      ; save new x
-    STA OAM_SHADOW + ITEM_OAM_START + 3,Y ; sprite x byte
+    STA oam_copy + OAM_ITEMS_START + 3,Y ; sprite x byte
     LDA item_y,X                      ; current y
     CLC                               ; clear carry before adding
     ADC item_dy,X                     ; add 0, +1 or -1
     STA item_y,X                      ; save new y
-    STA OAM_SHADOW + ITEM_OAM_START,Y ; sprite y byte
+    STA oam_copy + OAM_ITEMS_START,Y  ; sprite y byte
 
     ; TODO (push policy): count the pixels moved inside the cell; at the end
     ;      of the cell the conveyor PUSHES the item into the next cell:
@@ -213,12 +341,12 @@ itemLoop:
 .endproc
 
 ; ---------------------------------------------------------------------
-; ConveyorUpload - call from NMI, VBlank only
+; DrawConveyor - call from NMI, VBlank only
 ; Writes the two palette bytes when the step changed (about 80 cycles) and
 ; always returns the PPUCTRL background pattern table bit in A.
 ; The caller must write PPUCTRL ($2000) and the scroll AFTER this call.
 ; ---------------------------------------------------------------------
-.proc ConveyorUpload
+.proc DrawConveyor
     LDA conveyor_step                 ; step that must be on screen
     CMP conveyor_shown                ; is it already on screen?
     BEQ ready                         ; yes: no palette write needed
