@@ -8,13 +8,16 @@
 ; 
 ; TODO: rotation in a separate thing see: robbe's code
 ; TODO: steal more code from Robbe
+; TODO: REMOVE factory 
+; TODO: FIND factory
+
 
 
 
 .include "constants.asm"
 
 .import TransferOamData, oam_copy ; importing OAM
-.export PlaceFactory, DestroyFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput
+.export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput
 .export factory_state       ;
 .export FactoryDraw
 
@@ -370,7 +373,14 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     RTS                         ; Return from subroutine
 .endproc                     ; End subroutine
 
-.proc DestroyFactory        ; Remove factory
+.proc FindFactory
+
+    
+
+    RTS
+.endproc
+
+.proc RemoveFactory        ; Remove factory
     
     
 
@@ -378,14 +388,6 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 .endproc                     ; End subroutine
 
 .proc RotateFactory        ; Rotate factory 
-    ; LDA factory_state, X         ; Get the selected factory's state
-    ; AND #ROTATION_MASK           ; Keep only the rotation bits
-    ; CLC                          ; Clear the carry flag
-    ; ADC #$01                     ; Increment the rotation
-    ; AND #ROTATION_MASK           ; Keep only the rotation bits (wrap around after 3)
-    ; STA factory_state, X         ; Save the new rotation state
-    ; RTS                          ; Return from subroutine
-
     LDA factory_dir                  ; load current direction
     CLC                               ; clear carry before adding
     ADC #$01                          ; next direction  
