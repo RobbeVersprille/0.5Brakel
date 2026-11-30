@@ -910,7 +910,7 @@ inputDone:                         ; END of input checks
 
     ;; can we afford it?
     LDA money
-    CMP cost                ; byte 0
+    SBC cost                ; byte 0
     LDA money + 1
     SBC cost + 1            ; byte 1
     LDA money + 2
