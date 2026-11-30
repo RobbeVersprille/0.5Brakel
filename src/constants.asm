@@ -172,7 +172,7 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     CONVEYER_LEFT
     CONVEYER_UP
 
-    REFINERY_TILE   ; not only used for refinery: will also be used as a part of the factory.
+    REFINERY_TILE   
 
     ;hey you! yes, you. Wanna see something funny?
     ;have fun
