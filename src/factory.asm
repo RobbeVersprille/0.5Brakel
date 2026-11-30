@@ -16,6 +16,7 @@
 .import TransferOamData, oam_copy ; importing OAM
 .export PlaceFactory, DestroyFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput
 .export factory_state       ;
+.export FactoryDraw
 
 ;factory inventory
 MAX_INVENTORY = 15             ;Limit of 1 resource that a factory can hold
@@ -27,9 +28,7 @@ ITEM_PLANK = $04                ;Plank item ID
 ITEM_SAND = $05                 ;Sand item ID 
 ITEM_FOOD = $06                 ;Food item ID
 
-;factory tile for drawing factory on background
-FACTORY_TILE_COUNT = 6          ;Total number of factory tiles to draw
-
+DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
 
 .segment "ZEROPAGE"          ; Zero page variables
 
@@ -88,7 +87,8 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STA factory_draw_lo, X                ; Reset factory draw low byte
     STA factory_tile_x, X                ; Reset factory tile X position
     STA factory_tile_y, X                ; Reset factory tile Y position
-
+    STA factory_dir
+    
     factoryInitLoop:                        ; Loop through all factory slots
     STA factory_wheat, X                ; Reset wheat inventory
     STA factory_plank, X                ; Reset plank inventory
@@ -208,8 +208,11 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STA factory_draw_lo              ; Save the low byte
 
 
-    LDA factory_state, X         ; Get the selected factory's state
-    AND #ROTATION_MASK           ; Keep only the rotation bits
+    ; LDA factory_state, X         ; Get the selected factory's state
+    ; AND #ROTATION_MASK           ; Keep only the rotation bits
+
+    LDA factory_dir
+    AND #DIRECTION_MASK
 
     CMP #ROT_0                   ; Is the factory at 0 degrees?
     BEQ drawRotation0            ; Draw normal orientation
@@ -223,58 +226,97 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     JMP drawRotation270          ; Otherwise draw at 270 degrees
 
     drawRotation0:              ; Draw factory at 0 degrees
-    drawRotation180:            ; Draw factory at 180 degrees
-    LDA #$02
-    STA factory_width, X         ; Set width to 2 tiles
-    LDA #$03
-    STA factory_height, X        ; Set height to 3 tiles
-    JMP drawTiles                 ; Jump to draw the tiles    
+        JSR newRow
+        LDA #FACTORY_LEFT_INPUT_180_TILE
+        STA PPU_DATA                        ; Write tile to PPU
+        LDA #REFINERY_TILE                   ; Write tile to PPU
+        STA PPU_DATA
+        JSR newRow
+        LDA #FACTORY_MIDDLE_INPUT_180_TILE
+        STA PPU_DATA
+        LDA #FACTORY_OUTPUT_180_TILE
+        STA PPU_DATA
+        JSR newRow
+        LDA #FACTORY_RIGHT_INPUT_180_TILE
+        STA PPU_DATA
+        LDA #REFINERY_TILE
+        STA PPU_DATA
+        RTS
+
 
     drawRotation90:             ; Draw factory at 90 degrees
+
+        JSR newRow
+        LDA #FACTORY_OUTPUT_0_TILE                   ; Write tile to PPU
+        STA PPU_DATA                        ; Write tile to PPU
+        LDA #FACTORY_LEFT_INPUT_0_TILE
+        STA PPU_DATA
+        LDA #FACTORY_RIGHT_INPUT_0_TILE2
+        STA PPU_DATA
+        JSR newRow
+        LDA #FACTORY_MIDDLE_INPUT_0_TILE
+        STA PPU_DATA
+        LDA #FACTORY_RIGHT_INPUT_0_TILE
+        STA PPU_DATA
+        LDA #FACTORY_RIGHT_INPUT_0_TILE3
+        STA PPU_DATA
+        RTS
+
+    drawRotation180:            ; Draw factory at 180 degrees
+    JSR newRow
+        LDA #REFINERY_TILE                   ; Write tile to PPU
+        STA PPU_DATA                        ; Write tile to PPU
+        LDA #FACTORY_RIGHT_INPUT_0_TILE
+        STA PPU_DATA
+        JSR newRow
+        LDA #FACTORY_OUTPUT_0_TILE
+        STA PPU_DATA
+        LDA #FACTORY_MIDDLE_INPUT_0_TILE
+        STA PPU_DATA
+        JSR newRow
+        LDA #REFINERY_TILE
+        STA PPU_DATA
+        LDA #FACTORY_LEFT_INPUT_0_TILE
+        STA PPU_DATA
+        RTS
+
     drawRotation270:            ; Draw factory at 270 degrees
-    LDA #$03
-    STA factory_width, X         ; Set width to 3 tiles
-    LDA #$02
-    STA factory_height, X        ; Set height to 2 tiles
-    JMP drawTiles                 ; Jump to draw the tiles
+        JSR newRow
+        LDA #FACTORY_RIGHT_INPUT_270_TILE
+        STA PPU_DATA                        ; Write tile to PPU
+        LDA #FACTORY_MIDDLE_INPUT_270_TILE
+        STA PPU_DATA
+        LDA #FACTORY_LEFT_INPUT_270_TILE
+        STA PPU_DATA
+        JSR newRow
+        LDA #REFINERY_TILE
+        STA PPU_DATA
+        LDA #FACTORY_OUTPUT_270_TILE
+        STA PPU_DATA
+        LDA #REFINERY_TILE                   ; Write tile to PPU
+        STA PPU_DATA
+        RTS
 
-    drawTiles:                       ; Draw the factory tiles for the current rotation
-    LDA factory_height, X
-    STA factory_rows_left              ; Load the height of the factory (number of rows)
-    
     newRow:                         ; start row 
-    BIT PPU_STATUS                        ; Reset the PPU address latch 
-    LDA factory_draw_hi
-    STA PPU_ADDR                        ; PPU address high byte
-    LDA factory_draw_lo
-    STA PPU_ADDR                        ; PPU address low byte
+        BIT PPU_STATUS                        ; Reset the PPU address latch 
+        LDA factory_draw_hi
+        STA PPU_ADDR                        ; PPU address high byte
+        LDA factory_draw_lo
+        STA PPU_ADDR                        ; PPU address low byte
 
-    LDA factory_width, X      
-    TAY
+        LDA factory_width, X      
+        TAY
 
-    print:                          ; draw the tiles in the current row 
-    LDA #FACTORY_TILE                   ; Load factory tile ID
-    STA PPU_DATA                        ; Write tile to PPU
-    DEY                                 ; Decrease column counter
-    BNE print                      ; Continue until row is full
-
-    LDA factory_draw_lo                 ; Load current low address
-    CLC                                 ; Clear carry
-    ADC #$20                            ; Move down one nametable row
-    STA factory_draw_lo                 ; Store updated low address
-    LDA factory_draw_hi                 ; Load current high address
-    ADC #$00                            ; Add carry if necessary
-    STA factory_draw_hi                 ; Store updated high address
-
-    DEC factory_rows_left               ; Decrease row counter
-    BNE newRow                         ; Continue until all rows are drawn
-
-    RTS                          ; Return from subroutine
+        LDA factory_draw_lo                 ; Load current low address
+        CLC                                 ; Clear carry
+        ADC #$20                            ; Move down one nametable row
+        STA factory_draw_lo                 ; Store updated low address
+        LDA factory_draw_hi                 ; Load current high address
+        ADC #$00                            ; Add carry if necessary
+        STA factory_draw_hi                 ; Store updated high address
     
-    factory_tiles:                  ; Same tile repeated across all factory positions
-    .byte FACTORY_TILE, FACTORY_TILE ; Top row
-    .byte FACTORY_TILE, FACTORY_TILE ; Middle row
-    .byte FACTORY_TILE, FACTORY_TILE ; Bottom row
+        RTS
+
     RTS                          ; Return from subroutine
 .endproc                     ; End subroutine
 
@@ -336,13 +378,19 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 .endproc                     ; End subroutine
 
 .proc RotateFactory        ; Rotate factory 
-    LDA factory_state, X         ; Get the selected factory's state
-    AND #ROTATION_MASK           ; Keep only the rotation bits
-    CLC                          ; Clear the carry flag
-    ADC #$01                     ; Increment the rotation
-    AND #ROTATION_MASK           ; Keep only the rotation bits (wrap around after 3)
-    STA factory_state, X         ; Save the new rotation state
-    RTS                          ; Return from subroutine
+    ; LDA factory_state, X         ; Get the selected factory's state
+    ; AND #ROTATION_MASK           ; Keep only the rotation bits
+    ; CLC                          ; Clear the carry flag
+    ; ADC #$01                     ; Increment the rotation
+    ; AND #ROTATION_MASK           ; Keep only the rotation bits (wrap around after 3)
+    ; STA factory_state, X         ; Save the new rotation state
+    ; RTS                          ; Return from subroutine
+
+    LDA factory_dir                  ; load current direction
+    CLC                               ; clear carry before adding
+    ADC #$01                          ; next direction
+    AND #DIRECTION_MASK               ; wrap 3 -> 0
+    STA factory_dir                  ; save new direction
 .endproc                     ; End subroutine
 
 .proc TakeFactoryInput        ; Take input from conveyor belt and add to factory inventory

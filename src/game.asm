@@ -7,7 +7,7 @@
 .import RemoveConveyor                ; remove one conveyor tile (PPU address in A / X)     ONLY USE IN NMI
 .importzp conveyor_dir                ; zp variable for conveyor direction
 
-.import InitFactory, UpdateFactory                   
+.import InitFactory, UpdateFactory, FactoryDraw                   
 .import PlaceFactory                   ; write one factory tile (PPU address in A / X)      ONLY USE IN NMI
 .import RotateFactory                  ; turn the direction that PlaceFactory uses
 .import DestroyFactory                 ; remove one factory tile (PPU address in A / X)     ONLY USE IN NMI
@@ -409,7 +409,7 @@ attributeLoop:
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsFactory:                   ; Set Sprite as factory
-            LDA #PLACEHOLDER_TILE
+            LDA #FACTORY_TILE
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsRefinery:                  ; Set Sprite as refinery
@@ -575,6 +575,7 @@ attributeLoop:
         JSR RotateConveyor
         JMP EndRotate
     RotFactory:                   ; Rotate logic for factory
+        JSR RotateFactory
         JMP EndRotate
     RotRefinery:                  ; Rotate logic for refinery
         JSR RotateRefinery
@@ -837,10 +838,28 @@ BuildConveyor:                  ; Build logic for conveyors
     JMP EndBuild
 
 BuildFactory:                   ; Build logic for factory
+    LDA cursor_y
+    LSR
+    LSR
+    LSR                         ; y / 8
+    CLC
+    ADC #>NAMETABLE_0           ; + $20 (high byte of NAMETABLE_0)
+    TAX                         ; X = high byte
+
+    LDA cursor_y
+    AND #%00000111              ; y mod 8
+    ASL
+    ASL
+    ASL
+    ASL
+    ASL                         ; * 32
+    ORA cursor_x                ; A = low byte
+    JSR PlaceFactory
+
     JMP EndBuild
 
 BuildRefinery:                  ; Build logic for refinery
-LDA cursor_y
+    LDA cursor_y
     LSR
     LSR
     LSR                         ; y / 8
