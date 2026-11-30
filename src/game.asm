@@ -1023,6 +1023,10 @@ nmi:                               ; NMI INTERUPT
     BNE SkipHudUpdate
     LDA #MONEY_AMOUNT_ITEM
     JSR UpdateItemAmount
+    
+    LDA flags
+    AND #(UPDATE_MONEY_FLAG ^ $FF)    ; Disable the money flag
+    STA flags
 
    SkipHudUpdate:
 
