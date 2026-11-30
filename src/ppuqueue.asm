@@ -28,8 +28,6 @@
 .export QueueTileWrite                ; make visible to other files
 .export FlushPpuQueue                 ; make visible to other files
 
-PPU_QUEUE_ENTRIES = 16                ; ring buffer slots; one stays empty to tell full from empty, so 15 writes fit
-PPU_QUEUE_ENTRY_SIZE = 3              ; bytes per entry
 PPU_QUEUE_BYTES = PPU_QUEUE_ENTRIES * PPU_QUEUE_ENTRY_SIZE ; size of the ring buffer
 
 .segment "ZEROPAGE"                   ; variables private to this file

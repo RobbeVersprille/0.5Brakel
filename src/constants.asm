@@ -22,6 +22,13 @@ SCREEN_HEIGHT = $1E
 
 ATTR_DIM = 2
 
+;; ----------------------------------------------
+;; PPU QUEUE CONSTANTS
+;; ----------------------------------------------
+
+PPU_QUEUE_ENTRIES = 16                ; ring buffer slots; one stays empty to tell full from empty, so 15 writes fit
+PPU_QUEUE_ENTRY_SIZE = 3              ; bytes per entry
+
 ;; ==============================================
 ;;  OAM SLOT MAP (oam_copy: 4 bytes per sprite)
 ;; ==============================================
