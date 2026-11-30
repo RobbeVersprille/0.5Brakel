@@ -14,10 +14,14 @@
 ;;  initialises pause screen variables
 ;;  registers used: A
 
+;; SetupPopupScreen
+;;  Sets everything up so UpdatePopupScreen can be called
+;;  @param A: popup type
+;;  registers used: A, X, Y
+
 ;; UpdatePopupScreen
 ;;  handles the state that was set
 ;;  This needs to be called inside of each NMI
-;;  @param popup_state: new state the popup should update to
 ;;  registers used A, X, Y
 
 ;; =========================================================
