@@ -214,8 +214,8 @@ refused:
     STA conveyor_x                    ; remember the column
     STX conveyor_y                    ; remember the row
 
-    LDA conveyor_x                    ; column
-    LDX conveyor_y                    ; row
+    ; LDA conveyor_x                    ; column
+    ; LDX conveyor_y                    ; row
     JSR FindConveyor                  ; X = offset of its entry
     BCC notFound                      ; there is no conveyor here: nothing to remove
     STX conveyor_slot                 ; keep the offset of the entry
