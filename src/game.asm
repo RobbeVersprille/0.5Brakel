@@ -19,7 +19,7 @@
 .import PaletteData ; import the pallete data from chr.asm
 .import InitOamData, TransferOamData, oam_copy ; importing the OAMDMA logic
 .import InitMoney, InitNumbers, AddMoney, SubMoney, SubCostFromMoney
-.import cost
+.import cost, money
 .import ShowHud, InitHud, UpdateItemAmount, ShowCost, HideCost
 .import SelectableItemTable
 .import InitText
@@ -907,6 +907,15 @@ inputDone:                         ; END of input checks
     LDA flags
     AND #BUILD_FLAG
     BEQ SkipBuild               ; BUILD NOT SET
+
+    ;; can we afford it?
+    LDA money
+    CMP cost                ; byte 0
+    LDA money + 1
+    SBC cost + 1            ; byte 1
+    LDA money + 2
+    SBC #0                  ; byte 2: cost has no byte here, so subtract 0 plus the borrow
+    BCC SkipBuild            ; carry clear -> money < cost
 
     LDA selected_building_mode
    
