@@ -750,6 +750,17 @@ attributeLoop:
     AND #BUILD_FLAG
     BNE checkB                ; Build already set
 
+    
+    ;; can we afford it?
+    LDA money
+    SEC
+    SBC cost                ; byte 0
+    LDA money + 1
+    SBC cost + 1            ; byte 1
+    LDA money + 2
+    SBC #0                  ; byte 2: cost has no byte here, so subtract 0 plus the borrow
+    BCC checkB            ; carry clear -> money < cost
+
     LDA flags
     ORA #BUILD_FLAG           ; set build
     STA flags
@@ -907,15 +918,6 @@ inputDone:                         ; END of input checks
     LDA flags
     AND #BUILD_FLAG
     BEQ SkipBuild               ; BUILD NOT SET
-
-    ;; can we afford it?
-    LDA money
-    SBC cost                ; byte 0
-    LDA money + 1
-    SBC cost + 1            ; byte 1
-    LDA money + 2
-    SBC #0                  ; byte 2: cost has no byte here, so subtract 0 plus the borrow
-    BCC SkipBuild            ; carry clear -> money < cost
 
     LDA selected_building_mode
    
