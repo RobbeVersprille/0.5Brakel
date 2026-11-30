@@ -6,13 +6,10 @@
 ;   RotateFactory - erm is still bugged but yk.
 ;   TakeFactoryInput - IN: A = item ID, incoming sprites are deleted and added to inventory.
 ; 
-; TODO: rotation in a separate thing see: robbe's code
-; TODO: steal more code from Robbe
 ; TODO: REMOVE factory 
 ; TODO: FIND factory
-
-
-
+; TODO: make code work outside NMI -> make use of ppu queueueueue
+; TODO: make place factory with location instead of address (steal from robbe, position to address (ln 147, I think))
 
 .include "constants.asm"
 
@@ -37,6 +34,9 @@ factory_rows_left: .res 1
 factory_tile_x: .res 1                       ; Reserve 1 byte for factory tile X position
 factory_tile_y: .res 1                       ; Reserve 1 byte for factory tile Y position
 factory_dir: .res 1                          ; Direction of the factory
+
+factory_find_x: .res 1
+factory_find_y: .res 1
 
 .segment "BSS"
 
@@ -84,6 +84,8 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STA factory_tile_x, X                ; Reset factory tile X position
     STA factory_tile_y, X                ; Reset factory tile Y position
     STA factory_dir
+    STA factory_find_x
+    STA factory_find_y
     
     factoryInitLoop:                        ; Loop through all factory slots
     STA factory_wheat, X                ; Reset wheat inventory
@@ -366,9 +368,38 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     RTS                         ; Return from subroutine
 .endproc                     ; End subroutine
 
+;---------------------------------------------------------------------
+; FindFactory - does the factory intersect with the building?
+; IN:  A = x (tile column), X = y (tile row)
+; OUT: carry set = yes, X = offset of its entry in conveyor_list
+;      carry clear = no
+; Does not touch the PPU. Changes A and X.
+;---------------------------------------------------------------------
 .proc FindFactory
+    STA factory_find_x              
+    STX factory_find_y
+    LDX #$00                          ; X = offset of the entry that is being checked
+; searchLoop:
+;     CPX conveyor_list_end             ; checked every entry in use?
+;     BEQ notFound                      ; yes: it is not in the list
+;     LDA conveyor_list + CONVEYOR_ENTRY_X,X ; x of this entry
+;     CMP conveyor_find_x               ; same column?
+;     BNE nextEntry                     ; no: next entry
+;     LDA conveyor_list + CONVEYOR_ENTRY_Y,X ; y of this entry
+;     CMP conveyor_find_y               ; same row?
+;     BEQ found                         ; yes: found it
+; nextEntry:
+;     INX                               ; skip the 3 bytes of this entry
+;     INX                               ; ...
+;     INX                               ; ...
+;     JMP searchLoop                    ; check the next entry
+; found:
+;     SEC                               ; carry set = there is a conveyor, X = its offset
+;     RTS                               ; return to caller
+; notFound:
+;     CLC                               ; carry clear = no conveyor here
+;     RTS                               ; return to caller
 
-    
 
     RTS
 .endproc

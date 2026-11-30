@@ -121,24 +121,24 @@ PaletteData:
     .res 16, $00    ; padding
     .res 16, $00    ; padding
     .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
+    ; .res 16, $00    ; padding
 
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$3E,$63,$63,$63,$63,$3E,$1C   ; 0
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$0C,$1C,$3C,$2C,$0C,$0C,$0C,$0C   ; 1
