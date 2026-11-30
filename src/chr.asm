@@ -35,7 +35,7 @@ PaletteData:
     ;Backdrop pallets
     .byte COL_BACKDROP, COL_BACKDROP, COL_BACKDROP, COL_BACKDROP
     .byte COL_BACKDROP, CONVEYOR_DARK, CONVEYOR_LIGHT, CONVEYOR_BLACK ; Conveyor pallet (has colour swapping for animation)
-    .byte COL_BACKDROP, CONVEYOR_DARK, CONVEYOR_LIGHT, CONVEYOR_BLACK
+    .byte COL_BACKDROP, CONVEYOR_DARK, CONVEYOR_LIGHT, CONVEYOR_BLACK ; HUD 
     .byte COL_BACKDROP, CONVEYOR_DARK, CONVEYOR_LIGHT, CONVEYOR_BLACK
     ;Sprite pallets
     .byte COL_BACKDROP, CURSOR_COLOR2, CURSOR_COLOR3, CURSOR_COLOR4 ; cursor pallet
@@ -70,6 +70,7 @@ PaletteData:
 .macro StaticTiles                    ; tiles that never animate 
     ; add every non-animated tile here (grass, font, UI, buildings)
     .byte $E7,$81,$81,$00,$00,$81,$81,$E7,$00,$00,$00,$00,$00,$00,$00,$00 ; Cursor sprite
+
     .byte $1C,$2A,$65,$93,$C7,$AE,$5C,$38,$1C,$36,$5B,$EF,$BF,$DE,$7C,$38 ; Bread
     .byte $08,$1C,$1A,$3E,$56,$E3,$85,$20,$00,$00,$04,$00,$28,$1C,$7A,$DF ; Sand
     .byte $00,$3C,$66,$66,$66,$66,$3C,$00,$3C,$42,$99,$99,$99,$99,$42,$3C ; Coin
@@ -78,6 +79,22 @@ PaletteData:
     .byte $1C,$3A,$79,$F5,$CB,$96,$FE,$7C,$1C,$26,$47,$8F,$BF,$FE,$FE,$7C ; Logs
     .byte $0C,$5E,$3B,$5F,$A6,$84,$48,$30,$0C,$52,$35,$79,$FE,$FC,$78,$30 ; Stone
     .byte $FF,$7E,$42,$81,$81,$66,$18,$7E,$81,$42,$7E,$FF,$FF,$7E,$18,$7E ; DUVEL
+    
+    ; .byte $00,$00,$00,$07,$0F,$1F,$0F,$17,$FF,$FF,$F8,$F7,$EC,$DB,$CC,$D7 ; Tree trunk meta tile
+    ; .byte $18,$1F,$1F,$1F,$1F,$3F,$3F,$7F,$D8,$D8,$D8,$D8,$D8,$B8,$B0,$70 ; Tree trunk meta tile
+    ; .byte $00,$00,$00,$E0,$F0,$F8,$F0,$E8,$FF,$FF,$1F,$EF,$37,$DB,$33,$EB ; Tree trunk meta tile
+    ; .byte $18,$F8,$F8,$FC,$FC,$FC,$FE,$FE,$1B,$1B,$1B,$1D,$0D,$0D,$06,$06 ; Tree trunk meta tile
+
+    ; .byte $00,$01,$0B,$2B,$2F,$2F,$37,$37,$FF,$FF,$F5,$F5,$F5,$FD,$FD,$FD ; Wheat Field meta tile
+    ; .byte $3F,$3F,$2F,$2F,$3D,$3D,$00,$00,$FD,$DD,$D9,$D9,$DB,$DB,$FF,$FF ; Wheat Field meta tile
+    ; .byte $00,$00,$30,$74,$74,$F8,$DC,$DC,$FF,$FF,$EF,$EF,$EF,$EF,$EB,$EB ; Wheat Field meta tile
+    ; .byte $EC,$EC,$E8,$F8,$FC,$88,$00,$00,$7B,$7B,$77,$77,$33,$7F,$FF,$FF ; Wheat Field meta tile    
+
+    ; .byte $00,$00,$18,$19,$3D,$3D,$39,$06,$FF,$E7,$C2,$D1,$B1,$B9,$B9,$C0 ; Rocks meta tile
+    ; .byte $0F,$1F,$1F,$1F,$1F,$00,$00,$00,$EE,$DF,$D7,$DB,$DF,$E0,$FF,$FF ; Rocks meta tile
+    ; .byte $00,$00,$E0,$F8,$F8,$F8,$F8,$F8,$FF,$1F,$07,$C3,$B3,$F3,$F3,$F3 ; Rocks meta tile
+    ; .byte $60,$98,$B8,$30,$00,$00,$00,$00,$67,$03,$33,$37,$4F,$FF,$FF,$FF ; Rocks meta tile
+
     ;.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF ; Factory
 
     ; ;non animated 2x2 meta tile of factory
@@ -99,6 +116,30 @@ PaletteData:
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00   ; empty tile HUD
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$22,$22,$04,$08,$08,$00,$08   ; placeholder tile HUD
 
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$3E,$63,$63,$63,$63,$3E,$1C   ; 0
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$0C,$1C,$3C,$2C,$0C,$0C,$0C,$0C   ; 1
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$3E,$66,$66,$0C,$18,$3E,$3E   ; 2
@@ -109,18 +150,87 @@ PaletteData:
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$3E,$7E,$46,$0C,$0C,$18,$18,$18   ; 7
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$7C,$C6,$C6,$7C,$C6,$C6,$FE,$38   ; 8
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$3E,$66,$66,$3E,$06,$46,$3C   ; 9
+    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$60,$60,$00,$00,$60,$60,$00   ; :
+
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding    
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$10,$28,$28,$38,$44,$44,$44   ; A
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$38,$44,$44,$58,$44,$44,$78   ; B
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$3c,$40,$40,$40,$40,$40,$3c   ; C
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$70,$48,$44,$44,$44,$44,$78   ; D
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$3c,$40,$40,$78,$40,$40,$7c   ; E
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$3c,$40,$40,$70,$40,$40,$40   ; F
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$38,$44,$40,$5c,$44,$44,$38   ; G
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$44,$44,$44,$7c,$44,$44,$44   ; H
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$7c,$10,$10,$10,$10,$10,$7c   ; I
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$04,$04,$04,$04,$44,$44,$38   ; J
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$44,$58,$60,$60,$50,$48,$44   ; K
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$40,$40,$40,$40,$40,$40,$7c   ; L
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$28,$38,$38,$54,$44,$44,$44   ; M
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$64,$64,$54,$54,$54,$4c,$4c   ; N
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$38,$44,$44,$44,$44,$44,$38   ; O
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$38,$44,$44,$78,$40,$40,$40   ; P
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$38,$44,$44,$44,$54,$48,$34   ; Q
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$38,$44,$44,$78,$50,$48,$44   ; R
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$3c,$40,$40,$38,$04,$04,$78   ; S
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$7c,$10,$10,$10,$10,$10,$10   ; T
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$44,$44,$44,$44,$44,$44,$38   ; U
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$44,$44,$44,$28,$28,$10,$10   ; V
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$44,$44,$44,$54,$38,$38,$28   ; W
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$44,$44,$28,$10,$28,$44,$44   ; X
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$44,$44,$28,$28,$10,$10,$10   ; Y
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$7c,$04,$08,$10,$20,$40,$7c   ; Z
 .endmacro                             ; expanded once in CHR0 and once in CHR1
 
 .segment "CHR0"                       ; pattern table 0 = frame A
 
 .res 16, $00                          ; tile $00: empty tile (16 bytes)
 
-.byte $FF,$CC,$66,$33,$33,$66,$CC,$FF,$FF,$33,$99,$CC,$CC,$99,$33,$FF ; tile $01 right A >
-.byte $C3,$E7,$BD,$99,$C3,$E7,$BD,$99,$BD,$99,$C3,$E7,$BD,$99,$C3,$E7 ; tile $02 down  A v
-.byte $FF,$33,$66,$CC,$CC,$66,$33,$FF,$FF,$CC,$99,$33,$33,$99,$CC,$FF ; tile $03 left  A <
-.byte $99,$BD,$E7,$C3,$99,$BD,$E7,$C3,$E7,$C3,$99,$BD,$E7,$C3,$99,$BD ; tile $04 up    A ^
+.byte $FF,$CC,$66,$33,$33,$66,$CC,$FF,$FF,$33,$99,$CC,$CC,$99,$33,$FF ; conveyor tile $01 right A >
+.byte $C3,$E7,$BD,$99,$C3,$E7,$BD,$99,$BD,$99,$C3,$E7,$BD,$99,$C3,$E7 ; conveyor tile $02 down  A v
+.byte $FF,$33,$66,$CC,$CC,$66,$33,$FF,$FF,$CC,$99,$33,$33,$99,$CC,$FF ; conveyor tile $03 left  A <
+.byte $99,$BD,$E7,$C3,$99,$BD,$E7,$C3,$E7,$C3,$99,$BD,$E7,$C3,$99,$BD ; conveyor tile $04 up    A ^
 
-.byte $FF,$DB,$99,$FF,$FF,$99,$DB,$FF,$FF,$E7,$E7,$99,$99,$E7,$E7,$FF   ; refinery frame 1
+;.byte $FF,$DB,$99,$FF,$FF,$99,$DB,$FF,$FF,$E7,$E7,$99,$99,$E7,$E7,$FF   ; refinery frame 1
+.byte $81,$FE,$5A,$7F,$7F,$5A,$FE,$81,$81,$7F,$E7,$DA,$DA,$E7,$7F,$81 ; refinery A >
+
 
 ;FACTORY TILES
 ;0 degrees
@@ -177,12 +287,12 @@ StaticTiles                           ; Expand StaticTiles macro here for CHR0
 
 .res 16, $00                          ; tile $00: empty tile (16 bytes), same as CHR0
 
-.byte $FF,$66,$33,$99,$99,$33,$66,$FF,$FF,$99,$CC,$66,$66,$CC,$99,$FF ; tile $01 right B >
-.byte $99,$C3,$E7,$BD,$99,$C3,$E7,$BD,$E7,$BD,$99,$C3,$E7,$BD,$99,$C3 ; tile $02 down  B v
-.byte $FF,$66,$CC,$99,$99,$CC,$66,$FF,$FF,$99,$33,$66,$66,$33,$99,$FF ; tile $03 left  B <
-.byte $BD,$E7,$C3,$99,$BD,$E7,$C3,$99,$C3,$99,$BD,$E7,$C3,$99,$BD,$E7 ; tile $04 up    B ^
+.byte $FF,$66,$33,$99,$99,$33,$66,$FF,$FF,$99,$CC,$66,$66,$CC,$99,$FF ; conveyor tile $01 right B >
+.byte $99,$C3,$E7,$BD,$99,$C3,$E7,$BD,$E7,$BD,$99,$C3,$E7,$BD,$99,$C3 ; conveyor tile $02 down  B v
+.byte $FF,$66,$CC,$99,$99,$CC,$66,$FF,$FF,$99,$33,$66,$66,$33,$99,$FF ; conveyor tile $03 left  B <
+.byte $BD,$E7,$C3,$99,$BD,$E7,$C3,$99,$C3,$99,$BD,$E7,$C3,$99,$BD,$E7 ; conveyor tile $04 up    B ^
 
-.byte $FF,$F3,$B7,$9F,$F9,$ED,$CF,$FF,$FF,$CF,$C9,$F9,$9F,$93,$F3,$FF   ; refinery frame 2
+.byte $81,$7E,$6F,$FB,$DF,$77,$7E,$81,$81,$FF,$D2,$5E,$7A,$CA,$FF,$81 ; refinery B >
 
 ;FACTORY TILES
 ;0 degrees
