@@ -230,13 +230,15 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     TILE_ID_1E
     TILE_ID_1F
 
-    EMPTY_HUD_TILE
-
+    EMPTY_HUD_TILE      ; also part of the font DONT MOVE!!!
+    
     TILE_ID_21
     TILE_ID_22
     TILE_ID_23
     TILE_ID_24
-    TILE_ID_25
+
+    FONT_TILE_PROCENT
+
     TILE_ID_26
     TILE_ID_27
     TILE_ID_28

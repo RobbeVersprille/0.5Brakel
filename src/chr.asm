@@ -125,13 +125,15 @@ PaletteData:
     .res 16, $00    ; padding
     .res 16, $00    ; padding
 
-    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00   ; empty tile HUD
-    
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00   ; space tile/empty HUD tile
+
     .res 16, $00    ; padding
     .res 16, $00    ; padding
     .res 16, $00    ; padding
     .res 16, $00    ; padding
-    .res 16, $00    ; padding
+
+    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$04,$68,$68,$10,$2C,$2C,$40   ; procent tile
+
     .res 16, $00    ; padding
     .res 16, $00    ; padding
     .res 16, $00    ; padding

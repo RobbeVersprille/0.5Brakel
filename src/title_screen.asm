@@ -11,10 +11,11 @@
 ;; =========================================================
 
 .include "constants.asm"
+.include "macros.asm"
 
-.importzp string_ptr
-.import string_size
-.import DrawText
+.importzp string_table_ptr
+.import string_table_size, nametable_offset
+.import DrawTextTable
 
 .export ShowTitleScreen
 
@@ -49,6 +50,9 @@ write_address: .res 2
 
 .proc InitTitleScreen
 
+.endproc
+
+.proc SetupTitleScreen
 .endproc
 
 .proc ShowTitleScreen
@@ -109,62 +113,22 @@ loopRow:
     LDX #LOGO_WIDTH ; load width of the logo in X to use as counter
 
     ;; write a tile
-loopCol:
+@loopCol:
     STA PPU_DATA    ; store current logo tile in vram
     CLC             ; clear carry for arithmetic
     ADC #$01        ; increment current logo tile
 
     DEX         ; decrement amount of tiles to draw
-    BNE loopCol ; if amount of cols to draw is bigger than 0, keep drawing
+    BNE @loopCol ; if amount of cols to draw is bigger than 0, keep drawing
 
     DEY         ; decrement amount of rows to draw
     BNE loopRow ; if amount of rows to draw is bigger than 0, keep drawing lines
 
 showCredits:
 
-    ;; draw the items on the popup
-    LDY #$00    ; load byte index in item table (one item has 4 bytes)
-
-loopTable:
-
-    ;; set ppu addres to item position
-    CLC
-    LDA CreditItemTable, Y          ; load position in A
-    ADC #<CREDITS_NAMETABLE_OFFSET  ; add low byte of offset to position
-    TAX                             ; save new position in X for later
-    LDA #>CREDITS_NAMETABLE_OFFSET  ; load high byte of offset into A
-    ADC #$00                        ; add carry from previous addition into high byte
-
-    STA PPU_ADDR    ; store high byte into ppu address
-    TXA             ; transfer low byte saved in X into A
-    STA PPU_ADDR    ; store low byte into ppu address
-
-showText:
-    ;; store pause text into string_ptr
-    INY                     ; increment byte index (2nd byte)
-    LDA CreditItemTable, Y  ; load low byte of text into A
-    STA string_ptr          ; store low byte into string_ptr
-    INY                     ; increment byte index (3rd byte)
-    LDA CreditItemTable, Y  ; load high byte of pause text into A
-    STA string_ptr + 1      ; store high byte into string_ptr
-
-    ;; store string size into variable string_size
-    INY                     ; increment byte index (4th byte)
-    LDA CreditItemTable, Y  ; load size of text in a
-    STA string_size         ; store size in string_size
-
-    TYA             ; save byte index in A (gets modified in DrawText)
-    TAX             ; save byte index in X (A also gets modified in DrawText)
-
-    JSR DrawText    ; draw the pause text to the screen
-
-    TXA             ; load byte index into A
-    TAY             ; load byte index back into Y
-
-loopEnd:
-    INY                         ; increment table index (all bytes in 1 table entry have been processed)
-    CPY #CREDIT_ITEM_TABLE_SIZE ; compare current index to total entries
-    BNE loopTable               ; keep looping while current index is less than total entries
+    ;; setup the params for drawing the strings in the credits table
+    SetupTextTable CreditItemTable, CREDIT_ITEM_TABLE_SIZE, CREDITS_NAMETABLE_OFFSET
+    JSR DrawTextTable
 
 end:
     RTS
@@ -198,8 +162,8 @@ viktor_credit_end:
 CREDIT_ITEM_TABLE_SIZE = CreditItemTableEnd - CreditItemTable
 CreditItemTable:
     .byte (0 << 5 | 9), <credits_text, >credits_text, CREDITS_TEXT_SIZE
-    .byte (2 << 5 | 9), <thibe_credit, >thibe_credit, THIBE_CREDIT_SIZE
-    .byte (3 << 5 | 9), <robbe_credit, >robbe_credit, ROBBE_CREDIT_SIZE
-    .byte (4 << 5 | 9), <milan_credit, >milan_credit, MILAN_CREDIT_SIZE
-    .byte (5 << 5 | 9), <viktor_credit, >viktor_credit, VIKTOR_CREDIT_SIZE
+    .byte (2 << 5 | 10), <thibe_credit, >thibe_credit, THIBE_CREDIT_SIZE
+    .byte (3 << 5 | 10), <robbe_credit, >robbe_credit, ROBBE_CREDIT_SIZE
+    .byte (4 << 5 | 10), <milan_credit, >milan_credit, MILAN_CREDIT_SIZE
+    .byte (5 << 5 | 10), <viktor_credit, >viktor_credit, VIKTOR_CREDIT_SIZE
 CreditItemTableEnd:
