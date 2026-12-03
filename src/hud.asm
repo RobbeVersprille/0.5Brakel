@@ -5,25 +5,35 @@
 ;; ================ EXPORTS ===============================
 
 ;; --------------- SUBROUTINES ----------------------------
-;; InitHud
+;; InitHud:
 ;;  Initialises hud variables in ram
 ;;  registers used: A
 
-;; ShowHud
+;; ShowHud:
 ;;  Draws the hud at the bottom of the screen
 ;;  registers used: A, X, Y
 
-;; UpdateItemAmount
+;; SetHudUpdateFlag:
+;;  sets the flag for specified update
+;;  @param A: flag to set
+;;  registers used: A
+
+;; UpdateHud:
+;;  update the items displayed on the hud
+;;  updates item amounts and cost showing on different frames where showing cost has priority
+;;  registers used: A, X, Y
+
+;; UpdateItemAmount:
 ;;  updates the value of a HUD item displayed on the HUD
 ;;  @param A: hud item type
 ;;  registers used: A, X, Y
 
-;; ShowCost
+;; ShowCost:
 ;;  shows the cost of the currently selected item
 ;;  @param cost: the cost that needs to be displayed
 ;;  registers used: A, X, Y
 
-;; HideCost
+;; HideCost:
 ;;  hides the cost amount
 ;;  registers used: A, X
 
@@ -35,7 +45,7 @@
 .include "constants.asm"
 .include "macros.asm"
 
-.export ShowHud, InitHud, UpdateItemAmount, ShowCost, HideCost
+.export ShowHud, InitHud, UpdateItemAmount, ShowCost, HideCost, SetHudUpdateFlag, UpdateHud
 .export SelectableItemTable
 
 .importzp string_ptr
@@ -62,15 +72,23 @@ HUD_ATTRIBUTE_HEIGHT = (HUD_HEIGHT / ATTR_DIM) + 2
 ;; ========================================================
 
 .segment "BSS"
-    WORKERS_SIZE = 1
-    workers:  .res WORKERS_SIZE     ; reserve 1 byte for the amount of workers
+    WORKERS_BYTES = 1
+    workers:  .res WORKERS_BYTES     ; reserve 1 byte for the amount of workers
 
-    FOOD_SIZE = 1
-    food:       .res FOOD_SIZE      ; reserve 1 byte for the amount of food
+    FOOD_BYTES = 1
+    food:       .res FOOD_BYTES      ; reserve 1 byte for the amount of food
+
+    money_segments:     .res MONEY_BYTES    ; decimal converted bytes to display on HUD
+    food_segments:      .res FOOD_BYTES     ; decimal converted bytes to display on HUD
+    worker_segments:    .res WORKERS_BYTES  ; decimal converted bytes to display on HUD
 
     temp:   .res 1
+
+    update_flags: .res 1    ; flags for updating the hud see constants.asm for hud update flags
 .segment "CODE"
 
+;; Initialises hud variables in ram
+;; registers used: A
 .proc InitHud
 
     LDA #67
@@ -83,6 +101,8 @@ HUD_ATTRIBUTE_HEIGHT = (HUD_HEIGHT / ATTR_DIM) + 2
 
 .endproc
 
+;; Draws the hud at the bottom of the screen
+;; registers used: A, X, Y
 .proc ShowHud
 
     JSR FillNametable
@@ -92,6 +112,65 @@ HUD_ATTRIBUTE_HEIGHT = (HUD_HEIGHT / ATTR_DIM) + 2
 end:
     RTS
 
+.endproc
+
+;; sets the flag for specified update
+;; @param A: flag to set
+;; registers used: A
+.proc SetHudUpdateFlag
+    ORA update_flags    ; or the specified flags with the current set flags
+    STA update_flags    ; store new flags in variable
+
+    RTS
+.endproc
+
+;; update the items displayed on the hud
+;; updates item amounts and cost showing on different frames where showing cost has priority
+;; registers used: A, X, Y
+.proc UpdateHud
+    LDA update_flags    ; load the flags in A
+    BEQ end             ; skip updating if no flag is set
+
+    AND #HUD_UPDATE_COST    ; check if update cost flag is set
+    BEQ checkFoodUpdate     ; if not, check next update flag
+
+    ;; cost update is set
+    AND #(HUD_UPDATE_COST ^ $FF)    ; reset cost update flag
+    STA update_flags                ; store new flags in A
+
+    ;; jumping to subroutine will rts out of this function
+    ;; we only want to update the cost this frame so that is ok
+    JMP ShowCost    ; jump to show cost subroutine
+
+checkFoodUpdate:
+    LDA update_flags        ; load flags back into A for next flag checks
+    AND #HUD_UPDATE_FOOD    ; check if hud food update flag is set
+    BEQ checkWorkerUpdate   ; if not, check next flag
+
+    LDA #FOOD_AMOUNT_ITEM   ; load food amount item type in A as argument for subroutine
+    JSR UpdateItemAmount    ; update food item amount
+
+checkWorkerUpdate:
+    LDA update_flags        ; load flags back into A for next flag checks
+    AND #HUD_UPDATE_WORKERS ; check if hud workers update flag is set
+    BEQ checkMoneyUpdate    ; if not, check next flag
+
+    LDA #WORKER_AMOUNT_ITEM ; load worker amount item type in A as argument for subroutine
+    JSR UpdateItemAmount    ; update worker item amount
+
+checkMoneyUpdate:
+    LDA update_flags        ; load flags back into A for next flag checks
+    AND #HUD_UPDATE_MONEY   ; check if hud money update flag is set
+    BEQ end                 ; if not, go to the end
+
+    LDA #MONEY_AMOUNT_ITEM  ; load money amount item type in A as argument for subroutine
+    JSR UpdateItemAmount    ; update money item amount
+
+end:
+    LDA #$00            ; load 0 in A
+    STA update_flags    ; store 0 in update flags to reset them
+
+    RTS
 .endproc
 
 ;; fills the nametable for the hud
@@ -402,7 +481,7 @@ end:
 ;; registers used: A, X, Y
 .proc DrawWorkerAmount
     ;; setup worker variable in numbers for decimal display
-    FillBinaryNumber workers, WORKERS_SIZE  ; macro that fills number and number_size variables with arguments
+    FillBinaryNumber workers, WORKERS_BYTES ; macro that fills number and number_size variables with arguments
     JSR ConvertNumberToDecimal              ; call function to convert loaded values into decimal repr
 
     ;; dont JSR since DrawSegments will RTS so you skip A JSR and a RTS
@@ -414,7 +493,7 @@ end:
 ;; registers used: A, X, Y
 .proc DrawFoodAmount
     ;; setup food variable in numbers for decimal display
-    FillBinaryNumber food, FOOD_SIZE    ; macro that fills number and number_size variables with arguments
+    FillBinaryNumber food, FOOD_BYTES   ; macro that fills number and number_size variables with arguments
     JSR ConvertNumberToDecimal          ; call function to convert loaded values into decimal repr
 
     ;; dont JSR since DrawSegments will RTS so you skip A JSR and a RTS
