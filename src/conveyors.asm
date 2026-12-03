@@ -17,7 +17,13 @@
 ;   RemoveConveyor - IN: A = x (tile column), X = y (tile row)
 ;                    OUT: carry clear = removed, carry set = there was no conveyor there (or the
 ;                    PPU queue was full: nothing changed)
-;                    Removes the entry from conveyor_list and queues the empty tile.
+;   SpawnItem      - IN: A = x (tile column), X = y (tile row) of the conveyor to put the item on,
+;                    Y = item id (ITEM_WOOD .. ITEM_FOOD from constants.asm)
+;                    OUT: carry clear = the item is on the belt and will travel along it,
+;                    carry set = refused (no conveyor there, another item is already on that belt,
+;                    or all MAX_ITEMS item slots are in use): the caller keeps the item and tries again later.
+;                    Called by the deposit points, factories and refineries to push a product onto
+;                    the belt in front of them. Call it from the MAIN LOOP only.
 ;   InitConveyor   - IN: none; call once in reset, before NMI is enabled
 ;   UpdateConveyor   - IN: none; call once per frame from the main loop
 ;   DrawConveyor - IN: none; call from NMI, while VBlank is running
@@ -61,6 +67,7 @@
 .export UpdateConveyor                  ; make visible to other files
 .export DrawConveyor                ; make visible to other files
 .export FindConveyor                  ; make visible to other files
+.export SpawnItem                     ; make visible to other files
 .export conveyor_list                 ; the list itself, for code that wants to walk through it
 .exportzp conveyor_dir                ; make zp var visible to other files
 .exportzp conveyor_list_end           ; number of used bytes in conveyor_list (a multiple of CONVEYOR_ENTRY_SIZE)
@@ -72,7 +79,8 @@ CONVEYOR_FIRST_TILE = CONVEYER_RIGHT  ; tile index of the right conveyor, + conv
 ; The conveyor list: one entry per placed conveyor, entries follow each other without gaps
 CONVEYOR_ENTRY_X = 0                  ; byte 1 of an entry: x position (tile column 0..31)
 CONVEYOR_ENTRY_Y = 1                  ; byte 2 of an entry: y position (tile row 0..29)
-CONVEYOR_ENTRY_DIR = 2                ; byte 3 of an entry: direction (0 right, 1 down, 2 left, 3 up)
+CONVEYOR_ENTRY_DIR = 2                ; byte 3 of an entry: direction (0 right, 1 down, 2 left, 3 up) + the occupied flag
+CONVEYOR_ENTRY_OCCUPIED = %10000000   ; bit 7 of byte 3: an item holds this belt: it is on it, sliding onto it, or has not released it yet
 CONVEYOR_ENTRY_SIZE = 3               ; bytes per entry
 CONVEYOR_LIST_SIZE = MAX_CONVEYORS * CONVEYOR_ENTRY_SIZE ; bytes of the whole list
 
@@ -82,8 +90,9 @@ CONVEYOR_STEP_MASK = %00000011        ; 4 animation steps: 0..3
 CONVEYOR_PALETTE_HIGH = $3F           ; high byte of $3F05 (background palette 1, colour 1)
 CONVEYOR_PALETTE_LOW = $05            ; low byte of $3F05; colour 2 is the next byte, $3F06
 
-; Items (sprites that ride on the conveyors)
-MAX_ITEMS = 16                        ; item slots (hardware: 64 sprites, 8 per scanline)
+; Items ; MAX_ITEMS is in constants.asm
+ITEM_FREE = $FF                       ; item_type of an unused slot
+ITEM_NO_NEXT = $FF                    ; item_ndir while the item has not reserved the belt in front of it, item_from when it has nothing to release
 ITEM_HIDDEN_Y = $F0                   ; OAM y value that hides a sprite
 
 .segment "ZEROPAGE"                   ; variables private to this file
@@ -97,13 +106,21 @@ ITEM_HIDDEN_Y = $F0                   ; OAM y value that hides a sprite
     conveyor_step: .res 1             ; animation step that must be on screen (0..3), written by UpdateConveyor
     conveyor_shown: .res 1            ; animation step that the PPU shows now, written by DrawConveyor
     conveyor_timer: .res 1            ; video frames left until the next animation step
-    item_x: .res MAX_ITEMS            ; item x position in pixels (= OAM x)
-    item_y: .res MAX_ITEMS            ; item y position in pixels (= OAM y, the sprite is drawn 1 line lower)
-    item_dx: .res MAX_ITEMS           ; item x speed per step: $00, $01 or $FF (-1)
-    item_dy: .res MAX_ITEMS           ; item y speed per step: $00, $01 or $FF (-1)
+    item_count: .res 1                ; number of items that are in use
+    spawn_slot: .res 1                ; SpawnItem: the free item slot
+    spawn_type: .res 1                ; SpawnItem: the item id
 
 .segment "BSS"                        ; RAM variables
-    conveyor_list: .res CONVEYOR_LIST_SIZE ; per conveyor: x, y, direction. Only the first conveyor_list_end bytes are in use
+    conveyor_list: .res CONVEYOR_LIST_SIZE ; per conveyor: x, y, direction + occupied flag. Only the first conveyor_list_end bytes are in use
+
+    ; the items: one slot per index, all arrays are indexed with the item number
+    item_type: .res MAX_ITEMS         ; item id (ITEM_WOOD ..), or ITEM_FREE
+    item_x: .res MAX_ITEMS            ; sprite x in pixels
+    item_y: .res MAX_ITEMS            ; sprite y in pixels (the OAM y is one less: sprites are drawn 1 line lower)
+    item_dir: .res MAX_ITEMS          ; direction it moves in: 0 right, 1 down, 2 left, 3 up (that of the belt it is on)
+    item_ndir: .res MAX_ITEMS         ; direction of the belt it slides to, or ITEM_NO_NEXT: it has not reserved a next belt yet
+    item_prog: .res MAX_ITEMS         ; pixels it has slid away from the center of its cell (0..7)
+    item_from: .res MAX_ITEMS         ; direction of its last slide while it still has to release the cell it came from, else ITEM_NO_NEXT
 
 .segment "CODE"                       ; code goes into PRG-ROM
 
@@ -305,11 +322,65 @@ done:
     RTS                               ; return to caller
 .endproc
 
-; ---------------------------------------------------------------------
-; ConveyorMoveItems - add each item's speed to its position and copy the
-; position to its sprite in oam_copy. A parked or blocked item has speed 0.
-; ---------------------------------------------------------------------
-.proc ConveyorMoveItems
+;---------------------------------------------------------------------
+; SpawnItem - put a new item in the middle of a conveyor (see the list at the top of the file)
+; IN: A = x, X = y (tile of the conveyor), Y = item id
+; OUT: carry clear = spawned, carry set = refused
+;---------------------------------------------------------------------
+.proc SpawnItem
+    STA conveyor_x                    ; keep the column
+    STX conveyor_y                    ; keep the row
+    STY spawn_type                    ; keep the item id
+
+    LDX #$00                          ; look for a free item slot
+findSlot:
+    LDA item_type,X                   ; is this slot unused?
+    CMP #ITEM_FREE                    ; ...
+    BEQ gotSlot                       ; yes
+    INX                               ; next slot
+    CPX #MAX_ITEMS                    ; all slots checked?
+    BNE findSlot                      ; no: continue
+    SEC                               ; carry set = all slots are in use
+    RTS                               ; return to caller
+gotSlot:
+    STX spawn_slot                    ; keep the slot
+
+    LDA conveyor_x                    ; the tile the item must go on
+    LDX conveyor_y                    ; ...
+    JSR FindConveyor                  ; X = offset of that conveyor's entry
+    BCC refused                       ; there is no conveyor there
+    LDA conveyor_list + CONVEYOR_ENTRY_DIR,X ; direction + flag
+    BMI refused                       ; bit 7 set: another item is already on that belt
+    ORA #CONVEYOR_ENTRY_OCCUPIED      ; the belt is occupied from now on
+    STA conveyor_list + CONVEYOR_ENTRY_DIR,X ; ...
+    AND #CONVEYOR_DIR_MASK            ; the direction of the belt
+    LDX spawn_slot                    ; X = the item slot
+    STA item_dir,X                    ; the item moves that way
+    LDA spawn_type                    ; the item id
+    STA item_type,X                   ; the slot is in use from now on
+    LDA conveyor_x                    ; tile column
+    ASL A                             ; * 2
+    ASL A                             ; * 4
+    ASL A                             ; * 8 = pixels
+    STA item_x,X                      ; the item sits exactly on the tile
+    LDA conveyor_y                    ; tile row
+    ASL A                             ; * 2
+    ASL A                             ; * 4
+    ASL A                             ; * 8 = pixels
+    STA item_y,X                      ; ...
+    LDA #ITEM_NO_NEXT                 ; no belt reserved in front of it yet
+    STA item_ndir,X                   ; ...
+    STA item_from,X                   ; and no cell to release
+    LDA #$00                          ; in the center of its cell
+    STA item_prog,X                   ; ...
+    INC item_count                    ; one item more
+
+    CLC                               ; carry clear = spawned
+    RTS                               ; return to caller
+refused:
+    SEC                               ; carry set = refused
+    RTS                               ; return to caller
+.endproc
     LDX #$00                          ; X = item index
     LDY #$00                          ; Y = offset of that item's sprite inside the item block of OAM
 itemLoop:

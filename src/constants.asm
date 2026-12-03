@@ -56,6 +56,7 @@ ITEM_FOOD   = $06
 ;; ==============================================
 
 MAX_CONVEYORS = 64              ; Maximum number of conveyors in conveyor_list
+MAX_ITEMS = 32                  ; item slots in conveyors.asm (6 bytes of RAM each)
 
 ;; ==============================================
 ;;  FACTORY CONSTANTS
