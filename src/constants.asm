@@ -12,15 +12,18 @@ PPU_ADDR = $2006                      ; VRAM address, written twice (high then l
 PPU_DATA = $2007                      ; VRAM data
 
 ; Nametable
-NAMETABLE_0 = $2000                   ; first tile of nametable 0
-ATTRIBUTE_0 = $23C0                   ; first attribute byte of nametable 0
-PALETTE_1_ALL = %01010101             ; attribute byte: all four 16x16 blocks use background palette 1
-PALETTE_BYTES = 12                    ; size of PaletteData in chr.asm (3 palettes of 4 colours)
+NAMETABLE_0     = $2000     ; first tile of nametable 0
+ATTRIBUTE_0     = $23C0     ; first attribute byte of nametable 0
+PALETTE_1_ALL   = %01010101 ; attribute byte: all four 16x16 blocks use background palette 1
+PALETTE_BYTES   = 12        ; size of PaletteData in chr.asm (3 palettes of 4 colours)
 
-SCREEN_WIDTH = $20
-SCREEN_HEIGHT = $1E
+SCREEN_WIDTH    = $20
+SCREEN_HEIGHT   = $1E
+SCREEN_ATTR_WIDTH   = SCREEN_WIDTH / ATTR_DIM
+SCREEN_ATTR_HEIGHT  = SCREEN_HEIGHT / ATTR_DIM
 
-ATTR_DIM = 2
+ATTR_DIM = 4                    ; dimensions of a vram attribute tile
+ATTR_SIZE = ATTR_DIM * ATTR_DIM ; amount of tiles a vram attribute tile contains
 
 ;; ----------------------------------------------
 ;; PPU QUEUE CONSTANTS
@@ -220,8 +223,7 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     ;; item tiles
     PLACEHOLDER_TILE
 
-    OPTION_INDICATOR_TILE
-
+    TILE_ID_18
     TILE_ID_19
     TILE_ID_1A
     TILE_ID_1B
@@ -246,7 +248,9 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     TILE_ID_2A
     TILE_ID_2B
     TILE_ID_2C
-    TILE_ID_2D
+
+    OPTION_INDICATOR_TILE
+
     TILE_ID_2E
     TILE_ID_2F
 
