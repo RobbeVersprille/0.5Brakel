@@ -99,7 +99,6 @@ START_ADDRESS_CURSOR_OAM = $00;
         BUILD_FLAG          = %00001000  ; bit 3 = build selcted item
         ROTATE_FLAG         = %00010000  ; bit 4 = rotate selected item
         SELECTING_FLAG      = %00100000  ; bit 5 = selecting area
-        UPDATE_MONEY_FLAG   = %01000000  ; bit 6 = Should the money in the HUD be updated
 
 .segment "BSS"
     ppu_mask_copy: .res 1    ; copy of the ppu_mask register
@@ -239,21 +238,19 @@ reset_scroll:
 
     LDA flags
     AND #PAUSED_FLAG               ; check bit 0 of the flags is set
-    BNE end                        ; Game paused skip al other btn handling (TODO CHECK: for now)
+    BNE end                        ; Game paused skip all other code
 
-    JSR UpdateConveyor               ; once per frame
+    JSR UpdateConveyor             ; once per frame
     JSR UpdateFactory
 
-    JSR HandleButtonInput          ; Handles the button input and sets or calls the according flags/subroutines
+    JSR HandleHUD                  ; Handles the Update/logic of HUD
+
+
+
+    ;;JSR HandleButtonInput          ; Handles the button input and sets or calls the according flags/subroutines
     JSR HandleConveyorBuild        ; Checks and places a conveyor (main loop: the check may take a while)
-    JSR HandleFactoryBuild           ; Checks and places a factory (main loop: the check may take a while)
+    JSR HandleFactoryBuild         ; Checks and places a factory (main loop: the check may take a while)
 
-    LDA flags                      ; LOAD the flags
-    AND #BUILD_MENU_FLAG           ; check bit for BUILD_MENU_FLAG of the flags is set
-    BEQ skipHUDMode                ; Game not in HUD mode -> Skip
-    JSR HudMode                    ; Game in HUD mode jump to logic
-
-skipHUDMode:                       ; Skip the HUD Mode logic
     LDA flags
     AND #ROTATE_FLAG               ; Check if Rotate flag is set
     BEQ skipRotate                 ; Not Rotating
@@ -319,6 +316,88 @@ attributeLoop:
     BNE attributeLoop           ; until all are done
     RTS                         ; return to caller
 .endproc
+
+.proc HandleHUD                     ; Handles the button input and sets or calls the according flags/subroutines
+    JSR Check_SELECT_Pressed        ; Check for new press of select button
+    BCC skipBuildMenuFlagToggle     ; Carry clear so no new press
+
+    ; Toggle build flag
+    LDA flags                       ; Load flags
+    EOR #BUILD_MENU_FLAG            ; Flip bit 1 (Build flag)
+    AND #(IS_BUILDING_FLAG ^ $FF)   ; disable is building flag 
+    STA flags                       ; Save new state
+    
+    LDA #DEPOSIT_STATE              ; Set cursor to deposit
+    STA selected_building_mode      ; Store the new flag 
+    JSR ResetCursorPos              ; Rest the cursor position
+
+    skipBuildMenuFlagToggle:
+
+    LDA flags                       ; Load flags in A
+    AND #BUILD_MENU_FLAG            ; Check if Build Menu flag is set
+    BEQ endHandleHud                ; Not in menu
+
+    JSR Check_LEFT_Pressed          ; Check for new press of Left button
+    BCC skipLeft                    ; Carry clear so no new press
+
+    LDA selected_building_mode      ; Left was a new press, load the value of selected_building_mode in A
+    CMP #DEPOSIT_STATE              ; Check if the first option is selected
+    BEQ loopToBack                  ; At the first option loop to back 
+    DEC selected_building_mode      ; Otherwise selected_building_mode - 1 
+    JMP skipLeft                    ; Jump to avoid the loopback code
+
+    loopToBack:                     ; Reset the selected building mode to #DEBUG_COIN_STATE (8 -> back)
+        LDA #DEBUG_COIN_STATE       ; Load the debug coin state value
+        STA selected_building_mode  ; Store the new state
+
+    skipLeft:
+
+    JSR Check_RIGHT_Pressed         ; Check for new press of Left button
+    BCC skipRight                   ; Carry clear so no new press
+
+    LDA selected_building_mode      ; Load the selected state
+    CMP #DEBUG_COIN_STATE           ; Checl if it is the last option
+    BEQ loopToFront                 ; already at the last option 
+    INC selected_building_mode      ; Otherwise selected_building_mode + 1
+    JMP skipRight                   ; Jump to avoid the loopback code
+
+    loopToFront:                    ; Reset the selected building mode to #DEPOSIT_STATE (0 -> front)
+        LDA #DEPOSIT_STATE          ; Load the deposit state value
+        STA selected_building_mode  ; Store the new state
+
+    skipRight:
+    JSR UpdateCursorInHud           ; Updates the cursor to be on the correct Hud Button
+    JSR UpdateCostDisplay           ; Updates the Cost display to the correct selected "item"
+    
+    JSR Check_A_Pressed             ; Check for new press of A button
+    BCC endHandleHud                ; Carry clear so no new press
+
+    LDA selected_building_mode      ; Load the selected build mode
+    CMP #DEBUG_COIN_STATE           ; Check if its current "item" is debug_coin
+    BEQ AddDebugAmount              ; Add money instead of going to Is Build Mode
+    
+    LDA flags                       ; Load the flags
+    AND #IS_BUILDING_FLAG           ; Check if IS Building is set
+    BNE endHandleHud                ; If it is Skip the setting of this flag
+
+    LDA flags                       ; Load the flags
+    ORA #IS_BUILDING_FLAG           ; Set is building flag 
+    AND #(BUILD_MENU_FLAG ^ $FF)    ; Disable is building flag 
+    STA flags                       ; Store the new flag
+    JSR ResetCursorPos              ; Reset the cursor to the grid
+    JMP endHandleHud                ; Skip to end
+
+    AddDebugAmount:                 ; Add the debug amount of coins to money 
+       LDX #$00                     ; Set the offset to 0
+       LDA #DEBUG_COIN_AMOUNT       ; Load the debug amount
+       JSR AddMoney                 ; Subroutine from money
+
+    endHandleHud:
+        JSR UpdateCursor            ; Update the OAM_copy with new pos
+        RTS                         ; Return
+.endproc
+
+
 
 .proc InitCursor                   ; Init the cursor attribute and pallet in the OAM_copy and sets its location to the center of the screen
     ; start in the center of the tile grid
@@ -390,9 +469,9 @@ attributeLoop:
 .endproc
 
 .proc ResetCursorPos                  ; Resets the cursor position
-    LDA #$0B
+    LDA #CURSOR_START_POS_Y
     STA cursor_y      ; Reset cursor_y to center ich of screen
-    LDA #$0F
+    LDA #CURSOR_START_POS_X
     STA cursor_x      ; Reset cursor_x to center ich of screen
     RTS
 .endproc
@@ -542,61 +621,6 @@ attributeLoop:
     RTS
 .endproc
 
-.proc HudMode                      ; Logic for handling the Build Mode
-    LDA flags
-    AND #IS_BUILDING_FLAG
-    BEQ browseMenu                 ; not building so move the cursor in the HUD
-    JSR Build
-    RTS
-
-    browseMenu:                       ; Start of the logic for cursor movement inside the HUD
-
-        ;; Start with checking left
-        LDA buttons
-        AND #LEFT_BUTTON
-        BEQ checkRight                ; not pressed, check right
-       
-        LDA old_buttons
-        AND #LEFT_BUTTON
-        BNE checkRight                ; held, not a new press, check right
-        
-        LDA selected_building_mode    ; Left was a new press, load the value of selected_building_mode in A
-        CMP #DEPOSIT_STATE            ; Check if the first option is selected
-        BEQ loopToBack                ; At the first option loop to back 
-        DEC selected_building_mode    ; Otherwise selected_building_mode - 1 
-        JMP checkRight                ; Jump to avoid the loopback code
-
-    loopToBack:                       ; Reset the selected building mode to #DEBUG_COIN_STATE (8 -> back)
-        LDA #DEBUG_COIN_STATE
-        STA selected_building_mode 
-    
-    checkRight:                       ; The logic for Right cursor movement inside the HUD
-        LDA buttons
-        AND #RIGHT_BUTTON
-        BEQ skipRight                 ; not pressed
-        
-        LDA old_buttons
-        AND #RIGHT_BUTTON
-        BNE skipRight                 ; held, not a new press so jump
-        
-        LDA selected_building_mode
-        CMP #DEBUG_COIN_STATE
-        BEQ loopToFront               ; already at the last option 
-        INC selected_building_mode
-        JMP skipRight                 ; Jump to avoid the loopback code
-
-    loopToFront:                      ; Reset the selected building mode to #DEPOSIT_STATE (0 -> front)
-        LDA #DEPOSIT_STATE
-        STA selected_building_mode 
-        
-    skipRight:                         ; Skip the logic for Right cursor movement inside the HUD
-        JSR UpdateCursorInHud          ; Updates the cursor to be on the correct Hud Button
-        JSR UpdateCostDisplay
-    
-        
-        RTS
-.endproc
-
 .proc UpdateCostDisplay            ; Set cost for the currently selected build item
     LDA selected_building_mode
 
@@ -719,10 +743,6 @@ attributeLoop:
         RTS
 .endproc
 
-.proc Build                        ; Build logic(does nothing rn)
-    RTS
-.endproc
-
 .proc AreaSelectMode               ; AreaSelectLogic(does nothing rn)
     RTS
 .endproc
@@ -730,17 +750,9 @@ attributeLoop:
 
 
 .proc HandleButtonInput            ; Handles the general button input (sets states and updates cursor index) 
-    LDA buttons         ; Load button input
-    AND #A_BUTTON       ; Isolate bit 7, A-Button
-    BEQ checkB          ; If A not pressed, skip A-Button code and check B-Button
+    JSR Check_A_Pressed            ; Check for new press of start button
+    BCC checkB                  ; Carry clear so no new press
 
-    ; A-BUTTON CODE HOLD:
-
-    LDA old_buttons     ; Load old button input
-    AND #A_BUTTON       ; Isolate bit 7, A-Button
-    BNE checkB          ; If A was pressed, skip new A-Button press code and check B-Button
-
-    ; A-BUTTON CODE NEW PRESS:
     LDA flags
     AND #BUILD_MENU_FLAG
     BEQ checkB                ; Not in build menu jet
@@ -749,9 +761,7 @@ attributeLoop:
 
     CMP #DEBUG_COIN_STATE
     BEQ AddDebugAmount        ; Add money instead of going 
-    LDA flags
-    ORA UPDATE_MONEY_FLAG       ; Set the MoneyUpdateFlag
-    STA flags
+
 
     LDA flags
     AND #IS_BUILDING_FLAG
@@ -792,60 +802,25 @@ attributeLoop:
 checkB:                            ; Checks B button
     LDA buttons         ; Load button input
     AND #B_BUTTON      ; Isolate bit 6, B-Button
-    BEQ checkSelect     ; If B not pressed, skip B-Button code and check Select-Button
+    BEQ checkUp     ; If B not pressed, skip B-Button code and check Select-Button
 
     ; B-BUTTON CODE HOLD:
 
     LDA old_buttons     ; Load old button input
     AND #B_BUTTON      ; Isolate bit 6, B-Button
-    BNE checkSelect     ; If B was pressed, skip new B-Button press code and check Select-Button
+    BNE checkUp     ; If B was pressed, skip new B-Button press code and check Select-Button
 
     ; B-BUTTON CODE NEW PRESS:
 
     LDA flags
     AND #IS_BUILDING_FLAG
-    BEQ checkSelect         ; Is building not set
+    BEQ checkUp         ; Is building not set
 
     LDA flags
     ORA #ROTATE_FLAG
     STA flags
 
 
-checkSelect:                       ; Checks SELECT button
-    LDA buttons              ; Load button input
-    AND #SELECT_BUTTON       ; Isolate bit 5, SELECT-Button
-    BEQ checkBuildState      ; If SELECT not pressed, skip SELECT-Button code and check build state
-
-    ; SELECT-BUTTON CODE HOLD:
-
-    LDA old_buttons          ; Load old button input
-    AND #SELECT_BUTTON       ; Isolate bit 5, SELECT-Button
-    BNE checkBuildState      ; If SELECT was pressed, skip new SELECT-Button press code and check build state
-
-    ; SELECT-BUTTON CODE NEW PRESS:
-
-    ; Toggle build flag
-    LDA flags                       ; Load flags
-    EOR #BUILD_MENU_FLAG            ; Flip bit 1 (Build flag)
-    AND #(IS_BUILDING_FLAG ^ $FF)   ; disable is building flag 
-    STA flags                       ; Save new state
-    
-    LDA #DEPOSIT_STATE              ; Set cursor to deposit
-    STA selected_building_mode      ; Store the new flag 
-    JSR ResetCursorPos
-
-    ; ;; Sound code for in death
-    ; JSR famistudio_music_stop ; kill the background music
-    ; LDA #SFX_DEATH            ; Load the SFX index
-    ; JSR play_sfx              ; Uses A to know witch SFX to play
-    
-checkBuildState:                   ; Checks the build state before continueing with the D-pad checks if in build mode skip the D-PAD checks here
-    LDA flags
-    AND #BUILD_MENU_FLAG
-    BEQ checkUp             ; menu closed, movement allowed
-    LDA flags
-    AND #IS_BUILDING_FLAG
-    BEQ inputDone           ; in menu but not building, no grid movement
 
 checkUp:                           ; Checks UP button
     LDA buttons         ; Load button input
@@ -951,8 +926,6 @@ handled:
     AND #(BUILD_FLAG ^ $FF)        ; the build request is handled
     STA flags                      ; save the flags
 
-    ORA UPDATE_MONEY_FLAG       ; Set the MoneyUpdateFlag
-    STA flags
     JSR SubCostFromMoney
 
 done:
@@ -1047,8 +1020,6 @@ BuildCollection:                ; Build logic for collection
 EndBuild:                       ; Clear the build flag
     LDA flags
     AND #(BUILD_FLAG ^ $FF)
-
-    ORA UPDATE_MONEY_FLAG       ; Set the MoneyUpdateFlag
     STA flags
     JSR SubCostFromMoney
 
@@ -1110,15 +1081,10 @@ update:
     JSR HandleBuild             ; Handles the building of selected item
     JSR UpdatePopupScreen
     
-    LDA flags
-    AND #UPDATE_MONEY_FLAG
-    BNE SkipHudUpdate
+    ;; TODO Check with viktor if this is needed and not the all hud update 
     LDA #MONEY_AMOUNT_ITEM
     JSR UpdateItemAmount
     
-    LDA flags
-    AND #(UPDATE_MONEY_FLAG ^ $FF)    ; Disable the money flag
-    STA flags
 
 SkipHudUpdate:
 
