@@ -265,9 +265,9 @@ notFound:
     RTS                               ; return to caller
 .endproc
 
-; ---------------------------------------------------------------------
-; InitConveyor - reset the animation and park all items
-; ---------------------------------------------------------------------
+;---------------------------------------------------------------------
+; InitConveyor - reset the animation and the items
+;---------------------------------------------------------------------
 .proc InitConveyor
     LDA #CONVEYOR_STEP_FRAMES         ; frames per animation step
     STA conveyor_timer                ; start the countdown of the first step
