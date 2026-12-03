@@ -1,3 +1,22 @@
+;; ----------------------------------------------
+;; CURSOR CONSTANTS
+;; ----------------------------------------------
+
+;; ----------------------------------------------
+;; BUTTON/CONTROLLER CONSTANTS
+;; ----------------------------------------------
+
+JOYPAD1 =  $4016; 
+JOYPAD2 =  $4017; 
+
+A_BUTTON      = %10000000    ; bit 0 = A
+B_BUTTON      = %01000000    ; bit 1 = B
+SELECT_BUTTON = %00100000    ; bit 2 = Select
+START_BUTTON  = %00010000    ; bit 3 = Start     
+UP_BUTTON     = %00001000    ; bit 4 = Up    
+DOWN_BUTTON   = %00000100    ; bit 5 = Down 
+LEFT_BUTTON   = %00000010    ; bit 6 = Left
+RIGHT_BUTTON  = %00000001    ; bit 7 = Right  
 
 ;; ----------------------------------------------
 ;; PPU CONSTANTS

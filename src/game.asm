@@ -28,10 +28,38 @@
 .import InitText
 .import popup_state, InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
 
+;; ------------------
+;; | BUTTON IMPORTS |
+;; ------------------
+.import InitButtonData        ; Expects A to = 0
+.import ReadController        ; Registers used: A, X
+
+.import Check_A_Pressed       ; Register used: A
+.import Check_B_Pressed       ; Register used: A
+.import Check_SELECT_Pressed  ; Register used: A
+.import Check_START_Pressed   ; Register used: A
+.import Check_UP_Pressed      ; Register used: A
+.import Check_DOWN_Pressed    ; Register used: A
+.import Check_LEFT_Pressed    ; Register used: A
+.import Check_RIGHT_Pressed   ; Register used: A
+
+.import Check_A_Hold          ; Register used: A
+.import Check_B_Hold          ; Register used: A
+.import Check_SELECT_Hold     ; Register used: A
+.import Check_START_Hold      ; Register used: A
+.import Check_UP_Hold         ; Register used: A
+.import Check_DOWN_Hold       ; Register used: A
+.import Check_LEFT_Hold       ; Register used: A
+.import Check_RIGHT_Hold      ; Register used: A
+
+.importzp buttons, old_buttons
+;; ------------------
+;; | CURSOR IMPORTS |
+;; ------------------
+
 .setcpu "6502"
 
 ; Macros
-JOYPAD1 =  $4016; 
 START_ADDRESS_CURSOR_OAM = $00;
 
 .segment "HEADER" ; Header is meestal 16 bytes        
@@ -44,20 +72,11 @@ START_ADDRESS_CURSOR_OAM = $00;
     .byte $00, $00, $00, $00   ; Extra ongebruikte headerbytes
 
 .segment "ZEROPAGE"   
-    temp:             .res 10        ; to store temperary shit for various functions
-    sfx_channel:      .res 1         ; sound effect channel to use  ;; Code from the book
     cursor_x:         .res 1         ; x position of the cursor
     cursor_y:         .res 1         ; y position of the cursor
-    buttons:          .res 1         ; New button input from current frame (A, B, Select, Start, Up, Down, Left, Right)
-    old_buttons:      .res 1         ; Old button input from previous frame (A, B, Select, Start, Up, Down, Left, Right)
-        A_BUTTON      = %10000000    ; bit 0 = A
-        B_BUTTON      = %01000000    ; bit 1 = B
-        SELECT_BUTTON = %00100000    ; bit 2 = Select
-        START_BUTTON  = %00010000    ; bit 3 = Start     
-        UP_BUTTON     = %00001000    ; bit 4 = Up    
-        DOWN_BUTTON   = %00000100    ; bit 5 = Down 
-        LEFT_BUTTON   = %00000010    ; bit 6 = Left
-        RIGHT_BUTTON  = %00000001    ; bit 7 = Right    
+    temp:             .res 10        ; to store temperary shit for various functions
+    sfx_channel:      .res 1         ; sound effect channel to use  ;; Code from the book
+
     nmi_flag:    .res 1        ; set by the NMI, cleared by the main loop 
         HANDLE_FRAME        = %00000001
         DISABLE_RENDERING   = %00000010
@@ -83,7 +102,7 @@ START_ADDRESS_CURSOR_OAM = $00;
         UPDATE_MONEY_FLAG   = %01000000  ; bit 6 = Should the money in the HUD be updated
 
 .segment "BSS"
-ppu_mask_copy: .res 1    ; copy of the ppu_mask register
+    ppu_mask_copy: .res 1    ; copy of the ppu_mask register
 
 .segment "CODE"
 ;;code from the book
@@ -138,8 +157,7 @@ clearOam:
 
     ; Initialize variables state
     LDA #$00        
-    STA buttons
-    STA old_buttons
+    JSR InitButtonData          ; Expects A = 0
     STA selected_building_mode
     STA flags     
     STA sfx_channel
@@ -202,17 +220,21 @@ reset_scroll:
 
     ; FOREVER LOOP
     forever:
+        waitNmi:
+            LDA nmi_flag                ; did the NMI run since the last frame?
+            AND #HANDLE_FRAME
+            BEQ waitNmi                 ; no: wait
+            DEC nmi_flag
+        
+
         JSR Main ; Main loop | START YOUR ADVENTURE HERE !!!!!!!!! |
         JMP forever
 
-.proc Main                         ; MAIN LOOP OF THE GAME
-    waitNmi:
-        LDA nmi_flag                ; did the NMI run since the last frame?
-        AND #HANDLE_FRAME
-        BEQ waitNmi                 ; no: wait
-        DEC nmi_flag
 
+
+.proc Main                         ; MAIN LOOP OF THE GAME
     JSR ReadController             ; Read controller input
+    
     JSR HandlePaused               ; Handles/Updates the paused state of the game
 
     LDA flags
@@ -447,18 +469,9 @@ attributeLoop:
 .endproc
 
 .proc HandlePaused                 ; Handles/Updates the paused state of the game
-    LDA buttons         ; Load button input
-    AND #START_BUTTON   ; Isolate bit 4, START-Button
-    BEQ end             ; If START not pressed, end
-
-    ; START-BUTTON CODE HOLD PRESS:
-
-    LDA old_buttons     ; Load old button input
-    AND #START_BUTTON   ; Isolate bit 4, START-Button
-    BNE end             ; If START was pressed, end
-
-    ; START-BUTTON CODE NEW PRESS:
-
+    JSR Check_START_Pressed        ; Check for new press of start button
+    BCC endPaused                  ; Carry clear so no new press
+   
     LDA nmi_flag
     ORA #DISABLE_RENDERING
     STA nmi_flag
@@ -476,7 +489,7 @@ attributeLoop:
 
     LDA #SFX_BUTTON_UNPRESSED   ; Load the SFX index
     JSR play_sfx              ; Uses A to know witch SFX to play
-    JMP end
+    JMP endPaused
 
     now_paused:
         LDA #SHOW_PAUSE_SCREEN
@@ -485,7 +498,7 @@ attributeLoop:
         LDA #SFX_BUTTON_PRESSED   ; Load the SFX index
         JSR play_sfx              ; Uses A to know witch SFX to play
 
-    end:                               ; End of the HandlePaused logic
+    endPaused:                               ; End of the HandlePaused logic
         RTS
 .endproc
 
@@ -714,32 +727,7 @@ attributeLoop:
     RTS
 .endproc
 
-.proc ReadController               ; Read the controller state of joypad1
 
-    LDA #$01              
-    STA JOYPAD1              ; Ping controller 1 to latch it's input
-
-    LDA #$00               
-    STA JOYPAD1              ; Ping controller 1 to stop latching input so reading can start
-
-    LDX #$08               ; Loop counter
-
-    LDA buttons            
-    STA old_buttons        ; Saving "old" input
-
-    LDA #$00               
-    STA buttons            ; Clearing old input
-
-    readLoop:                          ; Loops 8 times to cover all input bits
-        LDA JOYPAD1              ; Read next bit
-        LSR A                  ; Put A in carry-flag
-        ROL buttons            ; Put carry-flag in buttons
-
-        DEX                    
-        BNE readLoop           ; Loop until X = 0
-
-    RTS                    ; Return to main
-.endproc
 
 .proc HandleButtonInput            ; Handles the general button input (sets states and updates cursor index) 
     LDA buttons         ; Load button input
