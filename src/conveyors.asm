@@ -76,6 +76,11 @@
 CONVEYOR_DIR_MASK = %00000011         ; 4 directions: 0..3
 CONVEYOR_FIRST_TILE = CONVEYER_RIGHT  ; tile index of the right conveyor, + conveyor_dir for the others
 
+ItemDirDx:
+    .byte $01, $00, $FF, $00          ; x step per direction (right, down, left, up)
+ItemDirDy:
+    .byte $00, $01, $00, $FF          ; y step per direction
+
 ; The conveyor list: one entry per placed conveyor, entries follow each other without gaps
 CONVEYOR_ENTRY_X = 0                  ; byte 1 of an entry: x position (tile column 0..31)
 CONVEYOR_ENTRY_Y = 1                  ; byte 2 of an entry: y position (tile row 0..29)
@@ -93,6 +98,7 @@ CONVEYOR_PALETTE_LOW = $05            ; low byte of $3F05; colour 2 is the next 
 ; Items ; MAX_ITEMS is in constants.asm
 ITEM_FREE = $FF                       ; item_type of an unused slot
 ITEM_NO_NEXT = $FF                    ; item_ndir while the item has not reserved the belt in front of it, item_from when it has nothing to release
+ITEM_CELL_SIZE = 8                    ; pixels per tile = steps an item needs to slide to the next cell
 ITEM_HIDDEN_Y = $F0                   ; OAM y value that hides a sprite
 
 .segment "ZEROPAGE"                   ; variables private to this file
@@ -310,20 +316,25 @@ hideLoop:
     RTS                               ; return to caller
 .endproc
 
-; ---------------------------------------------------------------------
+;---------------------------------------------------------------------
 ; UpdateConveyor - main loop, once per frame (NOT in NMI)
-; Counts frames; on every CONVEYOR_STEP_FRAMES-th frame it moves all items
-; 1 px and then publishes the next step for the NMI.
-; ---------------------------------------------------------------------
+; Every CONVEYOR_STEP_FRAMES-th frame: all items move 1 px and the next animation step is
+; published for the NMI (last, so the NMI never sees half an update).
+;---------------------------------------------------------------------
 .proc UpdateConveyor
     DEC conveyor_timer                ; one more video frame has passed
-    BNE done                          ; not time for a new step yet
+    BNE noStep                        ; not time for a new step yet
 
     LDA #CONVEYOR_STEP_FRAMES         ; reload the frame countdown
     STA conveyor_timer                ; for the next step
-
-    ; JSR ConveyorMoveItems             ; items move 1 px, like the belt texture does
-
+    JSR ItemStep                      ; items move 1 px, like the belt texture does
+    LDA #$01                          ; remember that the animation steps in this frame
+    STA conveyor_stepping             ; ...
+noStep:
+    LDA conveyor_stepping             ; was this a step frame?
+    BEQ done                          ; no: nothing to publish
+    LDA #$00                          ; clear the flag again
+    STA conveyor_stepping             ; ...
     LDA conveyor_step                 ; current step
     CLC                               ; clear carry before adding
     ADC #$01                          ; next step
@@ -392,26 +403,49 @@ refused:
     SEC                               ; carry set = refused
     RTS                               ; return to caller
 .endproc
+
+;---------------------------------------------------------------------
+; ItemStep - on every animation step: every item that is sliding moves 1 px along its belt
+; (an item that has not reserved the next belt yet waits). At 8 px it has arrived in the center
+; of the next cell, turns onto the direction of the belt it reserved and remembers which way it
+; came (item_from), because the cell behind it is only released later, in ItemDecide.
+;---------------------------------------------------------------------
+.proc ItemStep
     LDX #$00                          ; X = item index
-    LDY #$00                          ; Y = offset of that item's sprite inside the item block of OAM
-itemLoop:
+stepLoop:
+    LDA item_type,X                   ; is this slot in use?
+    CMP #ITEM_FREE                    ; ...
+    BEQ nextItem                      ; no: skip it
+    LDA item_prog,X                   ; is it already sliding?
+    BNE slide                         ; yes: move it
+    LDA item_ndir,X                   ; centered on a cell: has it reserved the next belt?
+    CMP #ITEM_NO_NEXT                 ; ...
+    BEQ nextItem                      ; no
+slide:
+    LDY item_dir,X                    ; Y = the direction it moves in
     LDA item_x,X                      ; current x
     CLC                               ; clear carry before adding
-    ADC item_dx,X                     ; add 0, +1 or -1
-    STA item_x,X                      ; save new x
-    STA oam_copy + OAM_ITEMS_START + 3,Y ; sprite x byte
+    ADC ItemDirDx,Y                   ; add 0, +1 or -1
+    STA item_x,X                      ; save it
     LDA item_y,X                      ; current y
     CLC                               ; clear carry before adding
-    ADC item_dy,X                     ; add 0, +1 or -1
-    STA item_y,X                      ; save new y
-    STA oam_copy + OAM_ITEMS_START,Y  ; sprite y byte
+    ADC ItemDirDy,Y                   ; add 0, +1 or -1
+    STA item_y,X                      ; save it
+    INC item_prog,X                   ; one pixel further
+    LDA item_prog,X                   ; has it slid a whole cell?
+    CMP #ITEM_CELL_SIZE               ; ...
+    BNE nextItem                      ; no: keep sliding next step
+    
+    ;; TODO: the item has arrived in the center of the next cell, it turns onto the direction of the belt it reserved
+    ;; and should release the cell it came from (item_from). So make item decision logic
+    
+nextItem:
+    INX                               ; next item
+    CPX #MAX_ITEMS                    ; all items done?
+    BNE stepLoop                      ; no: continue
 
-    ; TODO (push policy): count the pixels moved inside the cell; at the end
-    ;      of the cell the conveyor PUSHES the item into the next cell:
-    ;      accepted -> copy that cell's direction into item_dx / item_dy,
-    ;      refused  -> set item_dx / item_dy to 0 and retry on the next step
-
-    INY                               ; next sprite is 4 bytes further
+    RTS                               ; return to caller
+.endproc
     INY                               ; ...
     INY                               ; ...
     INY                               ; ...
