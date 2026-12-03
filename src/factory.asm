@@ -1,29 +1,27 @@
 ; PUBLIC FUNCTIONS:
 ;   InitFactory - call once on reset to initialize factory variables
 ;   UpdateFactory - call from main loop
-;   PlaceFactory - IN: A = low byte of tile address, X = high byte
-;   DestroyFactory - IN: A = low byte of tile address, X = high byte
-;   RotateFactory - erm is still bugged but yk.
+;   PlaceFactory - IN:  A = tile x , X = tile y , the same as PlaceConveyor.
+;                  OUT: carry clear = placed, X = the factory's slot
+;                  carry set   = refused, nothing was changed.
+;                  Changes A, X, Y.
+;   DestroyFactory - 
+;   RotateFactory - IN: none. 
+;                   OUT: none. 
+;                   Changes A.
 ;   TakeFactoryInput - IN: A = item ID, incoming sprites are deleted and added to inventory.
 ; 
 ; TODO: REMOVE factory 
 ; TODO: FIND factory
-; TODO: make place factory with location instead of address (steal from robbe, position to address (ln 147, I think))
 
 .include "constants.asm"
 
-.import TransferOamData, oam_copy ; importing OAM
+.import oam_copy ; importing OAM
 .import QueueTileWrite, QueueHasRoom ; PPU write queue (ppuqueue.asm): the NMI sends what we queue
 
-FACTORY_QUEUE_ENTRIES = 6      ; tiles in a factory (2x3 or 3x2): queue entries one placement needs
 .export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput
 .export factory_state       ;
 .export FactoryDraw
-
-;factory inventory
-MAX_INVENTORY = 15             ;Limit of 1 resource that a factory can hold
-
-DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
 
 .segment "ZEROPAGE"          ; Zero page variables
 
@@ -213,7 +211,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 .endproc
 
 .proc FactoryDraw           ; Queue the factory's tiles (background); the NMI writes them
-                            ; IN: X = slot. Main loop only. Changes A, X, Y.
+                            ; IN: X = factory index. Main loop only. Changes A, X, Y.
                             ; The caller must make sure there is room: QueueHasRoom with FACTORY_QUEUE_ENTRIES.
 
     LDY factory_y, X                 ; Y = tile row of this factory
@@ -226,7 +224,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     ; AND #ROTATION_MASK           ; Keep only the rotation bits
 
     LDA factory_dir
-    AND #DIRECTION_MASK
+    AND #FACTORY_DIRECTION_MASK
 
     CMP #ROT_0                   ; Is the factory at 0 degrees?
     BEQ drawRotation0            ; Draw normal orientation
@@ -333,11 +331,15 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 .endproc                     ; End subroutine
 
 ;------------------------------------------------------------------------
-; IN: A = low byte, X = high byte of the PPU tile address (nametable 0)
-; OUT: carry clear = placed (X = slot), carry set = refused (no free slot or PPU queue full,
-;      nothing was changed)
-; Does not touch the PPU: the tiles are queued (ppuqueue.asm) and the NMI writes them.
-; Call it from the MAIN LOOP only (the queue has one writer).
+; PlaceFactory: place a factory with its top-left tile on a tile position.
+;
+; IN:  A = tile x , X = tile y , the same as PlaceConveyor.
+; OUT: carry clear = placed, X = the factory's slot
+;      carry set   = refused, nothing was changed (no free slot, or the
+;                    PPU queue has no room for all 6 tiles of the factory)
+; Changes A, X, Y.
+;
+; Call it from the MAIN LOOP only.
 ;------------------------------------------------------------------------
 .proc PlaceFactory         ; Place factory
     STA factory_tile_x          ; column (a position, not a PPU address)
@@ -426,7 +428,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     LDA factory_dir                  ; load current direction
     CLC                               ; clear carry before adding
     ADC #$01                          ; next direction  
-    AND #DIRECTION_MASK               ; wrap 3 -> 0
+    AND #FACTORY_DIRECTION_MASK       ; wrap 3 -> 0
     STA factory_dir                  ; save new direction
 .endproc                     ; End subroutine
 

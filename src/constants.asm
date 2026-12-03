@@ -62,6 +62,9 @@ MAX_CONVEYORS = 64              ; Maximum number of conveyors in conveyor_list
 ;; ==============================================
 
 MAX_FACTORIES = 16              ;Set a limit for the number of factories in the game
+FACTORY_QUEUE_ENTRIES = 6      ; tiles in a factory (2x3 or 3x2): queue entries one placement needs
+MAX_INVENTORY = 15             ;Limit of 1 resource that a factory can hold
+FACTORY_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
 
 ;; ==============================================
 ;;  REFINERY CONSTANTS
