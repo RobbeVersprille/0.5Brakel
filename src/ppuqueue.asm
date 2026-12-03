@@ -28,6 +28,8 @@
 .export QueueTileWrite                ; make visible to other files
 .export FlushPpuQueue                 ; make visible to other files
 
+.export QueueHasRoom
+
 PPU_QUEUE_BYTES = PPU_QUEUE_ENTRIES * PPU_QUEUE_ENTRY_SIZE ; size of the ring buffer
 
 .segment "ZEROPAGE"                   ; variables private to this file
@@ -37,6 +39,7 @@ PPU_QUEUE_BYTES = PPU_QUEUE_ENTRIES * PPU_QUEUE_ENTRY_SIZE ; size of the ring bu
     ppu_queue_hi: .res 1              ; QueueTileWrite: address high byte that was passed in
     ppu_queue_value: .res 1           ; QueueTileWrite: value that was passed in
     ppu_queue_next: .res 1            ; QueueTileWrite: the head after this entry
+    ppu_queue_need: .res 1            ; QueueHasRoom: bytes the caller wants to queue
 
 .segment "BSS"                        ; RAM variables
     ppu_queue: .res PPU_QUEUE_BYTES   ; the ring buffer
@@ -109,4 +112,24 @@ checkEnd:
     STX ppu_queue_tail                ; everything is sent
 done:
     RTS                               ; return to caller
+.endproc
+
+.proc QueueHasRoom
+        STA ppu_queue_need                ; entries wanted
+        ASL A                             ; * 2
+        CLC                               ; clear carry before adding
+        ADC ppu_queue_need                ; * 3 = bytes wanted (PPU_QUEUE_ENTRY_SIZE)
+        STA ppu_queue_need                ; keep it
+
+        LDA ppu_queue_head                ; where the next entry goes
+        SEC                               ; set carry before subtracting
+        SBC ppu_queue_tail                ; head - tail = bytes in use
+        BCS usedKnown                     ; no borrow: that is the number
+        ADC #PPU_QUEUE_BYTES              ; borrow: the head wrapped, add the buffer size (carry is clear)
+    usedKnown:
+        CLC                               ; clear carry before adding
+        ADC ppu_queue_need                ; bytes in use + bytes wanted
+        CMP #PPU_QUEUE_BYTES              ; must stay below the buffer size (the head may never reach the tail)
+                                          ; carry clear = fits, carry set = does not fit
+        RTS                               ; return to caller
 .endproc

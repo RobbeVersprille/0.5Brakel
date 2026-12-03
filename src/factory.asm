@@ -8,12 +8,14 @@
 ; 
 ; TODO: REMOVE factory 
 ; TODO: FIND factory
-; TODO: make code work outside NMI -> make use of ppu queueueueue
 ; TODO: make place factory with location instead of address (steal from robbe, position to address (ln 147, I think))
 
 .include "constants.asm"
 
 .import TransferOamData, oam_copy ; importing OAM
+.import QueueTileWrite, QueueHasRoom ; PPU write queue (ppuqueue.asm): the NMI sends what we queue
+
+FACTORY_QUEUE_ENTRIES = 6      ; tiles in a factory (2x3 or 3x2): queue entries one placement needs
 .export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput
 .export factory_state       ;
 .export FactoryDraw
@@ -30,6 +32,9 @@ factory_input_item: .res 1                   ; Reserve 1 byte for input item ID 
 factory_draw_hi: .res 1
 factory_draw_lo: .res 1
 factory_rows_left: .res 1
+factory_cursor_hi: .res 1                    ; FactoryDraw: PPU address of the next tile to queue (high byte)
+factory_cursor_lo: .res 1                    ; FactoryDraw: PPU address of the next tile to queue (low byte)
+position_column: .res 1                      ; PositionToAddress: the column while the row is calculated
 
 factory_tile_x: .res 1                       ; Reserve 1 byte for factory tile X position
 factory_tile_y: .res 1                       ; Reserve 1 byte for factory tile Y position
@@ -184,27 +189,38 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     RTS                     ; Return from subroutine
 .endproc
 
-.proc FactoryDraw           ; Draw factory (background)
+.proc PositionToAddress     ; Tile position -> PPU nametable 0 address (what QueueTileWrite wants)
+                            ; IN: A = tile x (0-31), Y = tile y (0-29)
+                            ; OUT: A = address low byte, X = address high byte. Changes A, X.
+    STA position_column             ; keep the column (A is needed for the row maths)
+    TYA                             ; A = row
+    LSR A                           ; / 2
+    LSR A                           ; / 4
+    LSR A                           ; / 8: which block of 8 rows
+    CLC                             ; clear carry before adding
+    ADC #>NAMETABLE_0               ; + $20, the high byte of nametable 0
+    TAX                             ; X = high byte
 
-    LDA #FACTORY_TILE
-    LDA factory_y, X                 
-    LSR A                            ; divide by 2
-    LSR A                            ; divide by 4
-    LSR A                            ; divide by 8
-    CLC                              ; clear carry
-    ADC #$20                         ; Add the nametable 0 base address ($2000)
-    STA factory_draw_hi              ; Save the high byte
+    TYA                             ; A = row again
+    AND #%00000111                  ; the row inside its block of 8 rows
+    ASL A                           ; * 2
+    ASL A                           ; * 4
+    ASL A                           ; * 8
+    ASL A                           ; * 16
+    ASL A                           ; * 32
+    ORA position_column             ; + the column = low byte
+    RTS                             ; return to caller
+.endproc
 
-    LDA factory_y, X                 
-    AND #%00000111                   ; Keep the row inside this block of 8 rows (0-7)
-    ASL A                            ; multiply by 2
-    ASL A                            ; multiply by 4
-    ASL A                            ; multiply by 8
-    ASL A                            ; multiply by 16
-    ASL A                            ; multiply by 32 
-    ORA factory_x, X                 ; Add the column (0-31)
+.proc FactoryDraw           ; Queue the factory's tiles (background); the NMI writes them
+                            ; IN: X = slot. Main loop only. Changes A, X, Y.
+                            ; The caller must make sure there is room: QueueHasRoom with FACTORY_QUEUE_ENTRIES.
+
+    LDY factory_y, X                 ; Y = tile row of this factory
+    LDA factory_x, X                 ; A = tile column of this factory
+    JSR PositionToAddress            ; A = low byte, X = high byte
     STA factory_draw_lo              ; Save the low byte
-
+    STX factory_draw_hi              ; Save the high byte
 
     ; LDA factory_state, X         ; Get the selected factory's state
     ; AND #ROTATION_MASK           ; Keep only the rotation bits
@@ -226,122 +242,106 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     drawRotation0:              ; Draw factory at 0 degrees
         JSR newRow
         LDA #FACTORY_LEFT_INPUT_180_TILE
-        STA PPU_DATA                        ; Write tile to PPU
-        LDA #REFINERY_TILE                   ; Write tile to PPU
-        STA PPU_DATA
+        JSR queueTile
+        LDA #REFINERY_TILE
+        JSR queueTile
         JSR newRow
         LDA #FACTORY_MIDDLE_INPUT_180_TILE
-        STA PPU_DATA
+        JSR queueTile
         LDA #FACTORY_OUTPUT_180_TILE
-        STA PPU_DATA
+        JSR queueTile
         JSR newRow
         LDA #FACTORY_RIGHT_INPUT_180_TILE
-        STA PPU_DATA
+        JSR queueTile
         LDA #REFINERY_TILE
-        STA PPU_DATA
+        JSR queueTile
         RTS
 
-
     drawRotation90:             ; Draw factory at 90 degrees
-
         JSR newRow
-        LDA #FACTORY_OUTPUT_0_TILE                   ; Write tile to PPU
-        STA PPU_DATA                        ; Write tile to PPU
+        LDA #FACTORY_OUTPUT_0_TILE
+        JSR queueTile
         LDA #FACTORY_LEFT_INPUT_0_TILE
-        STA PPU_DATA
+        JSR queueTile
         LDA #FACTORY_RIGHT_INPUT_0_TILE2
-        STA PPU_DATA
+        JSR queueTile
         JSR newRow
         LDA #FACTORY_MIDDLE_INPUT_0_TILE
-        STA PPU_DATA
+        JSR queueTile
         LDA #FACTORY_RIGHT_INPUT_0_TILE
-        STA PPU_DATA
+        JSR queueTile
         LDA #FACTORY_RIGHT_INPUT_0_TILE3
-        STA PPU_DATA
+        JSR queueTile
         RTS
 
     drawRotation180:            ; Draw factory at 180 degrees
-    JSR newRow
-        LDA #REFINERY_TILE                   ; Write tile to PPU
-        STA PPU_DATA                        ; Write tile to PPU
-        LDA #FACTORY_RIGHT_INPUT_0_TILE
-        STA PPU_DATA
-        JSR newRow
-        LDA #FACTORY_OUTPUT_0_TILE
-        STA PPU_DATA
-        LDA #FACTORY_MIDDLE_INPUT_0_TILE
-        STA PPU_DATA
         JSR newRow
         LDA #REFINERY_TILE
-        STA PPU_DATA
+        JSR queueTile
+        LDA #FACTORY_RIGHT_INPUT_0_TILE
+        JSR queueTile
+        JSR newRow
+        LDA #FACTORY_OUTPUT_0_TILE
+        JSR queueTile
+        LDA #FACTORY_MIDDLE_INPUT_0_TILE
+        JSR queueTile
+        JSR newRow
+        LDA #REFINERY_TILE
+        JSR queueTile
         LDA #FACTORY_LEFT_INPUT_0_TILE
-        STA PPU_DATA
+        JSR queueTile
         RTS
 
     drawRotation270:            ; Draw factory at 270 degrees
         JSR newRow
         LDA #FACTORY_RIGHT_INPUT_270_TILE
-        STA PPU_DATA                        ; Write tile to PPU
+        JSR queueTile
         LDA #FACTORY_MIDDLE_INPUT_270_TILE
-        STA PPU_DATA
+        JSR queueTile
         LDA #FACTORY_LEFT_INPUT_270_TILE
-        STA PPU_DATA
+        JSR queueTile
         JSR newRow
         LDA #REFINERY_TILE
-        STA PPU_DATA
+        JSR queueTile
         LDA #FACTORY_OUTPUT_270_TILE
-        STA PPU_DATA
-        LDA #REFINERY_TILE                   ; Write tile to PPU
-        STA PPU_DATA
+        JSR queueTile
+        LDA #REFINERY_TILE
+        JSR queueTile
         RTS
 
-    newRow:                         ; start row 
-        BIT PPU_STATUS                        ; Reset the PPU address latch 
+    newRow:                         ; start a row: cursor = start of the row, then move the row start down
         LDA factory_draw_hi
-        STA PPU_ADDR                        ; PPU address high byte
+        STA factory_cursor_hi       ; the next tile goes at the start of this row
         LDA factory_draw_lo
-        STA PPU_ADDR                        ; PPU address low byte
+        STA factory_cursor_lo
 
-        LDA factory_width, X      
-        TAY
-
-        LDA factory_draw_lo                 ; Load current low address
         CLC                                 ; Clear carry
-        ADC #$20                            ; Move down one nametable row
+        ADC #$20                            ; Move down one nametable row (A = factory_draw_lo)
         STA factory_draw_lo                 ; Store updated low address
         LDA factory_draw_hi                 ; Load current high address
         ADC #$00                            ; Add carry if necessary
         STA factory_draw_hi                 ; Store updated high address
-    
         RTS
 
-    RTS                          ; Return from subroutine
+    queueTile:                      ; IN: A = tile. Queue it at the cursor, then move the cursor 1 tile right
+        TAY                         ; QueueTileWrite wants the tile in Y
+        LDA factory_cursor_lo       ; A = address low byte
+        LDX factory_cursor_hi       ; X = address high byte
+        INC factory_cursor_lo       ; next tile (a row never crosses a 256 byte boundary while it is on screen)
+        JSR QueueTileWrite          ; carry is ignored: PlaceFactory checked the room first
+        RTS
 .endproc                     ; End subroutine
 
 ;------------------------------------------------------------------------
 ; IN: A = low byte, X = high byte of the PPU tile address (nametable 0)
-; OUT: carry clear = placed (X = slot), carry set = no free slot
-; Writes to the PPU, so call it with rendering off or during VBlank.
+; OUT: carry clear = placed (X = slot), carry set = refused (no free slot or PPU queue full,
+;      nothing was changed)
+; Does not touch the PPU: the tiles are queued (ppuqueue.asm) and the NMI writes them.
+; Call it from the MAIN LOOP only (the queue has one writer).
 ;------------------------------------------------------------------------
 .proc PlaceFactory         ; Place factory
-    ; address -> tile column/row
-    PHA                         ; push low byte on the stack
-    AND #%00011111
-    STA factory_tile_x          ; store column
-    PLA                         ; pull low byte from stack
-    LSR A                       ; divide by 2
-    LSR A                       ; divide by 4
-    LSR A                       ; divide by 8
-    LSR A                       ; divide by 16
-    LSR A                       ; divide by 32
-    STA factory_tile_y          ; store the row
-    TXA                         ; high byte
-    AND #%00000011               
-    ASL A                       ; multiply by 2
-    ASL A                       ; multiply by 4
-    ASL A                       ; multiply by 8 
-    ORA factory_tile_y
-    STA factory_tile_y          ; storing the row
+    STA factory_tile_x          ; column (a position, not a PPU address)
+    STX factory_tile_y          ; row
 
     ; find a free slot in array of factories (depending on how many factories have been placed)
     LDX #$00                    ; start at index zero
@@ -357,14 +357,25 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     ; YAYYYY WE FOUND A FREE SLOT YIIPPEEEEEEEE
     ; now we save the position and state so the factory doesn't get overwritten by next place
     found:
-    LDA factory_tile_x          
+    LDA #FACTORY_QUEUE_ENTRIES  ; the whole factory must fit in the PPU queue, or nothing is placed
+    JSR QueueHasRoom            ; changes A only, X is still the slot
+    BCS queueFull               ; no room: leave the slot free
+
+    LDA factory_tile_x
     STA factory_x, X            ; save the factory's X position
     LDA factory_tile_y
     STA factory_y, X            ; save the factory's Y position
     LDA #IS_PLACED
     STA factory_state, X        ; save the factory's state (placed)
-    JSR FactoryDraw             ; X = slot; draws using the x/y/state just set
+    TXA                         ; QueueTileWrite changes X, so keep the slot on the stack
+    PHA                         ; ...
+    JSR FactoryDraw             ; X = slot; queues the tiles using the x/y/state just set
+    PLA                         ; get the slot back
+    TAX                         ; X = slot
     CLC                         ; clear carry
+    RTS                         ; Return from subroutine
+    queueFull:
+    SEC                         ; carry set = refused, nothing was changed
     RTS                         ; Return from subroutine
 .endproc                     ; End subroutine
 
@@ -471,5 +482,3 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 
     RTS                          ; Return from subroutine
 .endproc                     ; End subroutine
-
-
