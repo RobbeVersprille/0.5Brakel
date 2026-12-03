@@ -1,10 +1,17 @@
 ;; GLOBAL MACROS
 
 ;; ========================================================
+;;  PPU macros
+;; ========================================================
+
+;; ========================================================
 ;;  Numbers macros
 ;; ========================================================
 
 ;; copies a variable with size amount of bytes into number variable
+;; @param number_addr: address of the number to load
+;; @param size: size in bytes of the number to load
+;; registers used: A, X
 ;; needed includes: number, number_size
 .macro FillBinaryNumber number_addr, size
     .scope

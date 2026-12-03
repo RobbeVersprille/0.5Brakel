@@ -95,6 +95,26 @@ HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
     MONEY_DEBUG_ITEM
 .endenum
 
+
+;; ==============================================
+;;  POPUP SCREEN CONSTANTS
+;; ==============================================
+
+;; enum for pause screen states
+.enum
+    IDLE_POPUP_SCREEN
+    SHOW_PAUSE_SCREEN
+    SHOW_GAMEOVER_SCREEN
+    CLOSE_POPUP
+.endenum
+
+;; enum for pause screen items
+.enum
+    PAUSE_TEXT_ITEM
+    CONTINUE_ITEM
+    QUIT_ITEM
+.endenum
+
 ;; ==============================================
 ;;  MONEY CONSTANTS
 ;; ==============================================
@@ -220,19 +240,23 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     BOTTOM_RIGHT_CORNER
     HORIZONTAL_EDGE
     VERTICAL_EDGE
-    EMPTY_HUD_TILE
 
     ;; item tiles
     PLACEHOLDER_TILE
+
+    OPTION_INDICATOR_TILE
 
     TILE_ID_19
     TILE_ID_1A
     TILE_ID_1B
     TILE_ID_1C
-    TILE_ID_1D
+    ; TILE_ID_1D
+
     ; TILE_ID_1E
     ; TILE_ID_1F
-    ; TILE_ID_20
+
+    EMPTY_HUD_TILE
+
     ; TILE_ID_21
     ; TILE_ID_22
     ; TILE_ID_23
@@ -263,30 +287,31 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
 
     FONT_TILE_COLON
 
-    TILE_ID_3B
-    TILE_ID_3C
-    TILE_ID_3D
-    TILE_ID_3E
-    TILE_ID_3F
-    TILE_ID_40
-    TILE_ID_41
-    TILE_ID_42
-    TILE_ID_43
-    TILE_ID_44
-    TILE_ID_45
-    TILE_ID_46
-    TILE_ID_47
-    TILE_ID_48
-    TILE_ID_49
-    TILE_ID_4A
-    TILE_ID_4B
-    TILE_ID_4C
-    TILE_ID_4D
-    TILE_ID_4E
-    TILE_ID_4F
-    TILE_ID_50
-    TILE_ID_51
-    TILE_ID_52
+    LOGO_TILE_0
+    LOGO_TILE_1
+    LOGO_TILE_2
+    LOGO_TILE_3
+    LOGO_TILE_4
+    LOGO_TILE_5
+    LOGO_TILE_6
+    LOGO_TILE_7
+    LOGO_TILE_8
+    LOGO_TILE_9
+    LOGO_TILE_10
+    LOGO_TILE_11
+    LOGO_TILE_12
+    LOGO_TILE_13
+    LOGO_TILE_14
+    LOGO_TILE_15
+    LOGO_TILE_16
+    LOGO_TILE_17
+    LOGO_TILE_18
+    LOGO_TILE_19
+    LOGO_TILE_20
+    LOGO_TILE_21
+    LOGO_TILE_22
+    LOGO_TILE_23
+
     TILE_ID_53
     TILE_ID_54
     TILE_ID_55
