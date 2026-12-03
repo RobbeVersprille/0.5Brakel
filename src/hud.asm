@@ -132,7 +132,7 @@ end:
     BEQ end             ; skip updating if no flag is set
 
     AND #HUD_UPDATE_COST    ; check if update cost flag is set
-    BEQ checkFoodUpdate     ; if not, check next update flag
+    BEQ checkHideCost       ; if not, check next update flag
 
     ;; cost update is set
     AND #(HUD_UPDATE_COST ^ $FF)    ; reset cost update flag
@@ -141,6 +141,18 @@ end:
     ;; jumping to subroutine will rts out of this function
     ;; we only want to update the cost this frame so that is ok
     JMP ShowCost    ; jump to show cost subroutine
+
+checkHideCost:
+    LDA update_flags    ; load flags back into A
+    AND #HUD_HIDE_COST  ; check if cost needs to be hidden
+    BEQ checkFoodUpdate ; if not, check next flag
+
+    AND #(HUD_HIDE_COST ^ $FF)  ; reset hide cost flag
+    STA update_flags            ; store new flags in A
+
+    ;; jumping to subroutine will rts out of this function
+    ;; we only want to update the cost this frame so that is ok
+    JMP HideCost    ; jump to show cost subroutine
 
 checkFoodUpdate:
     LDA update_flags        ; load flags back into A for next flag checks
