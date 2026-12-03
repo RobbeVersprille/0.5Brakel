@@ -36,6 +36,9 @@ scroll_y:   .res 1
 .proc InitScroll
     LDA #$00
     STA scroll_y
+
+    ;; set scroll to this position
+    JMP UpdateScroll
 .endproc
 
 ;; updates the scroll register with the value in the variables

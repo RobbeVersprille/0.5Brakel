@@ -4,9 +4,23 @@
 
 ;; ========================EXPORTS=========================
 
-;; -----------------------VARIABLES------------------------
-
 ;; ----------------------SUBROUTINES-----------------------
+
+;; InitTitleScreen:
+;;  initialise title screen variables
+;;  registers used: A
+
+;; SetupTitleScreen:
+;;  setup title screen for use
+;;  registers used: A, X
+
+;; ShowTitleScreen:
+;;  draw title screen to the screen => HAS TO BE DONE IN VBLANK
+;;  registers used: A, X, Y
+
+;; UpdateTitleScreen:
+;;  updates the state of the title screen
+;;  registers used: A
 
 ;; =========================================================
 
@@ -17,7 +31,7 @@
 .import string_table_size, nametable_offset, scroll_y
 .import DrawTextTable
 
-.export SetupTitleScreen, ShowTitleScreen, UpdateTitleScreen
+.export SetupTitleScreen, ShowTitleScreen, UpdateTitleScreen, InitTitleScreen
 
 ;; ========================================================
 ;;  CONSTANTS
@@ -109,6 +123,8 @@ wait_time:      .res 1
 
 .segment "CODE"
 
+;; initialise title screen variables
+;; registers used: A
 .proc InitTitleScreen
     LDA #$00
     STA write_address
@@ -116,19 +132,25 @@ wait_time:      .res 1
     STA state
     STA wait_time
 
+    RTS
+
 .endproc
 
+;; setup title screen for use
+;; registers used: A, X
 .proc SetupTitleScreen
 
+    ;; set state to 0
     LDA #$00
     STA state
 
+    ;; load initial wait value in A
     LDA #INITIAL_WAIT
     STA wait_time
 
 setupScroll:
-    LDA #239
-    STA scroll_y
+    LDA #239        ; load last vertical pixel in 1 nametable in A
+    STA scroll_y    ; store in y scroll position
 
 setupPalettes:
     LDX #$00    ; load index of color in color palettes to write
@@ -151,11 +173,15 @@ setupPalettes:
     RTS
 .endproc
 
+;; draw title screen to the screen => HAS TO BE DONE IN VBLANK
+;; registers used: A, X, Y
 .proc ShowTitleScreen
     JSR LoadNametable
     JMP LoadAttributeTable
 .endproc
 
+;; updates the state of the title screen
+;; registers used: A
 .proc UpdateTitleScreen
 
     LDA state   ; load current state of the title screen in A
@@ -226,6 +252,8 @@ end:
     RTS
 .endproc
 
+;; load the title screen tiles in the nametable
+;; registers used: A, X, Y
 .proc LoadNametable
     ;; load nametable position in variable
     LDA #>LOGO_NAMETABLE_POS
@@ -303,6 +331,8 @@ showCredits:
     JMP DrawTextTable
 .endproc
 
+;; set color palletes of the title screen in attribute table
+;; registers used: A, X, Y
 .proc LoadAttributeTable
     ;; load first address of attribute table to write to
     LDA #>CREDITS_ATTRIBUTE_POS  ; load high byte of first attribute address in A

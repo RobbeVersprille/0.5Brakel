@@ -27,6 +27,8 @@
 .import SelectableItemTable
 .import InitText
 .import popup_state, InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
+.import SetupTitleScreen, ShowTitleScreen, UpdateTitleScreen, InitTitleScreen
+.import UpdateScroll, InitScroll
 
 .setcpu "6502"
 
@@ -155,6 +157,8 @@ clearOam:
     JSR InitNumbers
     JSR InitText
     JSR InitPopupScreen
+    JSR InitScroll
+    JSR InitTitleScreen
 
     ;; code from the book
     LDA #1
@@ -182,6 +186,8 @@ vblank2:                           ; second vblank wait so the PPU is fully warm
     JSR ClearNametable  ; empty tiles + attribute table
 
     JSR ShowHud
+    ;; JSR SetupTitleScreen
+    ;; JSR ShowTitleScreen
 
 enable_rendering:
 	LDA #%10000000	; Enable NMI
@@ -219,6 +225,7 @@ reset_scroll:
     AND #PAUSED_FLAG               ; check bit 0 of the flags is set
     BNE end                        ; Game paused skip al other btn handling (TODO CHECK: for now)
 
+    ;; JSR UpdateTitleScreen
     JSR UpdateConveyor               ; once per frame
     JSR UpdateFactory
 
@@ -259,10 +266,7 @@ end:                               ; END of MAIN
     INX
     CPX #32                 ; 4 bg palettes + 4 sprite palettes
     BNE @loop
-
-    LDA #$00                ; writing $2006 disturbs the scroll, so reset it
-    STA PPU_SCROLL
-    STA PPU_SCROLL
+    
     RTS
 .endproc
 
@@ -1065,9 +1069,10 @@ SkipBuild:
     TYA                         ; save Y
     PHA                         ; ...
 
+    ;; check if rendering needs to disable this frame
     LDA nmi_flag
     AND #DISABLE_RENDERING
-    BEQ enable_rendering
+    BEQ enable_rendering    ; if not, enable rendering
 
 disable_rendering:
     LDA ppu_mask_copy
@@ -1111,20 +1116,21 @@ SkipHudUpdate:
     JSR DrawConveyor            ; palette writes, returns PPUCTRL bit 4 in A
     ORA #%10000000              ; PPUCTRL bit 7: keep NMI enabled (OR in your other PPUCTRL bits)
     STA PPU_CTRL                ; must come after the palette writes
-    LDA #$00                    ; scroll 0, 0
-    STA PPU_SCROLL              ; x scroll
-    STA PPU_SCROLL              ; y scroll
+    
+    JSR UpdateScroll
 
 end:
     jsr famistudio_update       ; code from the book
     inc nmi_flag                ; sets the first bit
+
+    ;; changes scroll and should be done after any other ppu writes
 
     PLA                         ; restore Y
     TAY                         ; ...
     PLA                         ; restore X
     TAX                         ; ...
     PLA                         ; restore A
-    RTI                            ; Return from NMI-interrupt
+    RTI                         ; Return from NMI-interrupt
 
 .endproc
 
