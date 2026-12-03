@@ -275,26 +275,37 @@ notFound:
     STA conveyor_step                 ; the step that must be on screen
     STA conveyor_dir                  ; the first conveyor to place points right (direction 0)
     STA conveyor_list_end             ; the conveyor list is empty
+    STA item_count                    ; no items yet
     LDA #$FF                          ; a value that is not a step
     STA conveyor_shown                ; forces the first DrawConveyor to write the palette
 
     LDX #$00                          ; X = item index
-    LDY #$00                          ; Y = offset of that item's sprite inside the item block of OAM
 initLoop:
-    LDA #$00                          ; zero for x and speeds
+    LDA #ITEM_FREE                    ; every slot is unused
+    STA item_type,X                   ; mark it
+    LDA #ITEM_NO_NEXT                 ; no belt reserved
+    STA item_ndir,X                   ; ...
+    STA item_from,X                   ; and nothing to release
+    LDA #$00                          ; zero for the rest
     STA item_x,X                      ; x = 0
-    STA item_dx,X                     ; not moving horizontally
-    STA item_dy,X                     ; not moving vertically
-    LDA #ITEM_HIDDEN_Y                ; park the item below the visible screen
-    STA item_y,X                      ; y = hidden
-    STA oam_copy + OAM_ITEMS_START,Y  ; hide its sprite too (items own OAM_ITEMS_START.., never the cursor)
+    STA item_y,X                      ; y = 0
+    STA item_dir,X                    ; direction right
+    STA item_prog,X                   ; in the center of its cell
+    INX                               ; next item
+    CPX #MAX_ITEMS                    ; all items done?
+    BNE initLoop                      ; no: continue
+
+    LDY #$00                          ; Y = offset in the item block of oam_copy
+hideLoop:
+    LDA #ITEM_HIDDEN_Y                ; park the sprite below the visible screen
+    STA oam_copy + OAM_ITEMS_START,Y  ; (items own OAM_ITEMS_START.., never the cursor or the workers)
     INY                               ; next sprite is 4 bytes further
     INY                               ; ...
     INY                               ; ...
     INY                               ; ...
-    INX                               ; next item
-    CPX #MAX_ITEMS                    ; all items done?
-    BNE initLoop                      ; no: continue
+    CPY #ITEM_OAM_BYTES               ; all item sprites hidden?
+    BNE hideLoop                      ; no: continue
+
 
     RTS                               ; return to caller
 .endproc
