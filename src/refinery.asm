@@ -67,10 +67,10 @@ refineryInitLoop:                    ; Loop through all refinery slots
     RTS                               ; return
 .endproc
 
-.proc RotateRefinery
+.proc RotateRefinery ; CURRENTLY, THE REFINERY DOES NOT ROTATE. THIS WOULD CAUSE IT TO GO TO THE NEXT TILE, WHICH IS THE CURSOR SPRITE.
     LDA refinery_dir                  ; load current direction
     CLC                               ; clear carry before adding
-    ADC #$01                          ; next direction
+    ADC #$00                          ; next direction, currently disabled (from ADC #$01 to ADC #$00)
     AND #DIRECTION_MASK               ; wrap 3 -> 0
     STA refinery_dir                  ; save new direction
 

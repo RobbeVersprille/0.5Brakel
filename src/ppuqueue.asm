@@ -15,7 +15,9 @@
 ;;   FlushPpuQueue  - IN: none; call from the NMI while VBlank is running, BEFORE the
 ;;                    scroll registers are written (it changes the PPU address).
 ;;                    Changes A, X and Y.
-;;
+;;   QueueHasRoom   - IN: A = number of tile writes you are about to queue
+;;                    OUT: carry clear = they all fit, carry set = they do not (queue nothing then)
+;;                    Changes A and Y.
 ;; The queue is a ring buffer of 3 byte entries: PPU address high, PPU address low, value.
 ;; ppu_queue_head is only written by QueueTileWrite, ppu_queue_tail only by FlushPpuQueue.
 ;; ---------------------------------------------------------------------
@@ -27,6 +29,8 @@
 .export InitPpuQueue                  ; make visible to other files
 .export QueueTileWrite                ; make visible to other files
 .export FlushPpuQueue                 ; make visible to other files
+
+.export QueueHasRoom
 
 PPU_QUEUE_BYTES = PPU_QUEUE_ENTRIES * PPU_QUEUE_ENTRY_SIZE ; size of the ring buffer
 
@@ -109,4 +113,29 @@ checkEnd:
     STX ppu_queue_tail                ; everything is sent
 done:
     RTS                               ; return to caller
+.endproc
+
+.proc QueueHasRoom
+        TAY                               ; Y = entries wanted - no longer a variable
+
+        LDA ppu_queue_head                ; where the next entry goes
+        SEC                               ; set carry before subtracting
+        SBC ppu_queue_tail                ; head - tail = bytes in use
+        BCS usedKnown                     ; no borrow: that is the number
+        ADC #PPU_QUEUE_BYTES              ; borrow: the head wrapped, add the buffer size (carry is clear)
+    usedKnown:
+        CPY #$00                          ; nothing wanted?
+        BEQ check                         ; then it always fits (also stops Y wrapping to 255 below)
+    addEntry:
+        CLC                               ; clear carry before adding
+        ADC #$03                          ; + 3 bytes for each entry wanted
+        BCS done                          ; went past 255: it can't fit (carry stays set)
+        DEY                               ; one entry less to count
+        BNE addEntry                      ; repeat until all wanted entries are added
+    check:
+        CMP #PPU_QUEUE_BYTES              ; bytes in use + bytes wanted must stay below the buffer size
+                                          ; (the head may never reach the tail)
+                                          ; carry clear = fits, carry set = does not fit
+    done:
+        RTS                               ; return to caller
 .endproc

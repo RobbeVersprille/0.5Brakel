@@ -224,6 +224,7 @@ reset_scroll:
 
     JSR HandleButtonInput          ; Handles the button input and sets or calls the according flags/subroutines
     JSR HandleConveyorBuild        ; Checks and places a conveyor (main loop: the check may take a while)
+    JSR HandleFactoryBuild           ; Checks and places a factory (main loop: the check may take a while)
 
     LDA flags                      ; LOAD the flags
     AND #BUILD_MENU_FLAG           ; check bit for BUILD_MENU_FLAG of the flags is set
@@ -424,7 +425,7 @@ attributeLoop:
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsFactory:                   ; Set Sprite as factory
-            LDA #PLACEHOLDER_TILE
+            LDA #FACTORY_TILE
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsRefinery:                  ; Set Sprite as refinery
@@ -690,6 +691,7 @@ attributeLoop:
         JSR RotateConveyor
         JMP EndRotate
     RotFactory:                   ; Rotate logic for factory
+        JSR RotateFactory
         JMP EndRotate
     RotRefinery:                  ; Rotate logic for refinery
         JSR RotateRefinery
@@ -965,6 +967,34 @@ handled:
     STA flags
     JSR SubCostFromMoney
 
+done:
+    RTS                            ; return to Main
+.endproc
+
+.proc HandleFactoryBuild            ; MAIN LOOP: builds a factory on the cursor tile when the build button was pressed
+    LDA flags                      ; LOAD the flags
+    AND #BUILD_FLAG                ; was the build button pressed?
+    BEQ done                       ; no: nothing to do
+
+    LDA selected_building_mode     ; which building is selected?
+    CMP #FACTORY_STATE            ; a factory?
+    BNE done                       ; no: HandleBuild (NMI) builds the other buildings
+
+    LDA cursor_x                   ; the tile column under the cursor
+    LDX cursor_y                   ; the tile row under the cursor
+    JSR FindConveyor               ; is there already a conveyor on this tile?
+    
+    BCS handled                    ; yes: can not build here
+
+    ; TODO: also refuse when a factory or refinery is on this tile
+
+    LDA cursor_x                   ; the tile column under the cursor
+    LDX cursor_y                   ; the tile row under the cursor
+    JSR PlaceFactory              ; add it to the list, the NMI draws it
+handled:
+    LDA flags                      ; LOAD the flags
+    AND #(BUILD_FLAG ^ $FF)        ; the build request is handled
+    STA flags                      ; save the flags
 done:
     RTS                            ; return to Main
 .endproc

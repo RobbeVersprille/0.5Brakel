@@ -62,6 +62,9 @@ MAX_CONVEYORS = 64              ; Maximum number of conveyors in conveyor_list
 ;; ==============================================
 
 MAX_FACTORIES = 16              ;Set a limit for the number of factories in the game
+FACTORY_QUEUE_ENTRIES = 6      ; tiles in a factory (2x3 or 3x2): queue entries one placement needs
+MAX_INVENTORY = 15             ;Limit of 1 resource that a factory can hold
+FACTORY_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
 
 ;; ==============================================
 ;;  REFINERY CONSTANTS
@@ -192,7 +195,31 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     CONVEYER_LEFT
     CONVEYER_UP
 
-    REFINERY_TILE
+    REFINERY_TILE   
+
+    ;hey you! yes, you. Wanna see something funny?
+    ;have fun
+    FACTORY_OUTPUT_0_TILE
+    FACTORY_MIDDLE_INPUT_0_TILE
+    FACTORY_LEFT_INPUT_0_TILE
+    FACTORY_RIGHT_INPUT_0_TILE
+    FACTORY_RIGHT_INPUT_0_TILE2
+    FACTORY_RIGHT_INPUT_0_TILE3
+
+    FACTORY_OUTPUT_90_TILE
+    FACTORY_MIDDLE_INPUT_90_TILE
+    FACTORY_LEFT_INPUT_90_TILE
+    FACTORY_RIGHT_INPUT_90_TILE
+
+    FACTORY_OUTPUT_180_TILE
+    FACTORY_MIDDLE_INPUT_180_TILE
+    FACTORY_LEFT_INPUT_180_TILE
+    FACTORY_RIGHT_INPUT_180_TILE
+
+    FACTORY_OUTPUT_270_TILE
+    FACTORY_MIDDLE_INPUT_270_TILE
+    FACTORY_LEFT_INPUT_270_TILE
+    FACTORY_RIGHT_INPUT_270_TILE
 
     CURSOR_TILE
 
@@ -226,27 +253,28 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     TILE_ID_1A
     TILE_ID_1B
     TILE_ID_1C
-    TILE_ID_1D
-    TILE_ID_1E
-    TILE_ID_1F
+    ; TILE_ID_1D
+
+    ; TILE_ID_1E
+    ; TILE_ID_1F
 
     EMPTY_HUD_TILE
 
-    TILE_ID_21
-    TILE_ID_22
-    TILE_ID_23
-    TILE_ID_24
-    TILE_ID_25
-    TILE_ID_26
-    TILE_ID_27
-    TILE_ID_28
-    TILE_ID_29
-    TILE_ID_2A
-    TILE_ID_2B
-    TILE_ID_2C
-    TILE_ID_2D
-    TILE_ID_2E
-    TILE_ID_2F
+    ; TILE_ID_21
+    ; TILE_ID_22
+    ; TILE_ID_23
+    ; TILE_ID_24
+    ; TILE_ID_25
+    ; TILE_ID_26
+    ; TILE_ID_27
+    ; TILE_ID_28
+    ; TILE_ID_29
+    ; TILE_ID_2A
+    ; TILE_ID_2B
+    ; TILE_ID_2C
+    ; TILE_ID_2D
+    ; TILE_ID_2E
+    ; TILE_ID_2F
 
     ;; number tiles
     NUMBER_TILE_0
