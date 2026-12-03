@@ -243,9 +243,9 @@ reset_scroll:
     JSR UpdateConveyor             ; once per frame
     JSR UpdateFactory
 
-    JSR HandleHUD                  ; Handles the Update/logic of HUD
-
-
+    JSR HanldeWorldMovement        ; Handels the movement in the world
+    JSR HandleHUD                  ; Handels the Update/logic of HUD
+    ;JSR HandleBuild                ; Handels Build Logic
 
     ;;JSR HandleButtonInput          ; Handles the button input and sets or calls the according flags/subroutines
     JSR HandleConveyorBuild        ; Checks and places a conveyor (main loop: the check may take a while)
@@ -317,7 +317,7 @@ attributeLoop:
     RTS                         ; return to caller
 .endproc
 
-.proc HandleHUD                     ; Handles the button input and sets or calls the according flags/subroutines
+.proc HandleHUD                     ; Handels the button input and sets or calls the according flags/subroutines
     JSR Check_SELECT_Pressed        ; Check for new press of select button
     BCC skipBuildMenuFlagToggle     ; Carry clear so no new press
 
@@ -397,9 +397,18 @@ attributeLoop:
         RTS                         ; Return
 .endproc
 
+.proc HanldeWorldMovement           ; Handels the movement on the grid
+    LDA flags
+    AND #BUILD_MENU_FLAG
+    BNE endWorldMovement
 
+    JSR MoveCursorInWorld           ; Checks the button inputs to move the cursor on the world grid
+    
+    endWorldMovement:
+        RTS                         ; Return
+.endproc
 
-.proc InitCursor                   ; Init the cursor attribute and pallet in the OAM_copy and sets its location to the center of the screen
+.proc InitCursor                    ; Init the cursor attribute and pallet in the OAM_copy and sets its location to the center of the screen
     ; start in the center of the tile grid
     JSR ResetCursorPos
 
@@ -415,7 +424,7 @@ attributeLoop:
     RTS
 .endproc
 
-.proc UpdateCursor                 ; Updates the cursor x an y pos in the oam copy for its position on the grid
+.proc UpdateCursor                  ; Updates the cursor x an y pos in the oam copy for its position on the grid
     LDX #START_ADDRESS_CURSOR_OAM
     LDA cursor_y ; y index of cursor location
     ASL  ; multiply by 2
@@ -441,7 +450,7 @@ attributeLoop:
     RTS
 .endproc
 
-.proc UpdateCursorInHud            ; Updates the cursor x an y pos in the oam copy for its position on in the HUD
+.proc UpdateCursorInHud             ; Updates the cursor x an y pos in the oam copy for its position on in the HUD
     LDA selected_building_mode     ; Get current seltected index in HUD
     ASL                            ; Multiply by 2
     CLC
@@ -466,6 +475,52 @@ attributeLoop:
     STA cursor_x
     JSR UpdateCursor
     RTS
+.endproc
+
+.proc MoveCursorInWorld             ; Checks the button inputs to move the cursor on the world grid
+    JSR Check_UP_Pressed            ; Check for new press of UP button
+    BCC checkDown                   ; Carry clear so skip and check DOWN button
+
+    DEC cursor_y                          ; Move up one tile
+    BPL checkDown                         ; Branch if not 0 - 1 happend(cursor_y still >= 0)
+    LDA #(SCREEN_HEIGHT - HUD_HEIGHT - 1) ; Went below 0, wrap to the last grid row
+    STA cursor_y                          ; Store new Cursor_y Pos
+
+checkDown:                          ; Checks DOWN button
+    JSR Check_DOWN_Pressed          ; Check for new press of DOWN button
+    BCC checkLeft                   ; Carry clear so skip and check Left button
+
+    INC cursor_y                          ; Move down one tile
+    LDA cursor_y                          ; Store the new position
+    CMP #(SCREEN_HEIGHT - HUD_HEIGHT)     ; First HUD row
+    BCC checkLeft                         ; Still inside the grid, no wrap needed (carry = clear)
+    LDA #$00                              ; Past the last grid row, wrap to the top
+    STA cursor_y                          ; Store the new position
+
+checkLeft:                          ; Checks LEFT button
+    JSR Check_LEFT_Pressed          ; Check for new press of LEFT button
+    BCC checkRight                  ; If LEFT not pressed, skip LEFT-Button code and check RIGHT-Button
+
+    DEC cursor_x                    ; Move left one tile
+    BPL checkRight                  ; cursor_x >= 0, no wrap needed
+    LDA #(SCREEN_WIDTH - 1)         ; Went below 0, wrap to the last column
+    STA cursor_x                    ; Store new value of cursor_x
+
+checkRight:                         ; Checks RIGHT button
+    JSR Check_RIGHT_Pressed         ; Check for new press of Right button
+    BCC endMoveInWorld              ; Carry clear so skip 
+   
+    INC cursor_x                    ; Move right one tile
+    LDA cursor_x                    ; Store the new x pos
+    CMP #SCREEN_WIDTH               ; First column outside the screen
+    BCC endMoveInWorld                   ; Still inside the screen, no wrap needed
+    LDA #$00                        ; Past the last column, wrap to the left
+    STA cursor_x                    ; Store the new x pos
+
+
+endMoveInWorld:
+    JSR UpdateCursor               ; Update the cursor in the OAM_Copy
+    RTS                            ; Return    
 .endproc
 
 .proc ResetCursorPos                  ; Resets the cursor position
@@ -802,98 +857,23 @@ attributeLoop:
 checkB:                            ; Checks B button
     LDA buttons         ; Load button input
     AND #B_BUTTON      ; Isolate bit 6, B-Button
-    BEQ checkUp     ; If B not pressed, skip B-Button code and check Select-Button
+    BEQ inputDone     ; If B not pressed, skip B-Button code and check Select-Button
 
     ; B-BUTTON CODE HOLD:
 
     LDA old_buttons     ; Load old button input
     AND #B_BUTTON      ; Isolate bit 6, B-Button
-    BNE checkUp     ; If B was pressed, skip new B-Button press code and check Select-Button
+    BNE inputDone     ; If B was pressed, skip new B-Button press code and check Select-Button
 
     ; B-BUTTON CODE NEW PRESS:
 
     LDA flags
     AND #IS_BUILDING_FLAG
-    BEQ checkUp         ; Is building not set
+    BEQ inputDone         ; Is building not set
 
     LDA flags
     ORA #ROTATE_FLAG
     STA flags
-
-
-
-checkUp:                           ; Checks UP button
-    LDA buttons         ; Load button input
-    AND #UP_BUTTON      ; Isolate bit 3, UP-Button
-    BEQ checkDown       ; If UP not pressed, skip UP-Button code and check DOWN-Button
-
-    ; UP-BUTTON CODE HOLD:
-
-    LDA old_buttons     ; Load old button input
-    AND #UP_BUTTON      ; Isolate bit 3, UP-Button
-    BNE checkDown       ; If UP was pressed, skip new UP-Button press code and check DOWN-Button
-
-    ; UP-BUTTON CODE NEW PRESS:
-    DEC cursor_y                          ; Move up one tile
-    BPL checkDown                         ; Branch if not 0 - 1 happend(cursor_y still >= 0)
-    LDA #(SCREEN_HEIGHT - HUD_HEIGHT - 1)     ; Went below 0, wrap to the last grid row
-    STA cursor_y
-
-checkDown:                         ; Checks DOWN button
-    LDA buttons         ; Load button input
-    AND #DOWN_BUTTON    ; Isolate bit 2, DOWN-Button
-    BEQ checkLeft       ; If DOWN not pressed, skip DOWN-Button code and check LEFT-Button
-
-    ; DOWN-BUTTON CODE HOLD:
-
-    LDA old_buttons     ; Load old button input
-    AND #DOWN_BUTTON    ; Isolate bit 2, DOWN-Button
-    BNE checkLeft       ; If DOWN was pressed, skip new DOWN-Button press code and check LEFT-Button
-
-    ; DOWN-BUTTON CODE NEW PRESS:
-    INC cursor_y                          ; Move down one tile
-    LDA cursor_y
-    CMP #(SCREEN_HEIGHT - HUD_HEIGHT)     ; First HUD row
-    BCC checkLeft                         ; Still inside the grid, no wrap needed (carry = clear)
-    LDA #$00                              ; Past the last grid row, wrap to the top
-    STA cursor_y
-checkLeft:                         ; Checks LEFT button
-    LDA buttons         ; Load button input
-    AND #LEFT_BUTTON    ; Isolate bit 1, LEFT-Button
-    BEQ checkRight      ; If LEFT not pressed, skip LEFT-Button code and check RIGHT-Button
-
-    ; LEFT-BUTTON CODE HOLD:
-
-    LDA old_buttons     ; Load old button input
-    AND #LEFT_BUTTON    ; Isolate bit 1, LEFT-Button
-    BNE checkRight      ; If LEFT was pressed, skip new LEFT-Button press code and check RIGHT-Button
-
-    ; LEFT-BUTTON CODE NEW PRESS:
-    DEC cursor_x                        ; Move left one tile
-    BPL checkRight                      ; cursor_x >= 0, no wrap needed
-    LDA #(SCREEN_WIDTH - 1)             ; Went below 0, wrap to the last column
-    STA cursor_x
-
-checkRight:                        ; Checks RIGHT button
-    LDA buttons         ; Load button input
-    AND #RIGHT_BUTTON   ; Isolate bit 0, RIGHT-Button
-    BEQ inputDone       ; If RIGHT not pressed, skip RIGHT-Button code
-
-    ; RIGHT-BUTTON CODE HOLD:
-
-    LDA old_buttons     ; Load old button input
-    AND #RIGHT_BUTTON   ; Isolate bit 0, RIGHT-Button
-    BNE inputDone       ; If RIGHT was pressed, skip new RIGHT-Button press code
-
-    ; RIGHT-BUTTON CODE NEW PRESS:
-    INC cursor_x                        ; Move right one tile
-    LDA cursor_x
-    CMP #SCREEN_WIDTH                   ; First column outside the screen
-    BCC inputDone                       ; Still inside the screen, no wrap needed
-    LDA #$00                            ; Past the last column, wrap to the left
-    STA cursor_x
-
-
 
 inputDone:                         ; END of input checks
     JSR UpdateCursor               ; Update the cursor in the OAM_Copy

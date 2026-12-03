@@ -234,7 +234,7 @@
 ;; Registers used: A
 ;; Sets the CARRY flag if true
 .proc Check_DOWN_Pressed
-    JSR Check_A_Hold       ; Checks if the button was held previous frame 
+    JSR Check_DOWN_Hold       ; Checks if the button was held previous frame 
     BCC @end               ; Carry not set so btn is not pressed/hold
 
     LDA old_buttons        ; Load old button input
