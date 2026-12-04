@@ -14,7 +14,7 @@
 
 .exportzp buttons, old_buttons
 
-.importzp temp ; var from ram.asm
+.import temp ; var from ram.asm
 
 .include "constants.asm"
 

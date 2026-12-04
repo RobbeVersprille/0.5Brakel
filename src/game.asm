@@ -51,8 +51,8 @@
 .importzp cursor_x
 .importzp cursor_y
 
-.importzp selected_building_mode, flags, temp
-
+.importzp selected_building_mode, flags
+.import temp
 
 .setcpu "6502"
 
@@ -689,7 +689,7 @@ attributeLoop:
 .proc HandleRefineryBuild           ;TODO: Make place function that works outside NMI
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
-    JSR FindRefinery              ; Is there already a refinery here
+    ;JSR FindRefinery              ; Is there already a refinery here
     
     BCS done
 
