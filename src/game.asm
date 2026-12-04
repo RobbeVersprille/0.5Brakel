@@ -245,23 +245,13 @@ reset_scroll:
 
     JSR HanldeWorldMovement        ; Handels the movement in the world
     JSR HandleHUD                  ; Handels the Update/logic of HUD
-    ;JSR HandleBuild                ; Handels Build Logic
+    JSR HandleBuild                ; Handels Build Logic
 
-    ;;JSR HandleButtonInput          ; Handles the button input and sets or calls the according flags/subroutines
-    JSR HandleConveyorBuild        ; Checks and places a conveyor (main loop: the check may take a while)
-    JSR HandleFactoryBuild         ; Checks and places a factory (main loop: the check may take a while)
+    ; TODO: implement these  
+    ; JSR PlaceWorker
+    ; JSR SelectArea
+    ; JSR HandleDestroy
 
-    LDA flags
-    AND #ROTATE_FLAG               ; Check if Rotate flag is set
-    BEQ skipRotate                 ; Not Rotating
-    JSR Rotate
-
-skipRotate:
-    LDA flags
-    AND #SELECTING_FLAG ; check bit 1 of the flags is set
-    BEQ skipAreaSelect ; Game not in area select mode
-    JSR AreaSelectMode ; Game in area select mode
-skipAreaSelect:                    ; Skip Area select Mode logic
 end:                               ; END of MAIN
     RTS
 .endproc
@@ -315,6 +305,17 @@ attributeLoop:
     DEX                         ; next byte
     BNE attributeLoop           ; until all are done
     RTS                         ; return to caller
+.endproc
+
+.proc HanldeWorldMovement           ; Handels the movement on the grid
+    LDA flags
+    AND #BUILD_MENU_FLAG
+    BNE endWorldMovement
+
+    JSR MoveCursorInWorld           ; Checks the button inputs to move the cursor on the world grid
+    
+    endWorldMovement:
+        RTS                         ; Return
 .endproc
 
 .proc HandleHUD                     ; Handels the button input and sets or calls the according flags/subroutines
@@ -397,16 +398,73 @@ attributeLoop:
         RTS                         ; Return
 .endproc
 
-.proc HanldeWorldMovement           ; Handels the movement on the grid
-    LDA flags
-    AND #BUILD_MENU_FLAG
-    BNE endWorldMovement
+.proc HandleBuild                   ; Handel the check and build logic
+    LDA flags                       ; Load flags
+    AND #IS_BUILDING_FLAG           ; Check if Is building flag is set
+    BEQ endhandleBuild              ; Flag is not set so no build logic gets executed
 
-    JSR MoveCursorInWorld           ; Checks the button inputs to move the cursor on the world grid
-    
-    endWorldMovement:
+    JSR Check_A_Pressed             ; Check if A was pressed
+    BCC CheckRotate              ; No new press skip build logic
+
+    ;; can we afford it?
+    LDA money                       ; Load money (byte 0)
+    SEC                             ; Set carry
+    SBC cost                        ; Subtract cost from money (byte 0)
+    LDA money + 1                   ; Load money (byte 1)
+    SBC cost + 1                    ; Subtract cost from money (byte 1)
+    LDA money + 2                   ; Load money (byte 2)
+    SBC #0                          ; byte 2: cost has no byte here, so subtract 0 plus the borrow
+    BCC endhandleBuild              ; carry clear -> money < cost so we cant afford
+
+    JSR Build                       ; Handel the specific build logic of the selected item 
+
+    CheckRotate:
+    JSR Check_B_Pressed             ; Check if B was pressed
+    BCC endhandleBuild              ; No new press skip Rotate logic
+
+    JSR Rotate                      ; Rotate teh selected item
+
+    endhandleBuild:
         RTS                         ; Return
 .endproc
+
+.proc Build                         ; Handels the action of building
+    
+    LDA selected_building_mode      ; Load the selected building
+    
+    CMP #DEPOSIT_STATE              ; Check if this item is selected 
+    BNE CheckConveyor               ; no: check next item
+    JSR HandleDepositBuild          ; Handle the build logic for this item
+    JMP endBuild                    ; Jump to end of function
+
+    CheckConveyor: 
+    CMP #CONVEYOR_STATE             ; Check if this item is selected 
+    BNE CheckFactory                ; no: check next item
+    JSR HandleConveyorBuild         ; Handle the build logic for this item
+    JMP endBuild                    ; Jump to end of function
+
+    CheckFactory:   
+    CMP #FACTORY_STATE              ; Check if this item is selected 
+    BNE CheckRefinery               ; no: check next item
+    JSR HandleFactoryBuild          ; Handle the build logic for this item
+    JMP endBuild                    ; Jump to end of function
+
+    CheckRefinery:                    
+    CMP #REFINERY_STATE             ; Check if this item is selected 
+    BNE CheckCollection               ; no: check next item
+    JSR HandleRefineryBuild         ; Handle the build logic for this item
+    JMP endBuild                    ; Jump to end of function
+
+    CheckCollection:     
+    CMP #COLLECTION_STATE           ; Check if this item is selected 
+    BNE endBuild                    ; no: check next item
+    JSR HandleCollectionBuild       ; Handle the build logic for this item
+    JMP endBuild                    ; Jump to end of function
+
+    endBuild:
+        RTS                         ; Return
+.endproc
+
 
 .proc InitCursor                    ; Init the cursor attribute and pallet in the OAM_copy and sets its location to the center of the screen
     ; start in the center of the tile grid
@@ -804,208 +862,212 @@ endMoveInWorld:
 
 
 
-.proc HandleButtonInput            ; Handles the general button input (sets states and updates cursor index) 
-    JSR Check_A_Pressed            ; Check for new press of start button
-    BCC checkB                  ; Carry clear so no new press
+; .proc HandleButtonInput            ; Handles the general button input (sets states and updates cursor index) 
+;     JSR Check_A_Pressed            ; Check for new press of start button
+;     BCC checkB                  ; Carry clear so no new press
 
-    LDA flags
-    AND #BUILD_MENU_FLAG
-    BEQ checkB                ; Not in build menu jet
+;     LDA flags
+;     AND #BUILD_MENU_FLAG
+;     BEQ checkB                ; Not in build menu jet
     
-    LDA selected_building_mode
+;     LDA selected_building_mode
 
-    CMP #DEBUG_COIN_STATE
-    BEQ AddDebugAmount        ; Add money instead of going 
+;     CMP #DEBUG_COIN_STATE
+;     BEQ AddDebugAmount        ; Add money instead of going 
 
 
-    LDA flags
-    AND #IS_BUILDING_FLAG
-    BEQ SetIsBuilding         ; set is building
+;     LDA flags
+;     AND #IS_BUILDING_FLAG
+;     BEQ SetIsBuilding         ; set is building
 
-    LDA flags
-    AND #BUILD_FLAG
-    BNE checkB                ; Build already set
+;     LDA flags
+;     AND #BUILD_FLAG
+;     BNE checkB                ; Build already set
 
     
-    ;; can we afford it?
-    LDA money
-    SEC
-    SBC cost                ; byte 0
-    LDA money + 1
-    SBC cost + 1            ; byte 1
-    LDA money + 2
-    SBC #0                  ; byte 2: cost has no byte here, so subtract 0 plus the borrow
-    BCC checkB            ; carry clear -> money < cost
+;     ;; can we afford it?
+;     LDA money
+;     SEC
+;     SBC cost                ; byte 0
+;     LDA money + 1
+;     SBC cost + 1            ; byte 1
+;     LDA money + 2
+;     SBC #0                  ; byte 2: cost has no byte here, so subtract 0 plus the borrow
+;     BCC checkB            ; carry clear -> money < cost
 
-    LDA flags
-    ORA #BUILD_FLAG           ; set build
-    STA flags
-    JMP checkB                ; Skip SetIsBuilding   
+;     LDA flags
+;     ORA #BUILD_FLAG           ; set build
+;     STA flags
+;     JMP checkB                ; Skip SetIsBuilding   
 
-    SetIsBuilding:
-        LDA flags
-        ORA #IS_BUILDING_FLAG      ; set is building 
-        STA flags
-        JSR ResetCursorPos         ; Reset the cursor to the grid
-        JMP checkB
+;     SetIsBuilding:
+;         LDA flags
+;         ORA #IS_BUILDING_FLAG      ; set is building 
+;         STA flags
+;         JSR ResetCursorPos         ; Reset the cursor to the grid
+;         JMP checkB
     
-    AddDebugAmount:                ; Add the debug amount of coins to money 
-       LDX #$00
-       LDA #DEBUG_COIN_AMOUNT
-       JSR AddMoney                ; Subroutine from money
+;     AddDebugAmount:                ; Add the debug amount of coins to money 
+;        LDX #$00
+;        LDA #DEBUG_COIN_AMOUNT
+;        JSR AddMoney                ; Subroutine from money
 
-checkB:                            ; Checks B button
-    LDA buttons         ; Load button input
-    AND #B_BUTTON      ; Isolate bit 6, B-Button
-    BEQ inputDone     ; If B not pressed, skip B-Button code and check Select-Button
+; checkB:                            ; Checks B button
+;     LDA buttons         ; Load button input
+;     AND #B_BUTTON      ; Isolate bit 6, B-Button
+;     BEQ inputDone     ; If B not pressed, skip B-Button code and check Select-Button
 
-    ; B-BUTTON CODE HOLD:
+;     ; B-BUTTON CODE HOLD:
 
-    LDA old_buttons     ; Load old button input
-    AND #B_BUTTON      ; Isolate bit 6, B-Button
-    BNE inputDone     ; If B was pressed, skip new B-Button press code and check Select-Button
+;     LDA old_buttons     ; Load old button input
+;     AND #B_BUTTON      ; Isolate bit 6, B-Button
+;     BNE inputDone     ; If B was pressed, skip new B-Button press code and check Select-Button
 
-    ; B-BUTTON CODE NEW PRESS:
+;     ; B-BUTTON CODE NEW PRESS:
 
-    LDA flags
-    AND #IS_BUILDING_FLAG
-    BEQ inputDone         ; Is building not set
+;     LDA flags
+;     AND #IS_BUILDING_FLAG
+;     BEQ inputDone         ; Is building not set
 
-    LDA flags
-    ORA #ROTATE_FLAG
-    STA flags
+;     LDA flags
+;     ORA #ROTATE_FLAG
+;     STA flags
 
-inputDone:                         ; END of input checks
-    JSR UpdateCursor               ; Update the cursor in the OAM_Copy
-    RTS ; Return to Main
+; inputDone:                         ; END of input checks
+;     JSR UpdateCursor               ; Update the cursor in the OAM_Copy
+;     RTS ; Return to Main
+; .endproc
+
+
+.proc HandleDepositBuild            ;TODO: add the build logic of deposit here 
+
+    done:
+        RTS                         ; Return
 .endproc
 
-;; TODO: refactor this to be more generic, so it can handle all building types, not just conveyors 
-;; Thibe told me to do this
-.proc HandleConveyorBuild            ; MAIN LOOP: builds a conveyor on the cursor tile when the build button was pressed
-    LDA flags                      ; LOAD the flags
-    AND #BUILD_FLAG                ; was the build button pressed?
-    BEQ done                       ; no: nothing to do
-
-    LDA selected_building_mode     ; which building is selected?
-    CMP #CONVEYOR_STATE            ; a conveyor?
-    BNE done                       ; no: HandleBuild (NMI) builds the other buildings
-
-    LDA cursor_x                   ; the tile column under the cursor
-    LDX cursor_y                   ; the tile row under the cursor
-    JSR FindConveyor               ; is there already a conveyor on this tile?
-    BCS handled                    ; yes: can not build here
+.proc HandleConveyorBuild           ; MAIN LOOP: builds a conveyor on the cursor tile when the build button was pressed
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindConveyor                ; is there already a conveyor on this tile?
+    BCS done                        ; yes: can not build here
 
     ; TODO: also refuse when a factory or refinery is on this tile
 
-    LDA cursor_x                   ; the tile column under the cursor
-    LDX cursor_y                   ; the tile row under the cursor
-    JSR PlaceConveyor              ; add it to the list, the NMI draws it
-handled:
-    LDA flags                      ; LOAD the flags
-    AND #(BUILD_FLAG ^ $FF)        ; the build request is handled
-    STA flags                      ; save the flags
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR PlaceConveyor               ; add it to the list, the NMI draws it
+    JSR SubCostFromMoney            ; Subtract the cost from money
 
-    JSR SubCostFromMoney
-
-done:
-    RTS                            ; return to Main
+    done:
+        RTS                         ; Return
 .endproc
 
 .proc HandleFactoryBuild            ; MAIN LOOP: builds a factory on the cursor tile when the build button was pressed
-    LDA flags                      ; LOAD the flags
-    AND #BUILD_FLAG                ; was the build button pressed?
-    BEQ done                       ; no: nothing to do
-
-    LDA selected_building_mode     ; which building is selected?
-    CMP #FACTORY_STATE            ; a factory?
-    BNE done                       ; no: HandleBuild (NMI) builds the other buildings
-
-    LDA cursor_x                   ; the tile column under the cursor
-    LDX cursor_y                   ; the tile row under the cursor
-    JSR FindConveyor               ; is there already a conveyor on this tile?
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindConveyor                ; is there already a factory on this tile?
     
-    BCS handled                    ; yes: can not build here
+    BCS done                        ; yes: can not build here
 
     ; TODO: also refuse when a factory or refinery is on this tile
 
-    LDA cursor_x                   ; the tile column under the cursor
-    LDX cursor_y                   ; the tile row under the cursor
-    JSR PlaceFactory              ; add it to the list, the NMI draws it
-handled:
-    LDA flags                      ; LOAD the flags
-    AND #(BUILD_FLAG ^ $FF)        ; the build request is handled
-    STA flags                      ; save the flags
-done:
-    RTS                            ; return to Main
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR PlaceFactory                ; add it to the list, the NMI draws it
+    JSR SubCostFromMoney            ; Subtract the cost from money
+    done:
+        RTS                         ; return to Main
 .endproc
 
-.proc HandleBuild
-    LDA flags
-    AND #BUILD_FLAG
-    BEQ SkipBuild               ; BUILD NOT SET
+.proc HandleRefineryBuild           ;TODO: add the Check of Refinery here 
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    CLC                             ; temp
+    ; JSR FindRefinery              ; Is there already a refinery here
+    
+    BCS done
 
-    LDA selected_building_mode
-   
-    CMP #DEPOSIT_STATE
-    BEQ BuildDeposit
-
-    CMP #CONVEYOR_STATE       
-    BEQ BuildConveyor
-
-    CMP #FACTORY_STATE
-    BEQ BuildFactory
-
-    CMP #REFINERY_STATE
-    BEQ BuildRefinery
-
-    CMP #COLLECTION_STATE
-    BEQ BuildCollection
-
-    JMP EndBuild                ; other modes: nothing to build
-
-BuildDeposit:                   ; Build logic for Deposit
-    JMP EndBuild
-
-BuildConveyor:                  ; Build logic for conveyors
-    JMP SkipBuild
-
-BuildFactory:                   ; Build logic for factory
-    JMP EndBuild
-
-BuildRefinery:                  ; Build logic for refinery
-    LDA cursor_y
-    LSR
-    LSR
-    LSR                         ; y / 8
-    CLC
-    ADC #>NAMETABLE_0           ; + $20 (high byte of NAMETABLE_0)
-    TAX                         ; X = high byte
-
-    LDA cursor_y
-    AND #%00000111              ; y mod 8
-    ASL
-    ASL
-    ASL
-    ASL
-    ASL                         ; * 32
-    ORA cursor_x                ; A = low byte
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceRefinery
+    JSR SubCostFromMoney            ; Subtract the cost from money
 
-    JMP EndBuild
-BuildCollection:                ; Build logic for collection
-
-    JMP EndBuild
-
-EndBuild:                       ; Clear the build flag
-    LDA flags
-    AND #(BUILD_FLAG ^ $FF)
-    STA flags
-    JSR SubCostFromMoney
-
-SkipBuild:
-    RTS
+    done:
+        RTS                         ; Return
 .endproc
+
+.proc HandleCollectionBuild         ;TODO: add the build logic of Collection here 
+
+    done:
+        RTS                         ; Return
+.endproc
+
+; .proc HandleBuild
+;     LDA flags
+;     AND #BUILD_FLAG
+;     BEQ SkipBuild               ; BUILD NOT SET
+
+;     LDA selected_building_mode
+   
+;     CMP #DEPOSIT_STATE
+;     BEQ BuildDeposit
+
+;     CMP #CONVEYOR_STATE       
+;     BEQ BuildConveyor
+
+;     CMP #FACTORY_STATE
+;     BEQ BuildFactory
+
+;     CMP #REFINERY_STATE
+;     BEQ BuildRefinery
+
+;     CMP #COLLECTION_STATE
+;     BEQ BuildCollection
+
+;     JMP EndBuild                ; other modes: nothing to build
+
+; BuildDeposit:                   ; Build logic for Deposit
+;     JMP EndBuild
+
+; BuildConveyor:                  ; Build logic for conveyors
+;     JMP SkipBuild
+
+; BuildFactory:                   ; Build logic for factory
+;     JMP EndBuild
+
+; BuildRefinery:                  ; Build logic for refinery
+;     LDA cursor_y
+;     LSR
+;     LSR
+;     LSR                         ; y / 8
+;     CLC
+;     ADC #>NAMETABLE_0           ; + $20 (high byte of NAMETABLE_0)
+;     TAX                         ; X = high byte
+
+;     LDA cursor_y
+;     AND #%00000111              ; y mod 8
+;     ASL
+;     ASL
+;     ASL
+;     ASL
+;     ASL                         ; * 32
+;     ORA cursor_x                ; A = low byte
+;     JSR PlaceRefinery
+
+;     JMP EndBuild
+; BuildCollection:                ; Build logic for collection
+
+;     JMP EndBuild
+
+; EndBuild:                       ; Clear the build flag
+;     LDA flags
+;     AND #(BUILD_FLAG ^ $FF)
+;     STA flags
+;     JSR SubCostFromMoney
+
+; SkipBuild:
+;     RTS
+; .endproc
 
 
 .proc HandleCostDisplay            ; Determens wheter the cost should be displayed or not
@@ -1058,7 +1120,7 @@ enable_rendering:
 
 update:
     JSR TransferOamData         ; Transfer the OAM_Copy to the PPU
-    JSR HandleBuild             ; Handles the building of selected item
+    ; JSR HandleBuild             ; Handles the building of selected item
     JSR UpdatePopupScreen
     
     ;; TODO Check with viktor if this is needed and not the all hud update 
@@ -1068,7 +1130,7 @@ update:
 
 SkipHudUpdate:
 
-    JSR HandleBuild             ; Handles the building of selected item
+    ; JSR HandleBuild             ; Handles the building of selected item
     JSR HandleCostDisplay       ; Handles the displaying of the cost indicator
     JSR FlushPpuQueue           ; send the PPU writes that the main loop queued (conveyor tiles)
     
