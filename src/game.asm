@@ -26,7 +26,7 @@
 .import ShowHud, InitHud, SetHudUpdateFlag, UpdateHud
 .import SelectableItemTable
 .import InitText
-.import popup_state, InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
+.import InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
 
 .setcpu "6502"
 

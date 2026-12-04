@@ -6,9 +6,6 @@
 
 ;; -----------------------VARIABLES------------------------
 
-;; popup_state: state the next update should handle, this gets cleared after each update
-;;              (see constants.asm for possible states)
-
 ;; ----------------------SUBROUTINES-----------------------
 ;; InitPopupScreen
 ;;  initialises pause screen variables
@@ -29,7 +26,6 @@
 .include "constants.asm"
 .include "macros.asm"
 
-.export popup_state
 .export InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
 
 .importzp string_ptr
