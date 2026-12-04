@@ -21,17 +21,15 @@
 .include "constants.asm"
 
 .import oam_copy
-.importzp conveyor_dir                ; zp variable for conveyor direction
-.importzp selected_building_mode, flags, temp
+.importzp conveyor_dir                  ; zp variable for conveyor direction
+.importzp selected_building_mode, flags ; vars from ram
 .import SelectableItemTable
 
 ;; ------------------
 ;; | BUTTON IMPORTS |
 ;; ------------------
-.import Check_UP_Pressed      ; Register used: A
-.import Check_DOWN_Pressed    ; Register used: A
-.import Check_LEFT_Pressed    ; Register used: A
-.import Check_RIGHT_Pressed   ; Register used: A
+.import CheckButtonPressed          ; Register used: A and temp variable
+
 
 .segment "ZEROPAGE"
     cursor_x:         .res 1        ; x position of the cursor
@@ -98,7 +96,8 @@
 .endproc    
 
 .proc MoveCursorInWorld             ; Checks the button inputs to move the cursor on the world grid
-    JSR Check_UP_Pressed            ; Check for new press of UP button
+    LDA #UP_BUTTON                  ; Load bitmask in A
+    JSR CheckButtonPressed          ; Check if button was pressed
     BCC checkDown                   ; Carry clear so skip and check DOWN button
 
     DEC cursor_y                          ; Move up one tile
@@ -107,7 +106,8 @@
     STA cursor_y                          ; Store new Cursor_y Pos
 
 checkDown:                          ; Checks DOWN button
-    JSR Check_DOWN_Pressed          ; Check for new press of DOWN button
+    LDA #DOWN_BUTTON                ; Load bitmask in A
+    JSR CheckButtonPressed          ; Check if button was pressed
     BCC checkLeft                   ; Carry clear so skip and check Left button
 
     INC cursor_y                          ; Move down one tile
@@ -118,7 +118,8 @@ checkDown:                          ; Checks DOWN button
     STA cursor_y                          ; Store the new position
 
 checkLeft:                          ; Checks LEFT button
-    JSR Check_LEFT_Pressed          ; Check for new press of LEFT button
+    LDA #LEFT_BUTTON
+    JSR CheckButtonPressed          ; Check if button was pressed
     BCC checkRight                  ; If LEFT not pressed, skip LEFT-Button code and check RIGHT-Button
 
     DEC cursor_x                    ; Move left one tile
@@ -127,7 +128,8 @@ checkLeft:                          ; Checks LEFT button
     STA cursor_x                    ; Store new value of cursor_x
 
 checkRight:                         ; Checks RIGHT button
-    JSR Check_RIGHT_Pressed         ; Check for new press of Right button
+    LDA #RIGHT_BUTTON               ; Load bitmask in A
+    JSR CheckButtonPressed          ; Check if button was pressed
     BCC endMoveInWorld              ; Carry clear so skip 
    
     INC cursor_x                    ; Move right one tile

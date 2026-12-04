@@ -1,16 +1,17 @@
 ;; ----------------------------------------------
 ;; FLAG/STATE CONSTANTS
 ;; ----------------------------------------------
-    DEPOSIT_STATE     = $00      ; Deposit
-    CONVEYOR_STATE    = $01      ; Conveyor
-    AREA_SELECT_STATE = $02      ; Area Select
-    FACTORY_STATE     = $03      ; Factory     
-    REFINERY_STATE    = $04      ; Refinery      
-    COLLECTION_STATE  = $05      ; Collection     
-    WORKER_STATE      = $06      ; Worker 
-    DESTROY_STATE     = $07      ; Destroy
-    DEBUG_COIN_STATE  = $08      ; Debug (Add coins)
-
+.enum
+    DEPOSIT_STATE           ; Deposit
+    CONVEYOR_STATE          ; Conveyor
+    AREA_SELECT_STATE       ; Area Select
+    FACTORY_STATE           ; Factory     
+    REFINERY_STATE          ; Refinery      
+    COLLECTION_STATE        ; Collection     
+    WORKER_STATE            ; Worker 
+    DESTROY_STATE           ; Destroy
+    DEBUG_COIN_STATE        ; Debug (Add coins)
+.endenum
     PAUSED_FLAG         = %00000001  ; bit 0 = paused
     BUILD_MENU_FLAG     = %00000010  ; bit 1 = build mode
     IS_BUILDING_FLAG    = %00000100  ; bit 2 = is building flag

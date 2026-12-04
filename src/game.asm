@@ -33,24 +33,10 @@
 .import InitButtonData        ; Expects A to = 0
 .import ReadController        ; Registers used: A, X
 
-.import Check_A_Pressed       ; Register used: A
-.import Check_B_Pressed       ; Register used: A
-.import Check_SELECT_Pressed  ; Register used: A
-.import Check_START_Pressed   ; Register used: A
-.import Check_UP_Pressed      ; Register used: A
-.import Check_DOWN_Pressed    ; Register used: A
-.import Check_LEFT_Pressed    ; Register used: A
-.import Check_RIGHT_Pressed   ; Register used: A
+.import CheckButtonPressed    ; Register used: A and temp byte 1
 
 ; Currently unused
-; .import Check_A_Hold          ; Register used: A
-; .import Check_B_Hold          ; Register used: A
-; .import Check_SELECT_Hold     ; Register used: A
-; .import Check_START_Hold      ; Register used: A
-; .import Check_UP_Hold         ; Register used: A
-; .import Check_DOWN_Hold       ; Register used: A
-; .import Check_LEFT_Hold       ; Register used: A
-; .import Check_RIGHT_Hold      ; Register used: A
+; .import CheckButtonHold     ; Register used: A and temp byte 1
 
 .importzp buttons, old_buttons
 ;; ------------------
@@ -311,7 +297,8 @@ attributeLoop:
 .endproc
 
 .proc HandleHUD                     ; Handels the button input and sets or calls the according flags/subroutines
-    JSR Check_SELECT_Pressed        ; Check for new press of select button
+    LDA #SELECT_BUTTON              ; Load bitmask in A
+    JSR CheckButtonPressed          ; Check if button was pressed
     BCC skipBuildMenuFlagToggle     ; Carry clear so no new press
 
     ; Toggle build flag
@@ -334,7 +321,8 @@ attributeLoop:
     AND #IS_BUILDING_FLAG           ; Check if Is_Building
     BNE endHandleHud                ; Is building skip the HUD logic
 
-    JSR Check_LEFT_Pressed          ; Check for new press of Left button
+    LDA #LEFT_BUTTON                ; Load bitmask in A
+    JSR CheckButtonPressed          ; Check if button was pressed
     BCC skipLeft                    ; Carry clear so no new press
 
     LDA selected_building_mode      ; Left was a new press, load the value of selected_building_mode in A
@@ -349,7 +337,8 @@ attributeLoop:
 
     skipLeft:
 
-    JSR Check_RIGHT_Pressed         ; Check for new press of Left button
+    LDA #RIGHT_BUTTON               ; Load bitmask in A
+    JSR CheckButtonPressed          ; Check if button was pressed
     BCC skipRight                   ; Carry clear so no new press
 
     LDA selected_building_mode      ; Load the selected state
@@ -366,7 +355,8 @@ attributeLoop:
     JSR UpdateCursorInHud           ; Updates the cursor to be on the correct Hud Button
     JSR UpdateCostDisplay           ; Updates the Cost display to the correct selected "item"
     
-    JSR Check_A_Pressed             ; Check for new press of A button
+    LDA #A_BUTTON                   ; Load the bitmask in A
+    JSR CheckButtonPressed          ; Check if button was pressed
     BCC endHandleHud                ; Carry clear so no new press
 
     LDA selected_building_mode      ; Load the selected build mode
@@ -398,8 +388,9 @@ attributeLoop:
     AND #IS_BUILDING_FLAG           ; Check if Is building flag is set
     BEQ endhandleBuild              ; Flag is not set so no build logic gets executed
 
-    JSR Check_A_Pressed             ; Check if A was pressed
-    BCC CheckRotate              ; No new press skip build logic
+    LDA #A_BUTTON                   ; Load the bitmask in A
+    JSR CheckButtonPressed          ; Check if button was pressed
+    BCC CheckRotate                 ; No new press skip build logic
 
     ;; can we afford it?
     LDA money                       ; Load money (byte 0)
@@ -414,7 +405,8 @@ attributeLoop:
     JSR Build                       ; Handel the specific build logic of the selected item 
 
     CheckRotate:
-    JSR Check_B_Pressed             ; Check if B was pressed
+    LDA #B_BUTTON                   ; Load the bitmask in A
+    JSR CheckButtonPressed          ; Check if button was pressed
     BCC endhandleBuild              ; No new press skip Rotate logic
 
     JSR Rotate                      ; Rotate teh selected item
@@ -461,9 +453,10 @@ attributeLoop:
 .endproc
 
 
-.proc HandlePaused                 ; Handles/Updates the paused state of the game
-    JSR Check_START_Pressed        ; Check for new press of start button
-    BCC endPaused                  ; Carry clear so no new press
+.proc HandlePaused                  ; Handles/Updates the paused state of the game
+    LDA #START_BUTTON               ; Load bitmask in A
+    JSR CheckButtonPressed          ; Check for new press of start button
+    BCC endPaused                   ; Carry clear so no new press
    
     LDA nmi_flag
     ORA #DISABLE_RENDERING
