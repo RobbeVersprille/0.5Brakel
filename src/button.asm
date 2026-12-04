@@ -27,8 +27,6 @@
     buttons:          .res 1         ; New button input from current frame (A, B, Select, Start, Up, Down, Left, Right)
     old_buttons:      .res 1         ; Old button input from previous frame (A, B, Select, Start, Up, Down, Left, Right)
 
-.segment "BSS"
-
 .segment "CODE"
 ;; Sets the button data to 0 (no button pressed)
 ;; IN: A = 0 

@@ -6,7 +6,6 @@
 .import PlaceConveyor                 ; add a conveyor (A = x, X = y), its tile is queued for the NMI   CALL FROM THE MAIN LOOP
 .import RotateConveyor                ; turn the direction that PlaceConveyor uses
 .import RemoveConveyor                ; remove a conveyor (A = x, X = y), its tile is queued for the NMI   CALL FROM THE MAIN LOOP
-.importzp conveyor_dir                ; zp variable for conveyor direction
 
 .import InitPpuQueue, FlushPpuQueue   ; queue for PPU writes that are made outside the NMI
 
@@ -25,7 +24,6 @@
 .import InitMoney, InitNumbers, AddMoney, SubMoney, SubCostFromMoney
 .import cost, money
 .import ShowHud, InitHud, UpdateItemAmount, ShowCost, HideCost
-.import SelectableItemTable
 .import InitText
 .import popup_state, InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
 
@@ -44,24 +42,34 @@
 .import Check_LEFT_Pressed    ; Register used: A
 .import Check_RIGHT_Pressed   ; Register used: A
 
-.import Check_A_Hold          ; Register used: A
-.import Check_B_Hold          ; Register used: A
-.import Check_SELECT_Hold     ; Register used: A
-.import Check_START_Hold      ; Register used: A
-.import Check_UP_Hold         ; Register used: A
-.import Check_DOWN_Hold       ; Register used: A
-.import Check_LEFT_Hold       ; Register used: A
-.import Check_RIGHT_Hold      ; Register used: A
+; Currently unused
+; .import Check_A_Hold          ; Register used: A
+; .import Check_B_Hold          ; Register used: A
+; .import Check_SELECT_Hold     ; Register used: A
+; .import Check_START_Hold      ; Register used: A
+; .import Check_UP_Hold         ; Register used: A
+; .import Check_DOWN_Hold       ; Register used: A
+; .import Check_LEFT_Hold       ; Register used: A
+; .import Check_RIGHT_Hold      ; Register used: A
 
 .importzp buttons, old_buttons
 ;; ------------------
 ;; | CURSOR IMPORTS |
 ;; ------------------
+.import InitCursor
+.import UpdateCursor
+.import UpdateCursorInHud
+.import MoveCursorInWorld
+.import ResetCursorPos
+
+.importzp cursor_x
+.importzp cursor_y
+
+.importzp selected_building_mode, flags, temp
+
 
 .setcpu "6502"
 
-; Macros
-START_ADDRESS_CURSOR_OAM = $00;
 
 .segment "HEADER" ; Header is meestal 16 bytes        
     .byte "NES", $1A           ; Herkenningsbytes voor een NES-ROM
@@ -73,33 +81,11 @@ START_ADDRESS_CURSOR_OAM = $00;
     .byte $00, $00, $00, $00   ; Extra ongebruikte headerbytes
 
 .segment "ZEROPAGE"   
-    cursor_x:         .res 1         ; x position of the cursor
-    cursor_y:         .res 1         ; y position of the cursor
-    temp:             .res 10        ; to store temperary shit for various functions
     sfx_channel:      .res 1         ; sound effect channel to use  ;; Code from the book
 
     nmi_flag:    .res 1        ; set by the NMI, cleared by the main loop 
         HANDLE_FRAME        = %00000001
         DISABLE_RENDERING   = %00000010
-
-    selected_building_mode: .res 1   ; Keeps track of the selected HUD element (factory, depo, area, belt,....) 
-        DEPOSIT_STATE     = $00      ; Deposit
-        CONVEYOR_STATE    = $01      ; Conveyor
-        AREA_SELECT_STATE = $02      ; Area Select
-        FACTORY_STATE     = $03      ; Factory     
-        REFINERY_STATE    = $04      ; Refinery      
-        COLLECTION_STATE  = $05      ; Collection     
-        WORKER_STATE      = $06      ; Worker 
-        DESTROY_STATE     = $07      ; Destroy
-        DEBUG_COIN_STATE  = $08      ; Debug (Add coins)
-
-    flags: .res 1
-        PAUSED_FLAG         = %00000001  ; bit 0 = paused
-        BUILD_MENU_FLAG     = %00000010  ; bit 1 = build mode
-        IS_BUILDING_FLAG    = %00000100  ; bit 2 = is building flag
-        BUILD_FLAG          = %00001000  ; bit 3 = build selcted item
-        ROTATE_FLAG         = %00010000  ; bit 4 = rotate selected item
-        SELECTING_FLAG      = %00100000  ; bit 5 = selecting area
 
 .segment "BSS"
     ppu_mask_copy: .res 1    ; copy of the ppu_mask register
@@ -474,199 +460,6 @@ attributeLoop:
         RTS                         ; Return
 .endproc
 
-.proc InitCursor                    ; Init the cursor attribute and pallet in the OAM_copy and sets its location to the center of the screen
-    ; start in the center of the tile grid
-    JSR ResetCursorPos
-
-    LDX #START_ADDRESS_CURSOR_OAM
-    INX
-    LDA #CURSOR_TILE
-    STA oam_copy, X              ; byte 1: tile index
-    INX
-    LDA #CURSOR_PALETTE
-    STA oam_copy, X              ; byte 2: attributes
-
-    JSR UpdateCursor             ; fills in Y (byte 0) and X (byte 3)
-    RTS
-.endproc
-
-.proc UpdateCursor                  ; Updates the cursor x an y pos in the oam copy for its position on the grid
-    LDX #START_ADDRESS_CURSOR_OAM
-    LDA cursor_y ; y index of cursor location
-    ASL  ; multiply by 2
-    ASL  ; multiply by 4 
-    ASL  ; multiply by 8 (sprite size = 8 pixels)
-    SEC
-    SBC #$01     ; minus 1 because yPos is delayed by 1 scan line
-    BCS storeY  ; No carry so not scan line 0;
-    LDA #$00     ; y index 0 gets drawn on scan line 1 
-    storeY:
-        STA oam_copy, X
-    INX
-
-    JSR SelectCursorSpriteAndPallet ; setting byte 1 and 2
-    INX
-    
-    LDA cursor_x 
-    ASL  ; multiply by 2
-    ASL  ; multiply by 4 
-    ASL  ; multiply by 8 (sprite size = 8 pixels)
-    STA oam_copy, X
-    INX
-    RTS
-.endproc
-
-.proc UpdateCursorInHud             ; Updates the cursor x an y pos in the oam copy for its position on in the HUD
-    LDA selected_building_mode     ; Get current seltected index in HUD
-    ASL                            ; Multiply by 2
-    CLC
-    ADC selected_building_mode     ; Add original index value to make it multiply by 3 (this to have the correct ofset for the SelectableItemTable which stores items in increments of 3 bytes)
-    TAX                            ; Transfer A to X to be used as an adress ofset
-    LDA SelectableItemTable, X     ; Select the data from the HUD SelectableItemTable
-    TAY                            ; Store the data in Y register
-
-    LSR
-    LSR
-    LSR
-    LSR
-    LSR                             ; Shift out x pos only keeping y pos (3 high bits)     
-    
-    CLC
-    ADC #HUD_POS_Y                   ; Add the Hud Y Pos
-
-    STA cursor_y                    ; Store Y pos in the cursor_y
-    TYA                             ; reload the data from the HUD SelectableItemTable stored in Y
-    AND #%00011111                  ; AND to keep only the lower 5 bits
-
-    STA cursor_x
-    JSR UpdateCursor
-    RTS
-.endproc
-
-.proc MoveCursorInWorld             ; Checks the button inputs to move the cursor on the world grid
-    JSR Check_UP_Pressed            ; Check for new press of UP button
-    BCC checkDown                   ; Carry clear so skip and check DOWN button
-
-    DEC cursor_y                          ; Move up one tile
-    BPL checkDown                         ; Branch if not 0 - 1 happend(cursor_y still >= 0)
-    LDA #(SCREEN_HEIGHT - HUD_HEIGHT - 1) ; Went below 0, wrap to the last grid row
-    STA cursor_y                          ; Store new Cursor_y Pos
-
-checkDown:                          ; Checks DOWN button
-    JSR Check_DOWN_Pressed          ; Check for new press of DOWN button
-    BCC checkLeft                   ; Carry clear so skip and check Left button
-
-    INC cursor_y                          ; Move down one tile
-    LDA cursor_y                          ; Store the new position
-    CMP #(SCREEN_HEIGHT - HUD_HEIGHT)     ; First HUD row
-    BCC checkLeft                         ; Still inside the grid, no wrap needed (carry = clear)
-    LDA #$00                              ; Past the last grid row, wrap to the top
-    STA cursor_y                          ; Store the new position
-
-checkLeft:                          ; Checks LEFT button
-    JSR Check_LEFT_Pressed          ; Check for new press of LEFT button
-    BCC checkRight                  ; If LEFT not pressed, skip LEFT-Button code and check RIGHT-Button
-
-    DEC cursor_x                    ; Move left one tile
-    BPL checkRight                  ; cursor_x >= 0, no wrap needed
-    LDA #(SCREEN_WIDTH - 1)         ; Went below 0, wrap to the last column
-    STA cursor_x                    ; Store new value of cursor_x
-
-checkRight:                         ; Checks RIGHT button
-    JSR Check_RIGHT_Pressed         ; Check for new press of Right button
-    BCC endMoveInWorld              ; Carry clear so skip 
-   
-    INC cursor_x                    ; Move right one tile
-    LDA cursor_x                    ; Store the new x pos
-    CMP #SCREEN_WIDTH               ; First column outside the screen
-    BCC endMoveInWorld                   ; Still inside the screen, no wrap needed
-    LDA #$00                        ; Past the last column, wrap to the left
-    STA cursor_x                    ; Store the new x pos
-
-
-endMoveInWorld:
-    JSR UpdateCursor               ; Update the cursor in the OAM_Copy
-    RTS                            ; Return    
-.endproc
-
-.proc ResetCursorPos                  ; Resets the cursor position
-    LDA #CURSOR_START_POS_Y
-    STA cursor_y      ; Reset cursor_y to center ich of screen
-    LDA #CURSOR_START_POS_X
-    STA cursor_x      ; Reset cursor_x to center ich of screen
-    RTS
-.endproc
-
-.proc SelectCursorSpriteAndPallet            ; Select the correct cursor sprite and pallet based on current game flags
-    ; if not IS_BUILDING_FLAG set sprite to cursor sprite skip al others
-    ; if build mode check which item is selected 
-    ; if cursor check cursor direction
-
-    LDA flags
-    AND #IS_BUILDING_FLAG
-    BNE checkBuildModes    ; is building so check which sprite to use 
-    
-    LDA #CURSOR_TILE
-    STA oam_copy, X
-    INX
-    LDA #CURSOR_PALETTE
-    STA oam_copy, X
-    JMP end
-
-    checkBuildModes:
-        LDA selected_building_mode
-   
-        CMP #DEPOSIT_STATE
-        BEQ SetSpriteAsDeposit
-
-        CMP #CONVEYOR_STATE       
-        BEQ SetSpriteAsConveyor
-
-        CMP #FACTORY_STATE
-        BEQ SetSpriteAsFactory
-
-        CMP #REFINERY_STATE
-        BEQ SetSpriteAsRefinery
-
-        CMP #COLLECTION_STATE
-        BEQ SetSpriteAsCollection
-
-        LDA #PLACEHOLDER_TILE
-        STA oam_copy, X
-        JMP endBuildModes                ; No valid Mode
-
-
-        SetSpriteAsDeposit:                   ; Set Sprite as Deposit
-            LDA #PLACEHOLDER_TILE
-            STA oam_copy, X
-            JMP endBuildModes        
-        SetSpriteAsConveyor:                  ; Set Sprite as conveyors
-            LDA #CONVEYER_RIGHT
-            CLC
-            ADC conveyor_dir
-            STA oam_copy, X
-            JMP endBuildModes
-        SetSpriteAsFactory:                   ; Set Sprite as factory
-            LDA #FACTORY_TILE
-            STA oam_copy, X
-            JMP endBuildModes
-        SetSpriteAsRefinery:                  ; Set Sprite as refinery
-            LDA #REFINERY_TILE
-            STA oam_copy, X
-            JMP endBuildModes
-        SetSpriteAsCollection:                ; Set Sprite as collection
-            LDA #PLACEHOLDER_TILE
-            STA oam_copy, X
-            JMP endBuildModes
-
-    endBuildModes:    
-        INX
-        LDA #GHOST_PALLETTE
-        STA oam_copy, X
-        JMP end
-    end:
-        RTS
-.endproc
 
 .proc HandlePaused                 ; Handles/Updates the paused state of the game
     JSR Check_START_Pressed        ; Check for new press of start button
