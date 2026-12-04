@@ -69,8 +69,6 @@ PaletteData:
 
 .macro StaticTiles                    ; tiles that never animate 
     ; add every non-animated tile here (grass, font, UI, buildings)
-    .byte $E7,$81,$81,$00,$00,$81,$81,$E7,$00,$00,$00,$00,$00,$00,$00,$00 ; Cursor sprite
-
     .byte $1C,$2A,$65,$93,$C7,$AE,$5C,$38,$1C,$36,$5B,$EF,$BF,$DE,$7C,$38 ; Bread
     .byte $08,$1C,$1A,$3E,$56,$E3,$85,$20,$00,$00,$04,$00,$28,$1C,$7A,$DF ; Sand
     .byte $00,$3C,$66,$66,$66,$66,$3C,$00,$3C,$42,$99,$99,$99,$99,$42,$3C ; Coin
@@ -80,6 +78,8 @@ PaletteData:
     .byte $0C,$5E,$3B,$5F,$A6,$84,$48,$30,$0C,$52,$35,$79,$FE,$FC,$78,$30 ; Stone
     .byte $FF,$7E,$42,$81,$81,$66,$18,$7E,$81,$42,$7E,$FF,$FF,$7E,$18,$7E ; DUVEL
     
+    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$3C,$3C,$00,$00,$00   ; popup option indicator
+
     ; .byte $00,$00,$00,$07,$0F,$1F,$0F,$17,$FF,$FF,$F8,$F7,$EC,$DB,$CC,$D7 ; Tree trunk meta tile
     ; .byte $18,$1F,$1F,$1F,$1F,$3F,$3F,$7F,$D8,$D8,$D8,$D8,$D8,$B8,$B0,$70 ; Tree trunk meta tile
     ; .byte $00,$00,$00,$E0,$F0,$F8,$F0,$E8,$FF,$FF,$1F,$EF,$37,$DB,$33,$EB ; Tree trunk meta tile
@@ -114,9 +114,8 @@ PaletteData:
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$00,$00,$ff,$ff,$00,$00,$00   ; horizontal edge HUD
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$18,$18,$18,$18,$18,$18,$18,$18   ; vertical edge HUD
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$22,$22,$04,$08,$08,$00,$08   ; placeholder tile HUD
-    
-    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$3C,$3C,$00,$00,$00   ; popup option indicator
-    
+    .byte $E7,$81,$81,$00,$00,$81,$81,$E7,$00,$00,$00,$00,$00,$00,$00,$00 ; Cursor sprite
+
     .res 16, $00    ; padding
     .res 16, $00    ; padding
     .res 16, $00    ; padding

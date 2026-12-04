@@ -71,51 +71,86 @@ table_size:     .res 1  ; size of the table to use in ShowPopupScreen
 .endproc
 
 ;; Sets everything up so UpdatePopupScreen can be called
-;; @param A: popup type
+;; @param A: popup flags
 ;; registers used: A, X, Y
 .proc SetupPopupScreen
-    STA popup_state
-
-    ;; check if pause screen needs to be showed
-checkPauseShow:
-    CMP #SHOW_PAUSE_SCREEN  ; compare value in A to SHOW_PAUSE_SCREEN state
-    BNE checkGameoverShow   ; check next state if they are not equal
-    
-    JMP SetupPauseScreen ; go to show pause screen subroutine
+    ORA popup_state ; or other flags into new flags
+    STA popup_state ; store new flags into popup_state
 
     ;; check if gameover screen needs to be shown
 checkGameoverShow:
-    CMP #SHOW_GAMEOVER_SCREEN   ; compare value in A to show gameover screen state
-    BNE end                     ; check next state if they are not equal
+    AND #SHOW_GAMEOVER_SCREEN   ; check if SHOW_GAMEOVER_SCREEN flag is set
+    BEQ checkPauseShow          ; check next state if the flag is not set
 
-    JMP SetupGameoverScreen  ; go to show game over screen subroutine
+    LDA popup_state
+    ORA #SHOW_POPUP_BACKGROUND
+    STA popup_state
+
+    JMP SetupGameoverScreen  ; setup text table variables to show
+
+    ;; check if pause screen needs to be shown
+checkPauseShow:
+    LDA popup_state         ; load flags into A
+    AND #SHOW_PAUSE_SCREEN  ; check if SHOW_PAUSE_SCREEN flags are set
+    BEQ end                 ; go to end if flag is not set
+    
+    LDA popup_state
+    ORA #SHOW_POPUP_BACKGROUND
+    STA popup_state
+
+    JMP SetupPauseScreen ; setup text table variables to show
 
 end:
+    LDA popup_state
+    ORA #IS_VALID_UPDATE
+    STA popup_state
+
     RTS
 .endproc
 
-;; handles the state that was set
+;; handles the flags that were set
 ;; This needs to be called inside of each NMI
 ;; registers used A, X, Y
 .proc UpdatePopupScreen
+    LDA popup_state         ; load flags in A
+    CMP #IS_VALID_UPDATE    ; check if the update is valid
+    BEQ end                 ; if update is not valid, go to end (happens if either no flags were set or setup was interrupted)
+
+checkClosePopup:
+    AND #CLOSE_POPUP
+    BEQ checkShowPopupBackground
+
+    LDA #$00
+    STA popup_state
+
+    JMP ClosePopupScreen
+
+checkShowPopupBackground:
     LDA popup_state
+    AND #SHOW_POPUP_BACKGROUND
+    BEQ checkShowItems
+
+    LDA popup_state
+    AND #(SHOW_POPUP_BACKGROUND ^ $FF)
+    STA popup_state
+
+    LDA #EMPTY_HUD_TILE
+    JMP DrawBackdrop
+
+checkShowItems:
+    LDA popup_state
+    AND #(SHOW_GAMEOVER_SCREEN | SHOW_PAUSE_SCREEN)
     BEQ end
 
-    ;; reset popup state
-    LDX #IDLE_POPUP_SCREEN
-    STX popup_state
+    LDA #$00
+    STA popup_state
 
-    ;; check if popup screen needs to be closed
-checkClose:
-    CMP #CLOSE_POPUP    ; compare value in A to close popup state
-    BNE handleShow      ; if value is not equal, it needs to show the popup
-
-    JMP ClosePopupScreen ; go to close popup screen subroutine
-
-handleShow:
-    JMP ShowPopupScreen
+    JMP ShowPopupItems
 
 end:
+    LDA #$00
+    STA popup_state
+
     RTS
 .endproc
 
@@ -159,12 +194,7 @@ end:
 ;; @param table_address: address of table where it should get its items from
 ;; @param table_size: size of the table
 ;; registers_used: A, X, Y
-.proc ShowPopupScreen
-
-    ;; draw backdrop
-    LDA #EMPTY_HUD_TILE
-    JSR DrawBackdrop
-
+.proc ShowPopupItems
     ;; draw the items on the popup
     LDY #$00    ; load byte index in item table (one item has 4 bytes)
 

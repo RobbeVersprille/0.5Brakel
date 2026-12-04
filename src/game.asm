@@ -23,7 +23,7 @@
 .import InitOamData, TransferOamData, oam_copy ; importing the OAMDMA logic
 .import InitMoney, InitNumbers, AddMoney, SubMoney, SubCostFromMoney
 .import cost, money
-.import ShowHud, InitHud, UpdateItemAmount, ShowCost, HideCost
+.import ShowHud, InitHud, SetHudUpdateFlag, UpdateHud
 .import SelectableItemTable
 .import InitText
 .import popup_state, InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
@@ -479,7 +479,7 @@ attributeLoop:
     JMP end
 
     now_paused:
-        LDA #SHOW_PAUSE_SCREEN
+        LDA #SHOW_GAMEOVER_SCREEN
         JSR SetupPopupScreen
         
         LDA #SFX_BUTTON_PRESSED   ; Load the SFX index
@@ -579,7 +579,7 @@ attributeLoop:
     skipRight:                         ; Skip the logic for Right cursor movement inside the HUD
         JSR UpdateCursorInHud          ; Updates the cursor to be on the correct Hud Button
         JSR UpdateCostDisplay
-    
+        JSR HandleCostDisplay
         
         RTS
 .endproc
@@ -762,8 +762,6 @@ attributeLoop:
     CMP #DEBUG_COIN_STATE
     BEQ AddDebugAmount        ; Add money instead of going 
     LDA flags
-    ORA UPDATE_MONEY_FLAG       ; Set the MoneyUpdateFlag
-    STA flags
 
     LDA flags
     AND #IS_BUILDING_FLAG
@@ -800,6 +798,9 @@ attributeLoop:
        LDX #$00
        LDA #DEBUG_COIN_AMOUNT
        JSR AddMoney                ; Subroutine from money
+
+       LDA #HUD_UPDATE_MONEY
+       JSR SetHudUpdateFlag
 
 checkB:                            ; Checks B button
     LDA buttons         ; Load button input
@@ -963,9 +964,10 @@ handled:
     AND #(BUILD_FLAG ^ $FF)        ; the build request is handled
     STA flags                      ; save the flags
 
-    ORA UPDATE_MONEY_FLAG       ; Set the MoneyUpdateFlag
-    STA flags
     JSR SubCostFromMoney
+
+    LDA #HUD_UPDATE_MONEY
+    JSR SetHudUpdateFlag
 
 done:
     RTS                            ; return to Main
@@ -1060,9 +1062,10 @@ EndBuild:                       ; Clear the build flag
     LDA flags
     AND #(BUILD_FLAG ^ $FF)
 
-    ORA UPDATE_MONEY_FLAG       ; Set the MoneyUpdateFlag
-    STA flags
     JSR SubCostFromMoney
+
+    LDA #HUD_UPDATE_MONEY
+    JSR SetHudUpdateFlag
 
 SkipBuild:
     RTS
@@ -1078,11 +1081,13 @@ SkipBuild:
     CMP #DEBUG_COIN_STATE
     BEQ unDisplayCost              ; Debug coin is selected so hide the cost 
 
-    JSR ShowCost                   ; Show the cost (cost value gets set outside of NMI)
+    LDA #HUD_UPDATE_COST
+    JSR SetHudUpdateFlag
     RTS
     
     unDisplayCost:                 ; Hide the cost (no longer in Menu or on debug item)
-        JSR HideCost
+        LDA #HUD_HIDE_COST
+        JSR SetHudUpdateFlag
         RTS
 .endproc
 
@@ -1094,6 +1099,8 @@ SkipBuild:
     PHA                         ; ...
     TYA                         ; save Y
     PHA                         ; ...
+
+    JMP update
 
     LDA nmi_flag
     AND #DISABLE_RENDERING
@@ -1120,22 +1127,10 @@ enable_rendering:
 update:
     JSR TransferOamData         ; Transfer the OAM_Copy to the PPU
     JSR HandleBuild             ; Handles the building of selected item
+    JSR UpdateHud
     JSR UpdatePopupScreen
-    
-    LDA flags
-    AND #UPDATE_MONEY_FLAG
-    BNE SkipHudUpdate
-    LDA #MONEY_AMOUNT_ITEM
-    JSR UpdateItemAmount
-    
-    LDA flags
-    AND #(UPDATE_MONEY_FLAG ^ $FF)    ; Disable the money flag
-    STA flags
-
-SkipHudUpdate:
 
     JSR HandleBuild             ; Handles the building of selected item
-    JSR HandleCostDisplay       ; Handles the displaying of the cost indicator
     JSR FlushPpuQueue           ; send the PPU writes that the main loop queued (conveyor tiles)
     
     JSR DrawConveyor            ; palette writes, returns PPUCTRL bit 4 in A
