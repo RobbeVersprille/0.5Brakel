@@ -23,20 +23,6 @@
 ;;  updates item amounts and cost showing on different frames where showing cost has priority
 ;;  registers used: A, X, Y
 
-;; UpdateItemAmount:
-;;  updates the value of a HUD item displayed on the HUD
-;;  @param A: hud item type
-;;  registers used: A, X, Y
-
-;; ShowCost:
-;;  shows the cost of the currently selected item
-;;  @param cost: the cost that needs to be displayed
-;;  registers used: A, X, Y
-
-;; HideCost:
-;;  hides the cost amount
-;;  registers used: A, X
-
 ;; ---------------- TABLES --------------------------------
 ;; SelectableItemTable: contains all HUD items that are selectable by the cursor (related: SELECTABLE_ITEM_AMOUNT)
 
@@ -45,7 +31,7 @@
 .include "constants.asm"
 .include "macros.asm"
 
-.export ShowHud, InitHud, UpdateItemAmount, ShowCost, HideCost, SetHudUpdateFlag, UpdateHud
+.export ShowHud, InitHud, SetHudUpdateFlag, UpdateHud
 .export SelectableItemTable
 
 .importzp string_ptr
