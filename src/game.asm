@@ -18,6 +18,7 @@
 .import InitRefinery
 .import PlaceRefinery
 .import RotateRefinery
+.import FindRefinery
 
 .import PaletteData ; import the pallete data from chr.asm
 .import InitOamData, TransferOamData, oam_copy ; importing the OAMDMA logic
@@ -244,8 +245,8 @@ reset_scroll:
     JSR UpdateFactory
 
     JSR HanldeWorldMovement        ; Handels the movement in the world
-    JSR HandleHUD                  ; Handels the Update/logic of HUD
     JSR HandleBuild                ; Handels Build Logic
+    JSR HandleHUD                  ; Handels the Update/logic of HUD
 
     ; TODO: implement these  
     ; JSR PlaceWorker
@@ -307,11 +308,16 @@ attributeLoop:
     RTS                         ; return to caller
 .endproc
 
-.proc HanldeWorldMovement           ; Handels the movement on the grid
-    LDA flags
-    AND #BUILD_MENU_FLAG
-    BNE endWorldMovement
+.proc HanldeWorldMovement           ; Handels the movement on the grid    
+    LDA flags                       ; Load flags
+    AND #BUILD_MENU_FLAG            ; Check if in the build menu
+    BEQ move                        ; If not in the menu move
 
+    LDA flags                       ; Load flags
+    AND #IS_BUILDING_FLAG           ; Check if currently building
+    BEQ endWorldMovement            ; if not building skip movement here because we are in the menu
+
+    move:
     JSR MoveCursorInWorld           ; Checks the button inputs to move the cursor on the world grid
     
     endWorldMovement:
@@ -337,6 +343,10 @@ attributeLoop:
     LDA flags                       ; Load flags in A
     AND #BUILD_MENU_FLAG            ; Check if Build Menu flag is set
     BEQ endHandleHud                ; Not in menu
+
+    LDA flags                       ; Load flags in A
+    AND #IS_BUILDING_FLAG           ; Check if Is_Building
+    BNE endHandleHud                ; Is building skip the HUD logic
 
     JSR Check_LEFT_Pressed          ; Check for new press of Left button
     BCC skipLeft                    ; Carry clear so no new press
@@ -383,7 +393,6 @@ attributeLoop:
 
     LDA flags                       ; Load the flags
     ORA #IS_BUILDING_FLAG           ; Set is building flag 
-    AND #(BUILD_MENU_FLAG ^ $FF)    ; Disable is building flag 
     STA flags                       ; Store the new flag
     JSR ResetCursorPos              ; Reset the cursor to the grid
     JMP endHandleHud                ; Skip to end
@@ -464,7 +473,6 @@ attributeLoop:
     endBuild:
         RTS                         ; Return
 .endproc
-
 
 .proc InitCursor                    ; Init the cursor attribute and pallet in the OAM_copy and sets its location to the center of the screen
     ; start in the center of the tile grid
@@ -856,88 +864,6 @@ endMoveInWorld:
         RTS
 .endproc
 
-.proc AreaSelectMode               ; AreaSelectLogic(does nothing rn)
-    RTS
-.endproc
-
-
-
-; .proc HandleButtonInput            ; Handles the general button input (sets states and updates cursor index) 
-;     JSR Check_A_Pressed            ; Check for new press of start button
-;     BCC checkB                  ; Carry clear so no new press
-
-;     LDA flags
-;     AND #BUILD_MENU_FLAG
-;     BEQ checkB                ; Not in build menu jet
-    
-;     LDA selected_building_mode
-
-;     CMP #DEBUG_COIN_STATE
-;     BEQ AddDebugAmount        ; Add money instead of going 
-
-
-;     LDA flags
-;     AND #IS_BUILDING_FLAG
-;     BEQ SetIsBuilding         ; set is building
-
-;     LDA flags
-;     AND #BUILD_FLAG
-;     BNE checkB                ; Build already set
-
-    
-;     ;; can we afford it?
-;     LDA money
-;     SEC
-;     SBC cost                ; byte 0
-;     LDA money + 1
-;     SBC cost + 1            ; byte 1
-;     LDA money + 2
-;     SBC #0                  ; byte 2: cost has no byte here, so subtract 0 plus the borrow
-;     BCC checkB            ; carry clear -> money < cost
-
-;     LDA flags
-;     ORA #BUILD_FLAG           ; set build
-;     STA flags
-;     JMP checkB                ; Skip SetIsBuilding   
-
-;     SetIsBuilding:
-;         LDA flags
-;         ORA #IS_BUILDING_FLAG      ; set is building 
-;         STA flags
-;         JSR ResetCursorPos         ; Reset the cursor to the grid
-;         JMP checkB
-    
-;     AddDebugAmount:                ; Add the debug amount of coins to money 
-;        LDX #$00
-;        LDA #DEBUG_COIN_AMOUNT
-;        JSR AddMoney                ; Subroutine from money
-
-; checkB:                            ; Checks B button
-;     LDA buttons         ; Load button input
-;     AND #B_BUTTON      ; Isolate bit 6, B-Button
-;     BEQ inputDone     ; If B not pressed, skip B-Button code and check Select-Button
-
-;     ; B-BUTTON CODE HOLD:
-
-;     LDA old_buttons     ; Load old button input
-;     AND #B_BUTTON      ; Isolate bit 6, B-Button
-;     BNE inputDone     ; If B was pressed, skip new B-Button press code and check Select-Button
-
-;     ; B-BUTTON CODE NEW PRESS:
-
-;     LDA flags
-;     AND #IS_BUILDING_FLAG
-;     BEQ inputDone         ; Is building not set
-
-;     LDA flags
-;     ORA #ROTATE_FLAG
-;     STA flags
-
-; inputDone:                         ; END of input checks
-;     JSR UpdateCursor               ; Update the cursor in the OAM_Copy
-;     RTS ; Return to Main
-; .endproc
-
 
 .proc HandleDepositBuild            ;TODO: add the build logic of deposit here 
 
@@ -979,17 +905,16 @@ endMoveInWorld:
         RTS                         ; return to Main
 .endproc
 
-.proc HandleRefineryBuild           ;TODO: add the Check of Refinery here 
+.proc HandleRefineryBuild           ;TODO: Make place function that works outside NMI
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
-    CLC                             ; temp
-    ; JSR FindRefinery              ; Is there already a refinery here
+    JSR FindRefinery              ; Is there already a refinery here
     
     BCS done
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
-    JSR PlaceRefinery
+    ;JSR PlaceRefinery              ; TODO: FIX THIS FUNCTION
     JSR SubCostFromMoney            ; Subtract the cost from money
 
     done:
@@ -1002,75 +927,7 @@ endMoveInWorld:
         RTS                         ; Return
 .endproc
 
-; .proc HandleBuild
-;     LDA flags
-;     AND #BUILD_FLAG
-;     BEQ SkipBuild               ; BUILD NOT SET
-
-;     LDA selected_building_mode
-   
-;     CMP #DEPOSIT_STATE
-;     BEQ BuildDeposit
-
-;     CMP #CONVEYOR_STATE       
-;     BEQ BuildConveyor
-
-;     CMP #FACTORY_STATE
-;     BEQ BuildFactory
-
-;     CMP #REFINERY_STATE
-;     BEQ BuildRefinery
-
-;     CMP #COLLECTION_STATE
-;     BEQ BuildCollection
-
-;     JMP EndBuild                ; other modes: nothing to build
-
-; BuildDeposit:                   ; Build logic for Deposit
-;     JMP EndBuild
-
-; BuildConveyor:                  ; Build logic for conveyors
-;     JMP SkipBuild
-
-; BuildFactory:                   ; Build logic for factory
-;     JMP EndBuild
-
-; BuildRefinery:                  ; Build logic for refinery
-;     LDA cursor_y
-;     LSR
-;     LSR
-;     LSR                         ; y / 8
-;     CLC
-;     ADC #>NAMETABLE_0           ; + $20 (high byte of NAMETABLE_0)
-;     TAX                         ; X = high byte
-
-;     LDA cursor_y
-;     AND #%00000111              ; y mod 8
-;     ASL
-;     ASL
-;     ASL
-;     ASL
-;     ASL                         ; * 32
-;     ORA cursor_x                ; A = low byte
-;     JSR PlaceRefinery
-
-;     JMP EndBuild
-; BuildCollection:                ; Build logic for collection
-
-;     JMP EndBuild
-
-; EndBuild:                       ; Clear the build flag
-;     LDA flags
-;     AND #(BUILD_FLAG ^ $FF)
-;     STA flags
-;     JSR SubCostFromMoney
-
-; SkipBuild:
-;     RTS
-; .endproc
-
-
-.proc HandleCostDisplay            ; Determens wheter the cost should be displayed or not
+.proc HandleCostDisplay            ; Determens wheter the cost should be displayed or not    
     LDA flags
     AND #BUILD_MENU_FLAG
     BEQ unDisplayCost              ; Not in build menu mode so hide the cost
@@ -1120,7 +977,6 @@ enable_rendering:
 
 update:
     JSR TransferOamData         ; Transfer the OAM_Copy to the PPU
-    ; JSR HandleBuild             ; Handles the building of selected item
     JSR UpdatePopupScreen
     
     ;; TODO Check with viktor if this is needed and not the all hud update 
@@ -1129,8 +985,6 @@ update:
     
 
 SkipHudUpdate:
-
-    ; JSR HandleBuild             ; Handles the building of selected item
     JSR HandleCostDisplay       ; Handles the displaying of the cost indicator
     JSR FlushPpuQueue           ; send the PPU writes that the main loop queued (conveyor tiles)
     
