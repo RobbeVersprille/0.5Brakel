@@ -421,32 +421,27 @@ attributeLoop:
     
     CMP #DEPOSIT_STATE              ; Check if this item is selected 
     BNE CheckConveyor               ; no: check next item
-    JSR HandleDepositBuild          ; Handle the build logic for this item
-    JMP endBuild                    ; Jump to end of function
+    JMP HandleDepositBuild          ; Handle the build logic for this item
 
     CheckConveyor: 
     CMP #CONVEYOR_STATE             ; Check if this item is selected 
     BNE CheckFactory                ; no: check next item
-    JSR HandleConveyorBuild         ; Handle the build logic for this item
-    JMP endBuild                    ; Jump to end of function
+    JMP HandleConveyorBuild         ; Handle the build logic for this item
 
     CheckFactory:   
     CMP #FACTORY_STATE              ; Check if this item is selected 
     BNE CheckRefinery               ; no: check next item
-    JSR HandleFactoryBuild          ; Handle the build logic for this item
-    JMP endBuild                    ; Jump to end of function
+    JMP HandleFactoryBuild          ; Handle the build logic for this item
 
     CheckRefinery:                    
     CMP #REFINERY_STATE             ; Check if this item is selected 
     BNE CheckCollection               ; no: check next item
-    JSR HandleRefineryBuild         ; Handle the build logic for this item
-    JMP endBuild                    ; Jump to end of function
+    JMP HandleRefineryBuild         ; Handle the build logic for this item
 
     CheckCollection:     
     CMP #COLLECTION_STATE           ; Check if this item is selected 
     BNE endBuild                    ; no: check next item
-    JSR HandleCollectionBuild       ; Handle the build logic for this item
-    JMP endBuild                    ; Jump to end of function
+    JMP HandleCollectionBuild       ; Handle the build logic for this item
 
     endBuild:
         RTS                         ; Return
