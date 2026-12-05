@@ -12,10 +12,13 @@
     DESTROY_STATE           ; Destroy
     DEBUG_COIN_STATE        ; Debug (Add coins)
 .endenum
-    PAUSED_FLAG         = %00000001  ; bit 0 = paused
-    BUILD_MENU_FLAG     = %00000010  ; bit 1 = build mode
-    IS_BUILDING_FLAG    = %00000100  ; bit 2 = is building flag
-    ROTATE_FLAG         = %00001000  ; bit 3 = rotate selected item
+
+    PAUSED_FLAG         = %00000001 ; bit 0 = paused
+    BUILD_MENU_FLAG     = %00000010 ; bit 1 = build mode
+    IS_BUILDING_FLAG    = %00000100 ; bit 2 = is building flag
+    ROTATE_FLAG         = %00001000 ; bit 3 = rotate selected item
+    TITLE_SCREEN        = %00010000 ; bit 4 = title screen is playing
+
 ;; ----------------------------------------------
 ;; CURSOR CONSTANTS
 ;; ----------------------------------------------
@@ -121,7 +124,7 @@ MAX_REFINERIES = 32 ; Maximum number of refineries allowed
 ;;  RESET CONSTANTS
 ;; ==============================================
 
-RESET_COLOR_PALETTE_CLEAR = %00000000
+RESET_COLOR_PALETTE_CLEAR = %01010101
 START_COLOR_PALETTE_CLEAR = %01010101
 
 ;; ==============================================

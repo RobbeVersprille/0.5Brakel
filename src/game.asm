@@ -29,6 +29,9 @@
 .import SetupTitleScreen, ShowTitleScreen, UpdateTitleScreen, InitTitleScreen
 .import UpdateScroll, InitScroll
 
+.import ResetGame, StartGame
+.import DisableRendering, EnableRendering, ppu_mask_copy
+
 ;; ------------------
 ;; | BUTTON IMPORTS |
 ;; ------------------
@@ -56,6 +59,8 @@
 .importzp selected_building_mode, flags
 .import temp
 
+.export nmi_flag
+
 .setcpu "6502"
 
 
@@ -72,11 +77,11 @@
     sfx_channel:      .res 1         ; sound effect channel to use  ;; Code from the book
 
     nmi_flag:    .res 1        ; set by the NMI, cleared by the main loop 
-        HANDLE_FRAME        = %00000001
-        DISABLE_RENDERING   = %00000010
-
-.segment "BSS"
-    ppu_mask_copy: .res 1    ; copy of the ppu_mask register
+        HANDLE_FRAME        = %00000001 ; flag is set after nmi happened
+        DISABLE_RENDERING   = %00000010 ; flag for disabling rendering
+        ENABLE_RENDERING    = %00000100 ; flag for enabling rendering
+        WAIT_RENDER_FRAME   = %00001000 ; flag that tells the main loop to wait a frame before enabling rendering
+        SKIP_NMI            = %00010000 ; skip nmi
 
 .segment "CODE"
 ;;code from the book
@@ -129,22 +134,15 @@ clearOam:
     LDA #$00        
     JSR InitButtonData          ; Expects A = 0
     STA selected_building_mode
-    STA flags     
     STA sfx_channel
 
-    JSR InitOamData
-    JSR InitCursor
-    JSR InitConveyor            ; conveyor animation and items start from step 0
-    JSR InitPpuQueue            ; empty queue for the PPU writes of the main loop
-    JSR InitHud
-    JSR InitFactory
-    JSR InitRefinery
-    JSR InitMoney
-    JSR InitNumbers
-    JSR InitText
-    JSR InitPopupScreen
-    JSR InitScroll
-    JSR InitTitleScreen
+    LDA #TITLE_SCREEN
+    STA flags
+    
+    LDA #$00
+    STA nmi_flag                ; no NMI has happened yet
+
+    JSR ResetGame
 
     ;; code from the book
     LDA #1
@@ -164,23 +162,8 @@ vblank2:                           ; second vblank wait so the PPU is fully warm
     BIT PPU_STATUS
     BPL vblank2
 
-    LDA #$00
-    STA nmi_flag                ; no NMI has happened yet
-
     ; Rendering is still off, so the PPU may be written at any time
-    JSR LoadPalette     ; Loading the pallet data into memory
-    JSR ClearNametable  ; empty tiles + attribute table
-
-    ;; JSR ShowHud
-    JSR SetupTitleScreen
-    JSR ShowTitleScreen
-
-enable_rendering:
-	LDA #%10000000	; Enable NMI
-	STA PPU_CTRL
-	LDA #%00011110	; Enable Sprites
-    STA ppu_mask_copy
-	STA PPU_MASK
+    ;; JSR LoadPalette     ; Loading the pallet data into memory
 
 reset_scroll:
     LDA #$00
@@ -191,6 +174,13 @@ reset_scroll:
     LDA #0           ; Select song 1
     JSR play_music
     ;;
+    
+enable_rendering:
+    LDA #%10000000	; Enable NMI
+	STA PPU_CTRL
+	LDA #%00011110	; Enable Sprites
+    STA ppu_mask_copy
+	STA PPU_MASK
 
     ; FOREVER LOOP
     forever:
@@ -199,25 +189,53 @@ reset_scroll:
             AND #HANDLE_FRAME
             BEQ waitNmi                 ; no: wait
             DEC nmi_flag
-        
 
         JSR Main ; Main loop | START YOUR ADVENTURE HERE !!!!!!!!! |
         JMP forever
 
 
-
 .proc Main                         ; MAIN LOOP OF THE GAME
-    JSR ReadController             ; Read controller input
+
+    LDA nmi_flag                ; load nmi flags in A
+    AND #WAIT_RENDER_FRAME      ; check if we need to wait a frame to enable rendering
+    BEQ checkEnableRendering    ; if not check if rendering needs to be enabled
+
+    LDA nmi_flag
+    AND #(WAIT_RENDER_FRAME ^ $FF)
+    STA nmi_flag
+
+    JMP earlyUpdate
+
+checkEnableRendering:
+    LDA nmi_flag
+    AND #ENABLE_RENDERING
+    BEQ earlyUpdate
+
+    LDA nmi_flag
+    AND #(ENABLE_RENDERING ^ $FF)
+    STA nmi_flag
+
+earlyUpdate:
     
+    JSR TransferOamData
+
+    handleSpecificUpdate:
+        LDA flags
+        AND #TITLE_SCREEN
+        BEQ updateGameplay
+
+updateTitleScreen:
+    JSR UpdateTitleScreen
+
+    JMP lateUpdate
+
+updateGameplay:
+    JSR ReadController             ; Read controller input
     JSR HandlePaused               ; Handles/Updates the paused state of the game
 
     LDA flags
     AND #PAUSED_FLAG               ; check bit 0 of the flags is set
     BNE end                        ; Game paused skip all other code
-
-    JSR UpdateTitleScreen
-    JSR UpdateConveyor               ; once per frame
-    JSR UpdateFactory
 
     JSR HanldeWorldMovement        ; Handels the movement in the world
     JSR HandleBuild                ; Handels Build Logic
@@ -227,6 +245,10 @@ reset_scroll:
     ; JSR PlaceWorker
     ; JSR SelectArea
     ; JSR HandleDestroy
+
+lateUpdate:
+    JSR UpdateConveyor               ; once per frame
+    JSR UpdateFactory
 
 end:                               ; END of MAIN
     RTS
@@ -449,12 +471,20 @@ attributeLoop:
 
 
 .proc HandlePaused                  ; Handles/Updates the paused state of the game
-    LDA #START_BUTTON               ; Load bitmask in A
-    JSR CheckButtonPressed          ; Check for new press of start button
-    BCC endPaused                   ; Carry clear so no new press
-   
+    ;; check if we are on title screen
+    LDA flags           ; load game flags in A
+    AND #TITLE_SCREEN   ; check if title screen flag is set
+    BNE endPaused       ; if so, game cant be paused
+
+    ;; check if start button is pressed
+    LDA #START_BUTTON       ; Load bitmask in A
+    JSR CheckButtonPressed  ; Check for new press of start button
+    BCC endPaused           ; Carry clear so no new press
+
+    ;; disable rendering for 1 frame
+    JSR DisableRendering
     LDA nmi_flag
-    ORA #DISABLE_RENDERING
+    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
     STA nmi_flag
 
     ; Toggle paused flag
@@ -734,61 +764,52 @@ attributeLoop:
     TYA                         ; save Y
     PHA                         ; ...
 
-    ;; check if rendering needs to disable this frame
     LDA nmi_flag
-    AND #DISABLE_RENDERING
-    BEQ enable_rendering    ; if not, enable rendering
+    AND #SKIP_NMI
+    BNE skipNMI
 
-disable_rendering:
-    LDA ppu_mask_copy
-    AND #%11100111
-    STA ppu_mask_copy
-    STA PPU_MASK
+handleUpdate:
+    LDA flags
+    AND #TITLE_SCREEN
+    BEQ updateGameplay
 
-    LDA nmi_flag
-    AND #(DISABLE_RENDERING ^ $FF)
-    STA nmi_flag
+    ;; updates that only need to happen during the title screen
+updateTitleScreen:
+    JSR UpdateTitleScreen
+    JMP updateGeneral
 
-    JMP update
-
-enable_rendering:
-    LDA ppu_mask_copy
-    ORA #%00011000
-    STA ppu_mask_copy
-    STA PPU_MASK
-
-update:
-    JSR TransferOamData         ; Transfer the OAM_Copy to the PPU
+    ;; updates that only need to happen during gameplay
+updateGameplay:
     JSR UpdatePopupScreen
     
     ;; TODO Check with viktor if this is needed and not the all hud update 
     LDA #MONEY_AMOUNT_ITEM
     JSR UpdateItemAmount
     
-
-SkipHudUpdate:
     JSR HandleCostDisplay       ; Handles the displaying of the cost indicator
     JSR FlushPpuQueue           ; send the PPU writes that the main loop queued (conveyor tiles)
     
     JSR DrawConveyor            ; palette writes, returns PPUCTRL bit 4 in A
     ORA #%10000000              ; PPUCTRL bit 7: keep NMI enabled (OR in your other PPUCTRL bits)
     STA PPU_CTRL                ; must come after the palette writes
-    
+
+
+    ;; updates that needs to happen always
+updateGeneral:
     JSR UpdateScroll
+    JSR famistudio_update       ; code from the book
 
 end:
-    jsr famistudio_update       ; code from the book
-    inc nmi_flag                ; sets the first bit
+    INC nmi_flag                ; sets the first bit
 
-    ;; changes scroll and should be done after any other ppu writes
-
+skipNMI:
     PLA                         ; restore Y
     TAY                         ; ...
     PLA                         ; restore X
     TAX                         ; ...
     PLA                         ; restore A
-    RTI                         ; Return from NMI-interrupt
-
+    
+    RTI
 .endproc
 
 irq:                               ; IRA INTERUPT

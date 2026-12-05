@@ -15,6 +15,13 @@
 
 .export ResetGame, StartGame
 
+.import InitOamData, InitPpuQueue, InitScroll
+.import InitConveyor, InitFactory, InitRefinery
+.import InitText, InitNumbers, InitPopupScreen, InitHud, InitTitleScreen, InitCursor
+.import InitMoney
+
+.import ShowHud, ShowTitleScreen, SetupTitleScreen
+
 .segment "BSS"
 temp:   .res 1
 
@@ -27,6 +34,27 @@ temp:   .res 1
 
     LDA #RESET_COLOR_PALETTE_CLEAR
     JSR ClearAttributeTables
+
+initialiseReset:
+    ;; special inits for game
+    JSR InitOamData
+    JSR InitPpuQueue            ; empty queue for the PPU writes of the main loop
+
+    ;; initialising specific buildables for title screen preview
+    JSR InitConveyor            ; conveyor animation and items start from step 0
+    JSR InitFactory
+    JSR InitRefinery
+
+    ;; initialise specific title screen data
+    JSR InitText
+    JSR InitScroll
+
+    JSR InitTitleScreen
+    JSR SetupTitleScreen
+    JSR ShowTitleScreen
+
+    RTS
+
 .endproc
 
 ;; resets everything so the gameplay can start
@@ -36,6 +64,26 @@ temp:   .res 1
 
     LDA #START_COLOR_PALETTE_CLEAR
     JSR ClearAttributeTables
+
+initialiseGame:
+    ;; initialise the rest of the game
+    JSR InitCursor
+    JSR InitHud
+    JSR InitPopupScreen
+    JSR InitMoney
+    JSR InitNumbers
+
+    ;; reinitialise for resetting
+    JSR InitConveyor            ; conveyor animation and items start from step 0
+    JSR InitFactory
+    JSR InitRefinery
+
+    ; reset scroll
+    JSR InitScroll
+
+    JSR ShowHud
+
+    RTS
 .endproc
 
 ;; clears nametable 0 and 2
