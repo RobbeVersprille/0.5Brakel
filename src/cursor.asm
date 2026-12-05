@@ -1,0 +1,225 @@
+;; --------------------------------------------------
+;
+;   EXPORTS
+;
+;   IMPORTS
+;
+;   INCLUDES
+;
+;; --------------------------------------------------
+
+.export InitCursor
+.export UpdateCursor
+.export UpdateCursorInHud
+.export MoveCursorInWorld
+.export ResetCursorPos
+
+.exportzp cursor_x
+.exportzp cursor_y
+
+
+.include "constants.asm"
+
+.import oam_copy
+.importzp conveyor_dir                  ; zp variable for conveyor direction
+.importzp selected_building_mode, flags ; vars from ram
+.import SelectableItemTable
+
+;; ------------------
+;; | BUTTON IMPORTS |
+;; ------------------
+.import CheckButtonPressed          ; Register used: A and temp variable
+
+
+.segment "ZEROPAGE"
+    cursor_x:         .res 1        ; x position of the cursor
+    cursor_y:         .res 1        ; y position of the cursor
+
+.segment "CODE"
+
+.proc InitCursor                    ; Init the cursor attribute and pallet in the OAM_copy and sets its location to the center of the screen
+    JSR ResetCursorPos              ; start in the center of the tile grid
+    JSR UpdateCursor                ; fills in sprite bytes in oam_copy
+    RTS                             ; Return
+.endproc
+
+.proc UpdateCursor                  ; Updates the cursor x an y pos in the oam copy for its position on the grid
+    LDX #START_ADDRESS_CURSOR_OAM   ; Load the start index in oam_copy
+    LDA cursor_y                    ; y index of cursor location
+    ASL                             ; multiply by 2
+    ASL                             ; multiply by 4 
+    ASL                             ; multiply by 8 (sprite size = 8 pixels)
+    SEC                             ; Set the carry flag
+    SBC #$01                        ; minus 1 because yPos is delayed by 1 scan line
+    BCS storeY                      ; No carry so not scan line 0;
+    LDA #$00                        ; y index 0 gets drawn on scan line 1 
+    storeY:
+        STA oam_copy, X             ; Store the Y pos in oam_copy
+    INX                             ; Increment index
+
+    JSR SelectCursorSpriteAndPallet ; setting byte 1 and 2
+    INX                             ; Increment index
+    
+    LDA cursor_x                    ; x index of cursor location
+    ASL                             ; multiply by 2
+    ASL                             ; multiply by 4 
+    ASL                             ; multiply by 8 (sprite size = 8 pixels)
+    STA oam_copy, X                 ; Store the x pos in oam_copy
+    RTS                             ; Return
+.endproc
+
+.proc UpdateCursorInHud             ; Updates the cursor x an y pos in the oam copy for its position on in the HUD
+    LDA selected_building_mode      ; Get current seltected index in HUD
+    ASL                             ; Multiply by 2
+    CLC                             ; Clear the carry flag
+    ADC selected_building_mode      ; Add original index value to make it multiply by 3 (this to have the correct ofset for the SelectableItemTable which stores items in increments of 3 bytes)
+    TAX                             ; Transfer A to X to be used as an adress ofset
+    LDA SelectableItemTable, X      ; Select the data from the HUD SelectableItemTable
+    TAY                             ; Store the data in Y register
+
+    LSR                             ; left shift
+    LSR                             ; left shift
+    LSR                             ; left shift
+    LSR                             ; left shift
+    LSR                             ; Shift out x pos only keeping y pos (3 high bits)     
+    
+    CLC                             ; Clear the carry
+    ADC #HUD_POS_Y                  ; Add the Hud Y Pos
+
+    STA cursor_y                    ; Store Y pos in the cursor_y
+    TYA                             ; reload the data from the HUD SelectableItemTable stored in Y
+    AND #%00011111                  ; AND to keep only the lower 5 bits
+
+    STA cursor_x                    ; Store the new X pos
+    JSR UpdateCursor                ; Update the cursor
+    RTS                             ; Return
+.endproc    
+
+.proc MoveCursorInWorld             ; Checks the button inputs to move the cursor on the world grid
+    LDA #UP_BUTTON                  ; Load bitmask in A
+    JSR CheckButtonPressed          ; Check if button was pressed
+    BCC checkDown                   ; Carry clear so skip and check DOWN button
+
+    DEC cursor_y                          ; Move up one tile
+    BPL checkDown                         ; Branch if not 0 - 1 happend(cursor_y still >= 0)
+    LDA #(SCREEN_HEIGHT - HUD_HEIGHT - 1) ; Went below 0, wrap to the last grid row
+    STA cursor_y                          ; Store new Cursor_y Pos
+
+checkDown:                          ; Checks DOWN button
+    LDA #DOWN_BUTTON                ; Load bitmask in A
+    JSR CheckButtonPressed          ; Check if button was pressed
+    BCC checkLeft                   ; Carry clear so skip and check Left button
+
+    INC cursor_y                          ; Move down one tile
+    LDA cursor_y                          ; Store the new position
+    CMP #(SCREEN_HEIGHT - HUD_HEIGHT)     ; First HUD row
+    BCC checkLeft                         ; Still inside the grid, no wrap needed (carry = clear)
+    LDA #$00                              ; Past the last grid row, wrap to the top
+    STA cursor_y                          ; Store the new position
+
+checkLeft:                          ; Checks LEFT button
+    LDA #LEFT_BUTTON
+    JSR CheckButtonPressed          ; Check if button was pressed
+    BCC checkRight                  ; If LEFT not pressed, skip LEFT-Button code and check RIGHT-Button
+
+    DEC cursor_x                    ; Move left one tile
+    BPL checkRight                  ; cursor_x >= 0, no wrap needed
+    LDA #(SCREEN_WIDTH - 1)         ; Went below 0, wrap to the last column
+    STA cursor_x                    ; Store new value of cursor_x
+
+checkRight:                         ; Checks RIGHT button
+    LDA #RIGHT_BUTTON               ; Load bitmask in A
+    JSR CheckButtonPressed          ; Check if button was pressed
+    BCC endMoveInWorld              ; Carry clear so skip 
+   
+    INC cursor_x                    ; Move right one tile
+    LDA cursor_x                    ; Store the new x pos
+    CMP #SCREEN_WIDTH               ; First column outside the screen
+    BCC endMoveInWorld              ; Still inside the screen, no wrap needed
+    LDA #$00                        ; Past the last column, wrap to the left
+    STA cursor_x                    ; Store the new x pos
+
+endMoveInWorld:
+    JSR UpdateCursor                ; Update the cursor in the OAM_Copy
+    RTS                             ; Return    
+.endproc
+
+.proc ResetCursorPos                ; Resets the cursor position
+    LDA #CURSOR_START_POS_Y         ; Load the default value for the cursor Y Index
+    STA cursor_y                    ; Reset cursor_y to center ich of screen
+    LDA #CURSOR_START_POS_X         ; Load the default value for the cursor X Index
+    STA cursor_x                    ; Reset cursor_x to center ich of screen
+    RTS
+.endproc
+
+;; expects the X register to be at byte 1 of the oam_copy index for cursor
+.proc SelectCursorSpriteAndPallet   ; Select the correct cursor sprite and pallet based on current game flags
+    ; if not IS_BUILDING_FLAG set sprite to cursor sprite skip al others
+    ; if IS_BUILDING_FLAG mode check which item is selected 
+    ; if IS_BUILDING_FLAG check cursor Rotation
+
+    LDA flags                       ; Load flags
+    AND #IS_BUILDING_FLAG           ; Check if building
+    BNE checkBuildModes             ; is building so check which sprite to use 
+    
+    LDA #CURSOR_TILE                ; Load the cursor sprite
+    STA oam_copy, X                 ; Store the sprite
+    INX                             ; increment x
+    LDA #CURSOR_PALETTE             ; load the cursor pallet
+    STA oam_copy, X                 ; Store the pallet
+    JMP end                         ; Jump to end no need to check the others
+
+    checkBuildModes:
+        LDA selected_building_mode  ; Load the selected building mode
+   
+        CMP #DEPOSIT_STATE          
+        BEQ SetSpriteAsDeposit      
+
+        CMP #CONVEYOR_STATE       
+        BEQ SetSpriteAsConveyor
+
+        CMP #FACTORY_STATE
+        BEQ SetSpriteAsFactory
+
+        CMP #REFINERY_STATE
+        BEQ SetSpriteAsRefinery
+
+        CMP #COLLECTION_STATE
+        BEQ SetSpriteAsCollection
+
+        LDA #PLACEHOLDER_TILE
+        STA oam_copy, X
+        JMP endBuildModes           ; No valid Mode
+
+
+        SetSpriteAsDeposit:         ; Set Sprite as Deposit
+            LDA #PLACEHOLDER_TILE
+            STA oam_copy, X
+            JMP endBuildModes        
+        SetSpriteAsConveyor:        ; Set Sprite as conveyors
+            LDA #CONVEYER_RIGHT
+            CLC
+            ADC conveyor_dir
+            STA oam_copy, X
+            JMP endBuildModes
+        SetSpriteAsFactory:         ; Set Sprite as factory
+            LDA #FACTORY_TILE       ; TODO SET Factory and rotation sprite instead of this
+            STA oam_copy, X
+            JMP endBuildModes
+        SetSpriteAsRefinery:        ; Set Sprite as refinery
+            LDA #REFINERY_TILE
+            STA oam_copy, X
+            JMP endBuildModes
+        SetSpriteAsCollection:      ; Set Sprite as collection
+            LDA #PLACEHOLDER_TILE
+            STA oam_copy, X
+
+    endBuildModes:    
+        INX                         ; Increment X
+        LDA #GHOST_PALLETTE         ; Set cursor palet to ghost pallet
+        STA oam_copy, X             ; Store that pallet
+    end:
+        RTS                         ; Return
+.endproc
+
+

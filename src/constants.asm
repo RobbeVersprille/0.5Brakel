@@ -1,3 +1,43 @@
+;; ----------------------------------------------
+;; FLAG/STATE CONSTANTS
+;; ----------------------------------------------
+.enum
+    DEPOSIT_STATE           ; Deposit
+    CONVEYOR_STATE          ; Conveyor
+    AREA_SELECT_STATE       ; Area Select
+    FACTORY_STATE           ; Factory     
+    REFINERY_STATE          ; Refinery      
+    COLLECTION_STATE        ; Collection     
+    WORKER_STATE            ; Worker 
+    DESTROY_STATE           ; Destroy
+    DEBUG_COIN_STATE        ; Debug (Add coins)
+.endenum
+    PAUSED_FLAG         = %00000001  ; bit 0 = paused
+    BUILD_MENU_FLAG     = %00000010  ; bit 1 = build mode
+    IS_BUILDING_FLAG    = %00000100  ; bit 2 = is building flag
+    ROTATE_FLAG         = %00001000  ; bit 3 = rotate selected item
+;; ----------------------------------------------
+;; CURSOR CONSTANTS
+;; ----------------------------------------------
+CURSOR_START_POS_Y = $0B
+CURSOR_START_POS_X = $0F
+START_ADDRESS_CURSOR_OAM = $00;
+
+;; ----------------------------------------------
+;; BUTTON/CONTROLLER CONSTANTS
+;; ----------------------------------------------
+
+JOYPAD1 =  $4016; 
+JOYPAD2 =  $4017; 
+
+A_BUTTON      = %10000000    ; bit 0 = A
+B_BUTTON      = %01000000    ; bit 1 = B
+SELECT_BUTTON = %00100000    ; bit 2 = Select
+START_BUTTON  = %00010000    ; bit 3 = Start     
+UP_BUTTON     = %00001000    ; bit 4 = Up    
+DOWN_BUTTON   = %00000100    ; bit 5 = Down 
+LEFT_BUTTON   = %00000010    ; bit 6 = Left
+RIGHT_BUTTON  = %00000001    ; bit 7 = Right  
 
 ;; ----------------------------------------------
 ;; PPU CONSTANTS
@@ -67,6 +107,9 @@ MAX_CONVEYORS = 64              ; Maximum number of conveyors in conveyor_list
 ;; ==============================================
 
 MAX_FACTORIES = 16              ;Set a limit for the number of factories in the game
+FACTORY_QUEUE_ENTRIES = 6      ; tiles in a factory (2x3 or 3x2): queue entries one placement needs
+MAX_INVENTORY = 15             ;Limit of 1 resource that a factory can hold
+FACTORY_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
 
 ;; ==============================================
 ;;  REFINERY CONSTANTS
@@ -78,8 +121,8 @@ MAX_REFINERIES = 32 ; Maximum number of refineries allowed
 ;;  RESET CONSTANTS
 ;; ==============================================
 
-RESET_COLOR_PALETTE_CLEAR = #%00000000
-START_COLOR_PALETTE_CLEAR = #%01010101
+RESET_COLOR_PALETTE_CLEAR = %00000000
+START_COLOR_PALETTE_CLEAR = %01010101
 
 ;; ==============================================
 ;;  HUD CONSTANTS
@@ -204,37 +247,38 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     CONVEYER_LEFT
     CONVEYER_UP
 
-    REFINERY_TILE
+    REFINERY_TILE   
+
+    ;hey you! yes, you. Wanna see something funny?
+    ;have fun
+    FACTORY_OUTPUT_0_TILE
+    FACTORY_MIDDLE_INPUT_0_TILE
+    FACTORY_LEFT_INPUT_0_TILE
+    FACTORY_RIGHT_INPUT_0_TILE
+    FACTORY_RIGHT_INPUT_0_TILE2
+    FACTORY_RIGHT_INPUT_0_TILE3
+
+    FACTORY_OUTPUT_90_TILE
+    FACTORY_MIDDLE_INPUT_90_TILE
+    FACTORY_LEFT_INPUT_90_TILE
+    FACTORY_RIGHT_INPUT_90_TILE
+
+    FACTORY_OUTPUT_180_TILE
+    FACTORY_MIDDLE_INPUT_180_TILE
+    FACTORY_LEFT_INPUT_180_TILE
+    FACTORY_RIGHT_INPUT_180_TILE
+
+    FACTORY_OUTPUT_270_TILE
+    FACTORY_MIDDLE_INPUT_270_TILE
+    FACTORY_LEFT_INPUT_270_TILE
+    FACTORY_RIGHT_INPUT_270_TILE
 
     CURSOR_TILE
-
-    BREAD_TILE
-    SAND_TILE
-    COIN_TILE
-    WHEAT_TILE
-    PLANK_TILE
-    LOG_TILE
-    STONE_TILE
-    DUVEL_TILE
     
     FACTORY_TILE
     
     WORKER_TILE
 
-    ;; border tiles
-    TOP_LEFT_CORNER
-    TOP_RIGHT_CORNER
-    BOTTOM_LEFT_CORNER
-    BOTTOM_RIGHT_CORNER
-    HORIZONTAL_EDGE
-    VERTICAL_EDGE
-
-    ;; item tiles
-    PLACEHOLDER_TILE
-
-    TILE_ID_18
-    TILE_ID_19
-    TILE_ID_1A
     TILE_ID_1B
     TILE_ID_1C
     TILE_ID_1D
@@ -242,24 +286,27 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     TILE_ID_1F
 
     EMPTY_HUD_TILE      ; also part of the font DONT MOVE!!!
-    
+
     TILE_ID_21
     TILE_ID_22
     TILE_ID_23
     TILE_ID_24
 
     FONT_TILE_PROCENT
-
+    
     TILE_ID_26
-    TILE_ID_27
+
+    ;; item tiles
+    PLACEHOLDER_TILE
+    
     TILE_ID_28
     TILE_ID_29
     TILE_ID_2A
     TILE_ID_2B
     TILE_ID_2C
 
-    OPTION_INDICATOR_TILE
-
+    OPTION_INDICATOR_TILE   ; also part of the font DONT MOVE!!!
+    
     TILE_ID_2E
     TILE_ID_2F
 
@@ -344,4 +391,21 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     FONT_TILE_X
     FONT_TILE_Y
     FONT_TILE_Z
+    
+    BREAD_TILE
+    SAND_TILE
+    COIN_TILE
+    WHEAT_TILE
+    PLANK_TILE
+    LOG_TILE
+    STONE_TILE
+    DUVEL_TILE
+    
+    ;; border tiles
+    TOP_LEFT_CORNER
+    TOP_RIGHT_CORNER
+    BOTTOM_LEFT_CORNER
+    BOTTOM_RIGHT_CORNER
+    HORIZONTAL_EDGE
+    VERTICAL_EDGE
 .endenum

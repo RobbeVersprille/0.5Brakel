@@ -11,6 +11,8 @@
 
 ;; ========================================================
 
+.include "constants.asm"
+
 .export ResetGame, StartGame
 
 .segment "BSS"
@@ -25,7 +27,6 @@ temp:   .res 1
 
     LDA #RESET_COLOR_PALETTE_CLEAR
     JSR ClearAttributeTables
-initialiseGame
 .endproc
 
 ;; resets everything so the gameplay can start
@@ -97,7 +98,7 @@ initialiseGame
 ;; @param X: amount of cols to clear    => this gets converted to 1D index
 ;; @param Y: amount of rows to clear    => this gets converted to 1D index
 ;; registers used: X, Y
-.proc ClearVRAM:
+.proc ClearVRAM
     STX temp    ; save amount of cols to clear in temp var
 
 loopRows:

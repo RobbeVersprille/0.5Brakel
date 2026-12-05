@@ -1,6 +1,6 @@
 .include "constants.asm"
 .import TransferOamData, oam_copy ; importing OAM
-.export InitRefinery, PlaceRefinery, RotateRefinery
+.export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery
 ;macros
 DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
 .segment "ZEROPAGE"          ; Zero page variables
@@ -10,6 +10,8 @@ refinery_tile_ptr: .res 2                 ; address of the refinery tile
 refinery_dir: .res 1                      ; the direction of the refinery
 refinery_draw_hi: .res 1
 refinery_draw_lo: .res 1
+refinery_find_x: .res 1
+refinery_find_y: .res 1
 
 .segment "BSS"              ; BSS variables
 
@@ -44,6 +46,30 @@ refineryInitLoop:                    ; Loop through all refinery slots
     RTS                          ; Return from subroutine
 .endproc                     ; End subroutine
 
+.proc FindRefinery
+    STA refinery_find_x
+    STX refinery_find_y
+
+    searchloop:
+        LDX #$00                     ; Start at index zero
+        LDA refinery_x, X             ; Load the x position of the refinery
+        CMP refinery_find_x           ; Compare with the target x position
+        BNE next                      ; If not equal, go to next
+
+        LDA refinery_y, X             ; Load the y position of the refinery
+        CMP refinery_find_y           ; Compare with the target y position
+        BEQ found                     ; If equal, we found it
+    next:
+        INX                           ; Move to the next refinery
+        CPX #MAX_REFINERIES           ; Check if we have checked all refineries
+        BNE searchloop                ; If not, continue searching
+    notFound:
+        CLC
+        RTS                           ; Return with carry clear (not found)
+    found:
+        SEC
+        RTS                           ; Return with carry set (found)
+.endproc
 
 ;------------------------------------------------------------------------
 ; IN: A = low byte, X = high byte of the PPU tile address (nametable 0)
@@ -67,10 +93,10 @@ refineryInitLoop:                    ; Loop through all refinery slots
     RTS                               ; return
 .endproc
 
-.proc RotateRefinery
+.proc RotateRefinery ; CURRENTLY, THE REFINERY DOES NOT ROTATE. THIS WOULD CAUSE IT TO GO TO THE NEXT TILE, WHICH IS THE CURSOR SPRITE.
     LDA refinery_dir                  ; load current direction
     CLC                               ; clear carry before adding
-    ADC #$01                          ; next direction
+    ADC #$00                          ; next direction, currently disabled (from ADC #$01 to ADC #$00)
     AND #DIRECTION_MASK               ; wrap 3 -> 0
     STA refinery_dir                  ; save new direction
 
