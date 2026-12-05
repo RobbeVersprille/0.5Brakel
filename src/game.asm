@@ -52,7 +52,10 @@
 .import InitCursor
 .import UpdateCursor
 .import UpdateCursorInHud
+.import UpdateCursorInPausedMenu
+
 .import MoveCursorInWorld
+.import MoveCursorInPauzeMenu
 .import ResetCursorPos
 
 .importzp cursor_x
@@ -502,7 +505,7 @@ startGame:
     ;; check if start button is pressed
     LDA #START_BUTTON       ; Load bitmask in A
     JSR CheckButtonPressed  ; Check for new press of start button
-    BCC endPaused           ; Carry clear so no new press
+    BCC endPausedToggle           ; Carry clear so no new press
 
     ;; disable rendering for 1 frame
     JSR DisableRendering
@@ -511,28 +514,59 @@ startGame:
     STA nmi_flag
 
     ; Toggle paused flag
-    LDA flags        ; Load flags
-    EOR #PAUSED_FLAG ; Flip (Paused flag)
-    STA flags        ; Save new state
+    LDA flags                         ; Load flags
+    EOR #PAUSED_FLAG                  ; Flip (Paused flag)
+    AND #(PAUSE_MENU_SELECTION ^ $FF) ; Set this flag to 0 to start at contiune
+    STA flags                         ; Save new state
 
     AND #PAUSED_FLAG    ; test the flag we just stored
     BNE now_paused
 
-    LDA #CLOSE_POPUP
-    JSR SetupPopupScreen
-
-    LDA #SFX_BUTTON_UNPRESSED   ; Load the SFX index
-    JSR play_sfx              ; Uses A to know witch SFX to play
-    JMP endPaused
+    JMP closePopup       ; Jump to logic to close the popup
 
     now_paused:
         LDA #SHOW_PAUSE_SCREEN
         JSR SetupPopupScreen
+        JSR UpdateCursorInPausedMenu ; Set the cursor in the popup   
         
-        LDA #SFX_BUTTON_PRESSED   ; Load the SFX index
-        JSR play_sfx              ; Uses A to know witch SFX to play
+        LDA #SFX_BUTTON_PRESSED      ; Load the SFX index
+        JSR play_sfx                 ; Uses A to know witch SFX to play
 
-    endPaused:                               ; End of the HandlePaused logic
+    endPausedToggle:                 ; End of the HandlePaused toggle logic
+
+    LDA flags                        
+    AND #PAUSED_FLAG
+    BEQ endPaused
+
+    JSR MoveCursorInPauzeMenu
+    LDA #A_BUTTON
+    JSR CheckButtonPressed
+    BCC endPaused                   
+
+    LDA flags                       ; Load th flags
+    AND #PAUSE_MENU_SELECTION       ; Check the PAUSE_MENU_SELECTION
+    BNE backToStartLogic            ; Flag was set so QUIT
+
+    LDA flags                       ; Load flags
+    EOR #PAUSED_FLAG                ; Flip (Paused flag)
+    STA flags                       ; Store the new state
+
+    closePopup:
+        LDA nmi_flag
+        ORA #DISABLE_RENDERING
+        STA nmi_flag
+
+        LDA #CLOSE_POPUP
+        JSR SetupPopupScreen
+
+        LDA #SFX_BUTTON_UNPRESSED   ; Load the SFX index
+        JSR play_sfx                ; Uses A to know witch SFX to play
+        JMP endPaused               ; Jump to the and of the toggle logic
+
+    backToStartLogic:
+        ; TODO ASK VIKTOR FOR CORRECT FLAG
+
+    endPaused:                    ; and of pause menu
         RTS
 .endproc
 
