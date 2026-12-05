@@ -1,6 +1,8 @@
 ; Tom's Favourite NES Game
 .include "constants.asm"
 
+.export LoadPalette
+
 .import InitConveyor, UpdateConveyor, DrawConveyor 
 .import FindConveyor                  ; is there a conveyor on this tile? (A = x, X = y)  CPU only, use it in the input
 .import PlaceConveyor                 ; add a conveyor (A = x, X = y), its tile is queued for the NMI   CALL FROM THE MAIN LOOP
@@ -26,7 +28,7 @@
 .import ShowHud, InitHud, UpdateItemAmount, ShowCost, HideCost
 .import InitText
 .import popup_state, InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
-.import SetupTitleScreen, ShowTitleScreen, UpdateTitleScreen, InitTitleScreen
+.import SetupTitleScreen, ShowTitleScreen, UpdateTitleScreen, InitTitleScreen, HandleTitleStartPress
 .import UpdateScroll, InitScroll
 
 .import ResetGame, StartGame
@@ -122,24 +124,16 @@ reset:                             ; Reset label
 
     INX             ; X = 0 (FF + 1 = 0 )
     STX PPU_CTRL    ; Disable NMI
-    STX ppu_mask_copy
     STX PPU_MASK    ; Disable rendering
     STX $4010       ; Disable DMC IRQ
     STX $4015       ; Disable APU channels
 
     LDA #$FF                    ; Y = $FF hides a sprite
     LDX #$00                    ; X = byte index in the OAM shadow page
-clearOam:
-    ; Initialize variables state
-    LDA #$00        
-    JSR InitButtonData          ; Expects A = 0
-    STA selected_building_mode
-    STA sfx_channel
 
-    LDA #TITLE_SCREEN
-    STA flags
-    
+    ; Initialize variables state
     LDA #$00
+    STA sfx_channel
     STA nmi_flag                ; no NMI has happened yet
 
     JSR ResetGame
@@ -162,13 +156,7 @@ vblank2:                           ; second vblank wait so the PPU is fully warm
     BIT PPU_STATUS
     BPL vblank2
 
-    ; Rendering is still off, so the PPU may be written at any time
-    ;; JSR LoadPalette     ; Loading the pallet data into memory
-
 reset_scroll:
-    LDA #$00
-    STA PPU_SCROLL   ; set x-scroll to 0
-    STA PPU_SCROLL   ; set y-scroll to 0
 
     ;; code from book
     LDA #0           ; Select song 1
@@ -193,32 +181,40 @@ enable_rendering:
         JSR Main ; Main loop | START YOUR ADVENTURE HERE !!!!!!!!! |
         JMP forever
 
-
 .proc Main                         ; MAIN LOOP OF THE GAME
 
+checkWaitFrame:
     LDA nmi_flag                ; load nmi flags in A
     AND #WAIT_RENDER_FRAME      ; check if we need to wait a frame to enable rendering
     BEQ checkEnableRendering    ; if not check if rendering needs to be enabled
 
+    ;; disable wait frame flag
     LDA nmi_flag
     AND #(WAIT_RENDER_FRAME ^ $FF)
     STA nmi_flag
 
+    ;; skip other to first update
     JMP earlyUpdate
 
 checkEnableRendering:
+    ;; check if rendering needs to be enabled
     LDA nmi_flag
-    AND #ENABLE_RENDERING
-    BEQ earlyUpdate
+    AND #ENABLE_RENDERING   ; check if ENABLE_RENDERING flag is set
+    BEQ earlyUpdate         ; if not, go to first update
 
+    ;; disable enable frame flag
     LDA nmi_flag
     AND #(ENABLE_RENDERING ^ $FF)
     STA nmi_flag
 
+    ;; enable rendering
+    JSR EnableRendering
+
 earlyUpdate:
     
-    JSR TransferOamData
+    JSR ReadController             ; Read controller input
 
+    ;; check which update needs to be done
     handleSpecificUpdate:
         LDA flags
         AND #TITLE_SCREEN
@@ -226,11 +222,11 @@ earlyUpdate:
 
 updateTitleScreen:
     JSR UpdateTitleScreen
+    JSR HandleStartGame
 
     JMP lateUpdate
 
 updateGameplay:
-    JSR ReadController             ; Read controller input
     JSR HandlePaused               ; Handles/Updates the paused state of the game
 
     LDA flags
@@ -469,13 +465,40 @@ attributeLoop:
         RTS                         ; Return
 .endproc
 
+;; check if the game needs to start
+.proc HandleStartGame
+    ;; check if the start button is pressed
+    LDA #START_BUTTON       ; load start button mask in A
+    JSR CheckButtonPressed  ; check if start is pressed
+    BCS handlePress         ; if carry is set, handle the press
+
+    RTS
+
+handlePress:
+    JSR HandleTitleStartPress   ; notify the title screen that start is pressed
+    BCS startGame               ; if the carry is set, disable rendering and start the game
+    
+    RTS
+
+startGame:
+    JSR DisableRendering    ; disable rendering
+    
+    ;; enable rendering next frame
+    LDA nmi_flag                                ; load nmi flags in A
+    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME) ; or in the desired flags
+    STA nmi_flag                                ; store new flags in nmi flags
+
+    JSR StartGame   ; initialise everything for starting the game
+    
+    ;; disable title screen flag
+    LDA flags                   ; load game flags in A
+    AND #(TITLE_SCREEN ^ $FF)   ; disable TITLE_SCREEN flag
+    STA flags                   ; store new flags in game flags
+
+    RTS
+.endproc
 
 .proc HandlePaused                  ; Handles/Updates the paused state of the game
-    ;; check if we are on title screen
-    LDA flags           ; load game flags in A
-    AND #TITLE_SCREEN   ; check if title screen flag is set
-    BNE endPaused       ; if so, game cant be paused
-
     ;; check if start button is pressed
     LDA #START_BUTTON       ; Load bitmask in A
     JSR CheckButtonPressed  ; Check for new press of start button
@@ -484,7 +507,7 @@ attributeLoop:
     ;; disable rendering for 1 frame
     JSR DisableRendering
     LDA nmi_flag
-    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
+    ORA #(ENABLE_RENDERING | DISABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
     STA nmi_flag
 
     ; Toggle paused flag
@@ -764,6 +787,8 @@ attributeLoop:
     TYA                         ; save Y
     PHA                         ; ...
 
+    JSR TransferOamData
+
     LDA nmi_flag
     AND #SKIP_NMI
     BNE skipNMI
@@ -776,7 +801,7 @@ handleUpdate:
     ;; updates that only need to happen during the title screen
 updateTitleScreen:
     JSR UpdateTitleScreen
-    JMP updateGeneral
+    JMP lateUpdate
 
     ;; updates that only need to happen during gameplay
 updateGameplay:
@@ -794,8 +819,8 @@ updateGameplay:
     STA PPU_CTRL                ; must come after the palette writes
 
 
-    ;; updates that needs to happen always
-updateGeneral:
+    ;; all updates that needs to be done at the end
+lateUpdate:
     JSR UpdateScroll
     JSR famistudio_update       ; code from the book
 

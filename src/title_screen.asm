@@ -31,7 +31,7 @@
 .import string_table_size, nametable_offset, scroll_y
 .import DrawTextTable
 
-.export SetupTitleScreen, ShowTitleScreen, UpdateTitleScreen, InitTitleScreen
+.export SetupTitleScreen, ShowTitleScreen, UpdateTitleScreen, InitTitleScreen, HandleTitleStartPress
 
 ;; ========================================================
 ;;  CONSTANTS
@@ -247,6 +247,21 @@ checkSkipScroll:
     STA scroll_y    ; store 0 in y scroll position
 
     INC state   ; set next state
+
+end:
+    RTS
+.endproc
+
+;; handles a start press
+;; return C: carry is set when
+;; registers used: A
+.proc HandleTitleStartPress
+    LDA state       ; load current state in A
+    CMP #END_SCROLL ; check if current state is the end state
+    BCS end         ; if the carry is set then the state is end so just return
+
+    LDA #SKIP_SCROLL    ; load skip scroll state in A
+    STA state           ; store the new state in state
 
 end:
     RTS

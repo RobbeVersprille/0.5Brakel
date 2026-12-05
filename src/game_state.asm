@@ -15,12 +15,14 @@
 
 .export ResetGame, StartGame
 
-.import InitOamData, InitPpuQueue, InitScroll
+.import InitOamData, InitPpuQueue, InitScroll, InitButtonData
 .import InitConveyor, InitFactory, InitRefinery
 .import InitText, InitNumbers, InitPopupScreen, InitHud, InitTitleScreen, InitCursor
 .import InitMoney
 
-.import ShowHud, ShowTitleScreen, SetupTitleScreen
+.import ShowHud, ShowTitleScreen, SetupTitleScreen, LoadPalette
+
+.importzp selected_building_mode, flags
 
 .segment "BSS"
 temp:   .res 1
@@ -36,6 +38,13 @@ temp:   .res 1
     JSR ClearAttributeTables
 
 initialiseReset:
+    LDA #$00        
+    JSR InitButtonData          ; Expects A = 0
+    STA selected_building_mode
+    
+    LDA #TITLE_SCREEN
+    STA flags
+
     ;; special inits for game
     JSR InitOamData
     JSR InitPpuQueue            ; empty queue for the PPU writes of the main loop
@@ -66,6 +75,10 @@ initialiseReset:
     JSR ClearAttributeTables
 
 initialiseGame:
+    JSR InitOamData
+    JSR InitPpuQueue            ; empty queue for the PPU writes of the main loop
+    JSR LoadPalette
+
     ;; initialise the rest of the game
     JSR InitCursor
     JSR InitHud
