@@ -134,10 +134,6 @@ reset:                             ; Reset label
     LDA #$FF                    ; Y = $FF hides a sprite
     LDX #$00                    ; X = byte index in the OAM shadow page
 clearOam:
-    STA $0200,X                 ; hide this byte of the shadow OAM
-    INX                         ; next byte
-    BNE clearOam                ; until all 256 bytes are done
-
     ; Initialize variables state
     LDA #$00        
     STA buttons
@@ -185,9 +181,9 @@ vblank2:                           ; second vblank wait so the PPU is fully warm
     JSR LoadPalette     ; Loading the pallet data into memory
     JSR ClearNametable  ; empty tiles + attribute table
 
-    JSR ShowHud
-    ;; JSR SetupTitleScreen
-    ;; JSR ShowTitleScreen
+    ;; JSR ShowHud
+    JSR SetupTitleScreen
+    JSR ShowTitleScreen
 
 enable_rendering:
 	LDA #%10000000	; Enable NMI
@@ -225,7 +221,7 @@ reset_scroll:
     AND #PAUSED_FLAG               ; check bit 0 of the flags is set
     BNE end                        ; Game paused skip al other btn handling (TODO CHECK: for now)
 
-    ;; JSR UpdateTitleScreen
+    JSR UpdateTitleScreen
     JSR UpdateConveyor               ; once per frame
     JSR UpdateFactory
 

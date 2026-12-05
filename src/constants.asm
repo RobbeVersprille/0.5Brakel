@@ -13,7 +13,9 @@ PPU_DATA = $2007                      ; VRAM data
 
 ; Nametable
 NAMETABLE_0     = $2000     ; first tile of nametable 0
+NAMETABLE_2     = $2800     ; first tile of nametable 2
 ATTRIBUTE_0     = $23C0     ; first attribute byte of nametable 0
+ATTRIBUTE_2     = $2BC0     ; first attribute byte of nametable 2
 PALETTE_1_ALL   = %01010101 ; attribute byte: all four 16x16 blocks use background palette 1
 PALETTE_BYTES   = 12        ; size of PaletteData in chr.asm (3 palettes of 4 colours)
 
@@ -71,6 +73,13 @@ MAX_FACTORIES = 16              ;Set a limit for the number of factories in the 
 ;; ==============================================
 
 MAX_REFINERIES = 32 ; Maximum number of refineries allowed
+
+;; ==============================================
+;;  RESET CONSTANTS
+;; ==============================================
+
+RESET_COLOR_PALETTE_CLEAR = #%00000000
+START_COLOR_PALETTE_CLEAR = #%01010101
 
 ;; ==============================================
 ;;  HUD CONSTANTS
