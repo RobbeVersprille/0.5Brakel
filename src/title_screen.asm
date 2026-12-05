@@ -22,6 +22,11 @@
 ;;  updates the state of the title screen
 ;;  registers used: A
 
+;; HandleTitleStartPress
+;;  handles a start press on the title screen
+;;  return C: carry is set when
+;;  registers used: A
+
 ;; =========================================================
 
 .include "constants.asm"
@@ -252,7 +257,7 @@ end:
     RTS
 .endproc
 
-;; handles a start press
+;; handles a start press in the title screen
 ;; return C: carry is set when
 ;; registers used: A
 .proc HandleTitleStartPress

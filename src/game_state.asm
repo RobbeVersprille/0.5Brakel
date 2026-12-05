@@ -5,9 +5,15 @@
 
 ;; =====================EXPORTS============================
 
-;; ---------------------VARIABLES--------------------------
-
 ;; --------------------SUBROUTINES-------------------------
+
+;; ResetGame:
+;;  resets everything to the state as if the game just turned on
+;;  registers used: A, X, Y
+
+;; StartGame:
+;;  resets everything so the gameplay can start
+;;  registesr used: A, X, Y
 
 ;; ========================================================
 
@@ -30,6 +36,7 @@ temp:   .res 1
 .segment "CODE"
 
 ;; resets everything to the state as if the game just turned on
+;; registers used: A, X, Y
 .proc ResetGame
     LDA #EMPTY_TILE
     JSR ClearNametables
@@ -67,6 +74,7 @@ initialiseReset:
 .endproc
 
 ;; resets everything so the gameplay can start
+;; registesr used: A, X, Y
 .proc StartGame
     LDA #EMPTY_TILE
     JSR ClearNametables
