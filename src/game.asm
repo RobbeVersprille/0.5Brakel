@@ -742,7 +742,53 @@ attributeLoop:
         RTS                         ; Return
 .endproc
 
-.proc HandleCostDisplay            ; Determens wheter the cost should be displayed or not    
+.proc HandleAreaSelection
+    LDA #A_BUTTON
+    JSR CheckButtonPressed
+    BCC end
+
+    ;; check if a deposit has been selected default value #$FF as index (need variable)
+    ;; No:
+    ; Find diposit
+    ; if hit load index into variable
+    ; end
+    ;; Yes:
+    ; Selet corners
+    ; same way as deposit using a tile index
+    ; if first != #$FF select the second corner and check for resources
+    ; else select first and end
+
+    ;; done selecting corner 2
+    ; find resource (return type)
+
+    ;; Memory table
+    ; Byte 0 tile index linked deposit
+    ; Byte 1 tile index corner 1 
+    ; Byte 2 tile index corner 2 
+    ; Byte 4 resource type 
+
+    end:
+        RTS                         ; Return
+.endproc
+
+.proc HandleWorkerAssignment
+    LDA #A_BUTTON
+    JSR CheckButtonPressed
+    BCC end
+    ; only assign to deposit
+    ; when check if ontop of deposit => yes show linked area
+    ; No area => unable to link to deposit
+    ; 
+
+    ;; Memory table
+    ; Byte 0 deposit tile index
+    ; Byte 1 tile index (current position)
+    ; Byte 2 tile index (destination position)
+    end:
+        RTS                         ; Return
+.endproc
+
+.proc HandleCostDisplay             ; Determens wheter the cost should be displayed or not    
     LDA flags
     AND #BUILD_MENU_FLAG
     BEQ unDisplayCost              ; Not in build menu mode so hide the cost
@@ -819,11 +865,11 @@ end:
     PLA                         ; restore X
     TAX                         ; ...
     PLA                         ; restore A
-    RTI                            ; Return from NMI-interrupt
+    RTI                         ; Return from NMI-interrupt
 
 .endproc
 
-irq:                               ; IRA INTERUPT
+irq:                               ; IRQ INTERUPT
     RTI                    ; Return from IRQ-interrupt
 
 
