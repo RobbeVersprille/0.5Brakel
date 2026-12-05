@@ -80,6 +80,10 @@ ItemDirDx:
     .byte $01, $00, $FF, $00          ; x step per direction (right, down, left, up)
 ItemDirDy:
     .byte $00, $01, $00, $FF          ; y step per direction
+ItemDirBiasX:
+    .byte $00, $00, $07, $00          ; added to x before / 8: a sprite that slides left has left its cell already, so it rounds up
+ItemDirBiasY:
+    .byte $00, $00, $00, $07          ; added to y before / 8: the same for sliding up
 
 ; The conveyor list: one entry per placed conveyor, entries follow each other without gaps
 CONVEYOR_ENTRY_X = 0                  ; byte 1 of an entry: x position (tile column 0..31)
@@ -112,6 +116,14 @@ ITEM_HIDDEN_Y = $F0                   ; OAM y value that hides a sprite
     conveyor_step: .res 1             ; animation step that must be on screen (0..3), written by UpdateConveyor
     conveyor_shown: .res 1            ; animation step that the PPU shows now, written by DrawConveyor
     conveyor_timer: .res 1            ; video frames left until the next animation step
+    conveyor_stepping: .res 1         ; UpdateConveyor: 1 in a frame in which the animation steps
+    item_cur: .res 1                  ; the item that is being worked on (the subroutines below change X)
+    item_cx: .res 1                   ; ItemCells: tile column of the cell the item is on (or came from)
+    item_cy: .res 1                   ; ItemCells: tile row of that cell
+    item_tx: .res 1                   ; ItemCells: tile column of the cell in front of the item
+    item_ty: .res 1                   ; ItemCells: tile row of that cell
+    item_px: .res 1                   ; ItemPrevCell: tile column of the cell the item came from
+    item_py: .res 1                   ; ItemPrevCell: tile row of that cell
     item_count: .res 1                ; number of items that are in use
     spawn_slot: .res 1                ; SpawnItem: the free item slot
     spawn_type: .res 1                ; SpawnItem: the item id
@@ -343,6 +355,74 @@ noStep:
 done:
     RTS                               ; return to caller
 .endproc
+;---------------------------------------------------------------------
+; ItemCells - the cells around an item
+; IN:  X = item index (kept)
+; OUT: item_cx / item_cy = the cell the item is on, or the cell it is sliding away from
+;      item_tx / item_ty = the cell in front of it (one step in its direction)
+; Changes A and Y.
+;---------------------------------------------------------------------
+.proc ItemCells
+    LDY item_dir,X                    ; Y = the direction it moves in
+    LDA item_x,X                      ; sprite x in pixels
+    CLC                               ; clear carry before adding
+    ADC ItemDirBiasX,Y                ; +7 when sliding left, so the division rounds to the cell it came from
+    LSR A                             ; / 2
+    LSR A                             ; / 4
+    LSR A                             ; / 8 = tile column
+    STA item_cx                       ; keep it
+    LDA item_y,X                      ; sprite y in pixels
+    CLC                               ; clear carry before adding
+    ADC ItemDirBiasY,Y                ; +7 when sliding up
+    LSR A                             ; / 2
+    LSR A                             ; / 4
+    LSR A                             ; / 8 = tile row
+    STA item_cy                       ; keep it
+    LDA item_cx                       ; the column of its cell
+    CLC                               ; clear carry before adding
+    ADC ItemDirDx,Y                   ; + 0, +1 or $FF (-1)
+    STA item_tx                       ; the column in front of it
+    LDA item_cy                       ; the row of its cell
+    CLC                               ; clear carry before adding
+    ADC ItemDirDy,Y                   ; + 0, +1 or $FF (-1)
+    STA item_ty                       ; the row in front of it
+
+    RTS                               ; return to caller
+.endproc
+
+;---------------------------------------------------------------------
+; ReleaseCell - clear the 'item on this belt' flag of the conveyor on a tile
+; IN: A = x (tile column), X = y (tile row). Nothing happens when there is no conveyor there.
+; Changes A and X.
+;---------------------------------------------------------------------
+.proc ReleaseCell
+    JSR FindConveyor                  ; X = offset of its entry
+    BCC done                          ; no conveyor (anymore): nothing to release
+    LDA conveyor_list + CONVEYOR_ENTRY_DIR,X ; direction + flag
+    AND #(CONVEYOR_ENTRY_OCCUPIED ^ $FF) ; clear the flag
+    STA conveyor_list + CONVEYOR_ENTRY_DIR,X ; save it
+done:
+    RTS                               ; return to caller
+.endproc
+
+;---------------------------------------------------------------------
+; ItemPrevCell - the cell an item came from, for an item that still has to release it
+; IN:  X = item index (kept), item_cx / item_cy as set by ItemCells, item_from,X is not ITEM_NO_NEXT
+; OUT: item_px / item_py. Changes A and Y.
+;---------------------------------------------------------------------
+.proc ItemPrevCell
+    LDY item_from,X                   ; Y = the direction of its last slide
+    LDA item_cx                       ; the cell it is on now ...
+    SEC                               ; set carry before subtracting
+    SBC ItemDirDx,Y                   ; ... one step back
+    STA item_px                       ; keep it
+    LDA item_cy                       ; the same for the row
+    SEC                               ; set carry before subtracting
+    SBC ItemDirDy,Y                   ; ...
+    STA item_py                       ; keep it
+
+    RTS                               ; return to caller
+.endproc
 
 ;---------------------------------------------------------------------
 ; SpawnItem - put a new item in the middle of a conveyor (see the list at the top of the file)
@@ -444,6 +524,54 @@ nextItem:
     CPX #MAX_ITEMS                    ; all items done?
     BNE stepLoop                      ; no: continue
 
+    RTS                               ; return to caller
+.endproc
+
+;---------------------------------------------------------------------
+; ItemDecide - an item that is centered on a cell and not sliding: first release the cell it came
+; from (if it still holds it), then look at the cell in front of it
+; IN: X = item index (an item in use, prog = 0, no belt reserved)
+;
+; In front of it is
+;   a conveyor no other item holds -> reserve it (item_ndir = its direction): the item slides on the next step
+;   a conveyor another item holds   -> do nothing, we try again the next time this item is looked at
+;   a building                       -> hand the item over, see below
+;   nothing                          -> do nothing: the item waits at the end of the belt
+;---------------------------------------------------------------------
+.proc ItemDecide
+    STX item_cur                      ; keep the item
+    JSR ItemCells                     ; its cell and the cell in front of it
+    LDX item_cur                      ; X = the item again
+    LDA item_from,X                   ; does it still hold the cell it came from?
+    CMP #ITEM_NO_NEXT                 ; ...
+    BEQ lookAhead                     ; no
+    JSR ItemPrevCell                  ; yes: that cell is free for the item behind it now
+    LDA item_px                       ; ...
+    LDX item_py                       ; ...
+    JSR ReleaseCell                   ; ...
+    LDX item_cur                      ; X = the item again
+    LDA #ITEM_NO_NEXT                 ; nothing left to release
+    STA item_from,X                   ; ...
+lookAhead:
+    LDA item_tx                       ; the cell in front of it
+    LDX item_ty                       ; ...
+    JSR FindConveyor                  ; is that a conveyor?
+    BCC notConveyor                   ; no
+    LDA conveyor_list + CONVEYOR_ENTRY_DIR,X ; direction + flag of that belt
+    BMI done                          ; another item holds it: wait
+    ORA #CONVEYOR_ENTRY_OCCUPIED      ; reserve the belt for this item
+    STA conveyor_list + CONVEYOR_ENTRY_DIR,X ; ...
+    AND #CONVEYOR_DIR_MASK            ; the direction of that belt
+    LDX item_cur                      ; X = the item again
+    STA item_ndir,X                   ; it slides there on the next animation step and turns onto that belt
+    RTS                               ; return to caller
+notConveyor:
+    ;; TODO: handle item hand of to a building (factory, refinery, selling point) here. The building can take the item and make it disappear.
+    
+done:
+    RTS                               ; return to caller
+.endproc
+done:
     RTS                               ; return to caller
 .endproc
     INY                               ; ...
