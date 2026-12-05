@@ -82,7 +82,8 @@ checkGameoverShow:
     ORA #SHOW_POPUP_BACKGROUND
     STA popup_state
 
-    JMP SetupGameoverScreen  ; setup text table variables to show
+    JSR SetupGameoverScreen  ; setup text table variables to show
+    JMP end
 
     ;; check if pause screen needs to be shown
 checkPauseShow:
@@ -94,7 +95,7 @@ checkPauseShow:
     ORA #SHOW_POPUP_BACKGROUND
     STA popup_state
 
-    JMP SetupPauseScreen ; setup text table variables to show
+    JSR SetupPauseScreen ; setup text table variables to show
 
 end:
     LDA popup_state
@@ -109,17 +110,16 @@ end:
 ;; registers used A, X, Y
 .proc UpdatePopupScreen
     LDA popup_state         ; load flags in A
-    CMP #IS_VALID_UPDATE    ; check if the update is valid
+    AND #IS_VALID_UPDATE    ; check if the update is valid
     BEQ end                 ; if update is not valid, go to end (happens if either no flags were set or setup was interrupted)
 
 checkClosePopup:
+    LDA popup_state
     AND #CLOSE_POPUP
     BEQ checkShowPopupBackground
 
-    LDA #$00
-    STA popup_state
-
-    JMP ClosePopupScreen
+    JSR ClosePopupScreen
+    JMP end
 
 checkShowPopupBackground:
     LDA popup_state
@@ -138,10 +138,7 @@ checkShowItems:
     AND #(SHOW_GAMEOVER_SCREEN | SHOW_PAUSE_SCREEN)
     BEQ end
 
-    LDA #$00
-    STA popup_state
-
-    JMP ShowPopupItems
+    JSR ShowPopupItems
 
 end:
     LDA #$00

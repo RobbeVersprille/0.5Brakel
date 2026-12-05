@@ -1,3 +1,43 @@
+;; ----------------------------------------------
+;; FLAG/STATE CONSTANTS
+;; ----------------------------------------------
+.enum
+    DEPOSIT_STATE           ; Deposit
+    CONVEYOR_STATE          ; Conveyor
+    AREA_SELECT_STATE       ; Area Select
+    FACTORY_STATE           ; Factory     
+    REFINERY_STATE          ; Refinery      
+    COLLECTION_STATE        ; Collection     
+    WORKER_STATE            ; Worker 
+    DESTROY_STATE           ; Destroy
+    DEBUG_COIN_STATE        ; Debug (Add coins)
+.endenum
+    PAUSED_FLAG         = %00000001  ; bit 0 = paused
+    BUILD_MENU_FLAG     = %00000010  ; bit 1 = build mode
+    IS_BUILDING_FLAG    = %00000100  ; bit 2 = is building flag
+    ROTATE_FLAG         = %00001000  ; bit 3 = rotate selected item
+;; ----------------------------------------------
+;; CURSOR CONSTANTS
+;; ----------------------------------------------
+CURSOR_START_POS_Y = $0B
+CURSOR_START_POS_X = $0F
+START_ADDRESS_CURSOR_OAM = $00;
+
+;; ----------------------------------------------
+;; BUTTON/CONTROLLER CONSTANTS
+;; ----------------------------------------------
+
+JOYPAD1 =  $4016; 
+JOYPAD2 =  $4017; 
+
+A_BUTTON      = %10000000    ; bit 0 = A
+B_BUTTON      = %01000000    ; bit 1 = B
+SELECT_BUTTON = %00100000    ; bit 2 = Select
+START_BUTTON  = %00010000    ; bit 3 = Start     
+UP_BUTTON     = %00001000    ; bit 4 = Up    
+DOWN_BUTTON   = %00000100    ; bit 5 = Down 
+LEFT_BUTTON   = %00000010    ; bit 6 = Left
+RIGHT_BUTTON  = %00000001    ; bit 7 = Right  
 
 ;; ----------------------------------------------
 ;; PPU CONSTANTS

@@ -20,7 +20,6 @@
 
 ;; UpdateHud:
 ;;  update the items displayed on the hud
-;;  updates item amounts and cost showing on different frames where showing cost has priority
 ;;  registers used: A, X, Y
 
 ;; ---------------- TABLES --------------------------------
@@ -111,7 +110,6 @@ end:
 .endproc
 
 ;; update the items displayed on the hud
-;; updates item amounts and cost showing on different frames where showing cost has priority
 ;; registers used: A, X, Y
 .proc UpdateHud
     LDA update_flags    ; load the flags in A
@@ -121,24 +119,23 @@ end:
     BEQ checkHideCost       ; if not, check next update flag
 
     ;; cost update is set
+    LDA update_flags
     AND #(HUD_UPDATE_COST ^ $FF)    ; reset cost update flag
     STA update_flags                ; store new flags in A
 
-    ;; jumping to subroutine will rts out of this function
-    ;; we only want to update the cost this frame so that is ok
-    JMP ShowCost    ; jump to show cost subroutine
+    JSR ShowCost    ; go to show cost subroutine
+    JMP checkFoodUpdate
 
 checkHideCost:
     LDA update_flags    ; load flags back into A
     AND #HUD_HIDE_COST  ; check if cost needs to be hidden
     BEQ checkFoodUpdate ; if not, check next flag
 
+    LDA update_flags
     AND #(HUD_HIDE_COST ^ $FF)  ; reset hide cost flag
     STA update_flags            ; store new flags in A
 
-    ;; jumping to subroutine will rts out of this function
-    ;; we only want to update the cost this frame so that is ok
-    JMP HideCost    ; jump to show cost subroutine
+    JSR HideCost    ; go to show cost subroutine
 
 checkFoodUpdate:
     LDA update_flags        ; load flags back into A for next flag checks
