@@ -103,6 +103,7 @@ CONVEYOR_PALETTE_LOW = $05            ; low byte of $3F05; colour 2 is the next 
 ITEM_FREE = $FF                       ; item_type of an unused slot
 ITEM_NO_NEXT = $FF                    ; item_ndir while the item has not reserved the belt in front of it, item_from when it has nothing to release
 ITEM_CELL_SIZE = 8                    ; pixels per tile = steps an item needs to slide to the next cell
+ITEMS_PER_FRAME = 4                   ; items that look at the cell in front of them per frame (round robin)
 ITEM_HIDDEN_Y = $F0                   ; OAM y value that hides a sprite
 
 .segment "ZEROPAGE"                   ; variables private to this file
@@ -124,6 +125,8 @@ ITEM_HIDDEN_Y = $F0                   ; OAM y value that hides a sprite
     item_ty: .res 1                   ; ItemCells: tile row of that cell
     item_px: .res 1                   ; ItemPrevCell: tile column of the cell the item came from
     item_py: .res 1                   ; ItemPrevCell: tile row of that cell
+    item_rr: .res 1                   ; ItemDecisions: the item that is looked at next (round robin)
+    item_budget: .res 1               ; ItemDecisions: items left to look at this frame
     item_count: .res 1                ; number of items that are in use
     spawn_slot: .res 1                ; SpawnItem: the free item slot
     spawn_type: .res 1                ; SpawnItem: the item id
@@ -293,6 +296,8 @@ notFound:
     STA conveyor_step                 ; the step that must be on screen
     STA conveyor_dir                  ; the first conveyor to place points right (direction 0)
     STA conveyor_list_end             ; the conveyor list is empty
+    STA conveyor_stepping             ; this is not a step frame
+    STA item_rr                       ; the round robin starts at item 0
     STA item_count                    ; no items yet
     LDA #$FF                          ; a value that is not a step
     STA conveyor_shown                ; forces the first DrawConveyor to write the palette
@@ -330,6 +335,7 @@ hideLoop:
 
 ;---------------------------------------------------------------------
 ; UpdateConveyor - main loop, once per frame (NOT in NMI)
+; Every frame: a few items look at the cell in front of them, the item sprites are built.
 ; Every CONVEYOR_STEP_FRAMES-th frame: all items move 1 px and the next animation step is
 ; published for the NMI (last, so the NMI never sees half an update).
 ;---------------------------------------------------------------------
@@ -343,6 +349,7 @@ hideLoop:
     LDA #$01                          ; remember that the animation steps in this frame
     STA conveyor_stepping             ; ...
 noStep:
+    JSR ItemDecisions                 ; a few items look at the cell in front of them, since calling FindConveyor is expensive
     LDA conveyor_stepping             ; was this a step frame?
     BEQ done                          ; no: nothing to publish
     LDA #$00                          ; clear the flag again
@@ -500,7 +507,7 @@ stepLoop:
     BNE slide                         ; yes: move it
     LDA item_ndir,X                   ; centered on a cell: has it reserved the next belt?
     CMP #ITEM_NO_NEXT                 ; ...
-    BEQ nextItem                      ; no
+    BEQ nextItem                      ; no: it waits for ItemDecide
 slide:
     LDY item_dir,X                    ; Y = the direction it moves in
     LDA item_x,X                      ; current x
@@ -516,8 +523,14 @@ slide:
     CMP #ITEM_CELL_SIZE               ; ...
     BNE nextItem                      ; no: keep sliding next step
     
-    ;; TODO: the item has arrived in the center of the next cell, it turns onto the direction of the belt it reserved
-    ;; and should release the cell it came from (item_from). So make item decision logic
+    LDA item_dir,X                    ; arrived in the center of the next cell: remember which way it came,
+    STA item_from,X                   ; so ItemDecide releases the cell behind it
+    LDA item_ndir,X                   ; and turn onto the belt it is on now
+    STA item_dir,X                    ; ...
+    LDA #ITEM_NO_NEXT                 ; it has to look around again
+    STA item_ndir,X                   ; ...
+    LDA #$00                          ; centered on its new cell
+    STA item_prog,X                   ; ...
     
 nextItem:
     INX                               ; next item
@@ -572,6 +585,38 @@ done:
     RTS                               ; return to caller
 .endproc
 done:
+    RTS                               ; return to caller
+.endproc
+
+;---------------------------------------------------------------------
+; ItemDecisions - every frame: look at the next ITEMS_PER_FRAME items (round robin) and let those
+; that are waiting in the center of a cell decide. Every item gets a turn at least once per animation step.
+;---------------------------------------------------------------------
+.proc ItemDecisions
+    LDA #ITEMS_PER_FRAME              ; items to look at in this frame
+    STA item_budget                   ; ...
+decideLoop:
+    LDX item_rr                       ; X = the item that is next
+    LDA item_type,X                   ; is this slot in use?
+    CMP #ITEM_FREE                    ; ...
+    BEQ nextItem                      ; no: skip it
+    LDA item_prog,X                   ; is it centered on a cell?
+    BNE nextItem                      ; no: it is sliding
+    LDA item_ndir,X                   ; has it reserved the next belt already?
+    CMP #ITEM_NO_NEXT                 ; ...
+    BNE nextItem                      ; yes: it slides on the next animation step
+    JSR ItemDecide                    ; look at the cell in front of it
+nextItem:
+    INC item_rr                       ; the next item is next time
+    LDA item_rr                       ; wrap around after the last item
+    CMP #MAX_ITEMS                    ; ...
+    BNE counted                       ; ...
+    LDA #$00                          ; ...
+    STA item_rr                       ; ...
+counted:
+    DEC item_budget                   ; one item looked at
+    BNE decideLoop                    ; more to look at in this frame
+
     RTS                               ; return to caller
 .endproc
     INY                               ; ...
