@@ -11,7 +11,9 @@
 .export InitCursor
 .export UpdateCursor
 .export UpdateCursorInHud
+.export UpdateCursorInPausedMenu
 .export MoveCursorInWorld
+.export MoveCursorInPauzeMenu
 .export ResetCursorPos
 
 .exportzp cursor_x
@@ -20,10 +22,11 @@
 
 .include "constants.asm"
 
+.import SelectableItemTable             ; From HUD
+.import SelectablePauseItemTable        ; From popup
 .import oam_copy
 .importzp conveyor_dir                  ; zp variable for conveyor direction
 .importzp selected_building_mode, flags ; vars from ram
-.import SelectableItemTable
 
 ;; ------------------
 ;; | BUTTON IMPORTS |
@@ -41,6 +44,10 @@
     JSR ResetCursorPos              ; start in the center of the tile grid
     JSR UpdateCursor                ; fills in sprite bytes in oam_copy
     RTS                             ; Return
+.endproc
+
+.proc SetCursorInPausedMenu
+
 .endproc
 
 .proc UpdateCursor                  ; Updates the cursor x an y pos in the oam copy for its position on the grid
@@ -95,6 +102,39 @@
     RTS                             ; Return
 .endproc    
 
+.proc UpdateCursorInPausedMenu
+    LDX #$00                        ; Load default offset 0 into X for the selectable item table (continue)
+
+    LDA flags                       ; Load the flags
+    AND #PAUSE_MENU_SELECTION       ; Check the bit for pause menu selection
+    BEQ calcCursorPos               ; If bit is not set keep teh default offset otherwise do change the offset 
+
+    LDX #$04                        ; Load offset of 4 into X for the selectable item table (Quit)
+
+    calcCursorPos:                  
+    LDA SelectablePauseItemTable, X ; Select the data from the popup SelectableItemTable
+    TAY                             ; Store the data in Y register
+
+    LSR                             ; left shift
+    LSR                             ; left shift
+    LSR                             ; left shift
+    LSR                             ; left shift
+    LSR                             ; Shift out x pos only keeping y pos (3 high bits)     
+    
+    CLC                             ; Clear the carry
+    ADC #POPUP_POS_Y                ; Add the popup Y Pos
+
+    STA cursor_y                    ; Store Y pos in the cursor_y
+    TYA                             ; reload the data from the HUD SelectableItemTable stored in Y
+    AND #%00011111                  ; AND to keep only the lower 5 bits
+    CLC                             ; Clear the carry
+    ADC #POPUP_POS_X                ; Add the popup x pos
+
+    STA cursor_x                    ; Store the new X pos
+    JSR UpdateCursor                ; Update the cursor
+    RTS                             ; Return
+.endproc
+
 .proc MoveCursorInWorld             ; Checks the button inputs to move the cursor on the world grid
     LDA #UP_BUTTON                  ; Load bitmask in A
     JSR CheckButtonPressed          ; Check if button was pressed
@@ -142,6 +182,28 @@ checkRight:                         ; Checks RIGHT button
 endMoveInWorld:
     JSR UpdateCursor                ; Update the cursor in the OAM_Copy
     RTS                             ; Return    
+.endproc
+
+.proc MoveCursorInPauzeMenu
+    LDA #UP_BUTTON
+    JSR CheckButtonPressed
+    BCS update
+
+    checkDown:
+        LDA #DOWN_BUTTON
+        JSR CheckButtonPressed
+        BCC end
+
+
+    update:
+        LDA flags                       ; Load flags
+        EOR #PAUSE_MENU_SELECTION       ; Flip (Paused MENU Selection flag)
+        STA flags                       ; Save new state
+
+        JMP UpdateCursorInPausedMenu  
+    
+    end: 
+        RTS                         ; Return
 .endproc
 
 .proc ResetCursorPos                ; Resets the cursor position
