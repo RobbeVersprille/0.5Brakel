@@ -13,11 +13,12 @@
     DEBUG_COIN_STATE        ; Debug (Add coins)
 .endenum
 
-    PAUSED_FLAG         = %00000001 ; bit 0 = paused
-    BUILD_MENU_FLAG     = %00000010 ; bit 1 = build mode
-    IS_BUILDING_FLAG    = %00000100 ; bit 2 = is building flag
-    ROTATE_FLAG         = %00001000 ; bit 3 = rotate selected item
-    TITLE_SCREEN        = %00010000 ; bit 4 = title screen is playing
+    PAUSED_FLAG          = %00000001 ; bit 0 = paused
+    PAUSE_MENU_SELECTION = %00000010 ; bit 1 = Selected pause menu (0 = continue, 1 = quit)
+    BUILD_MENU_FLAG      = %00000100 ; bit 2 = build mode
+    IS_BUILDING_FLAG     = %00001000 ; bit 3 = is building flag
+    ROTATE_FLAG          = %00010000 ; bit 4 = rotate selected item
+    TITLE_SCREEN         = %00100000 ; bit 5 = title screen is playing
 
 ;; ----------------------------------------------
 ;; CURSOR CONSTANTS
@@ -158,6 +159,16 @@ HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
 ;; ==============================================
 ;;  POPUP SCREEN CONSTANTS
 ;; ==============================================
+
+POPUP_YPOS_OFFSET = 3
+
+POPUP_WIDTH  = 16
+POPUP_HEIGHT = 8
+
+POPUP_POS_X = (SCREEN_WIDTH - POPUP_WIDTH) / 2
+POPUP_POS_Y = ((SCREEN_HEIGHT - POPUP_HEIGHT) / 2) - POPUP_YPOS_OFFSET
+
+POPUP_NAMETABLE_OFFSET = NAMETABLE_0 + (POPUP_POS_Y * SCREEN_WIDTH) + POPUP_POS_X
 
 ;; enum for pause screen states
 .enum
