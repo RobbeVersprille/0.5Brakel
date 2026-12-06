@@ -4,7 +4,9 @@
 ; Public subroutines (callable from any file that does .import):
 ;   FindConveyor   - IN: A = x (tile column 0..31), X = y (tile row 0..29)
 ;                    OUT: carry set = there is a conveyor on that tile and X = the offset of its
-;                    entry in conveyor_list (its direction: LDA conveyor_list + CONVEYOR_ENTRY_DIR,X)
+;                    entry in conveyor_list (its direction: LDA conveyor_list + CONVEYOR_ENTRY_DIR,X
+;                    then AND #CONVEYOR_DIR_MASK, because bit 7 of that byte is the 'item on this
+;                    belt' flag, see CONVEYOR_ENTRY_OCCUPIED)
 ;                    carry clear = no conveyor on that tile
 ;                    CPU only: it never touches the PPU, so call it from the input code.
 ;   PlaceConveyor  - IN: A = x (tile column), X = y (tile row)
@@ -17,6 +19,7 @@
 ;   RemoveConveyor - IN: A = x (tile column), X = y (tile row)
 ;                    OUT: carry clear = removed, carry set = there was no conveyor there (or the
 ;                    PPU queue was full: nothing changed)
+;                    Removes the entry from conveyor_list
 ;   SpawnItem      - IN: A = x (tile column), X = y (tile row) of the conveyor to put the item on,
 ;                    Y = item id (ITEM_WOOD .. ITEM_FOOD from constants.asm)
 ;                    OUT: carry clear = the item is on the belt and will travel along it,
@@ -25,8 +28,8 @@
 ;                    Called by the deposit points, factories and refineries to push a product onto
 ;                    the belt in front of them. Call it from the MAIN LOOP only.
 ;   InitConveyor   - IN: none; call once in reset, before NMI is enabled
-;   UpdateConveyor   - IN: none; call once per frame from the main loop
-;   DrawConveyor - IN: none; call from NMI, while VBlank is running
+;   UpdateConveyor - IN: none; call once per frame from the main loop
+;   DrawConveyor   - IN: none; call from NMI, while VBlank is running
 ;                    OUT: A = value for PPUCTRL bit 4 (OR it into $2000)
 ;
 ; All of them may change A, X and Y.
@@ -40,16 +43,40 @@
 ;   bit 1 of the step = palette colour order     ($3F05 / $3F06)
 ; Every conveyor on screen shares the same 4 tiles and palette 1, so the
 ; cost is 2 palette bytes + 1 register bit, whatever the number of belts.
-; Items are sprites that move 1 px per step, exactly like the belt texture.
+;
+; HOW THE ITEMS WORK
+;   An item is one slot in the item_* arrays (RAM) and one sprite in the item block of oam_copy.
+;   - Position: item_x / item_y = the sprite's top left pixel. An item sits exactly on one tile
+;     (a belt cell) and slides to the next cell in 8 steps of 1 px, one step per belt animation
+;     step, so it moves with the belt texture. Its sprite is as big as a tile, so it stays
+;     centered on the lane: moving horizontally it is centered vertically, moving vertically it is
+;     centered horizontally.
+;   - Pushing: an item that is centered on a cell looks at the cell in front of it (the next
+;     cell in the direction of its belt) before it slides on:
+;       * a conveyor no other item holds         -> the item reserves it and slides there
+;       * a conveyor another item holds          -> the item waits (a queue forms behind a blocked item)
+;       * a factory / refinery / selling point   -> the item is pushed into it, see ITEM_BUILDING_HOOKS
+;       * nothing                                -> the item waits at the end of the belt
+;     'An item is on this belt' is bit 7 of byte 3 of the conveyor's entry in conveyor_list. An item
+;     holds the cell it is on and, while it slides, the cell it slides to as well; it releases the
+;     old cell only when it has arrived. A cell is held by one item at a time, so two item sprites
+;     never overlap, also not where belts join.
+;   - Flicker: the hardware draws at most 8 sprites per scanline and 64 in total, and what does not
+;     fit is dropped: always the sprites that come last in OAM. So the order in OAM changes every
+;     frame (BuildItemSprites): the items of one slot parity (even / odd slot numbers) go first, and
+;     which parity that is changes every frame, so a sprite that is dropped is dropped for one
+;     frame at a time: it flickers instead of being invisible for a long time. Inside a
+;     parity the starting item moves on by one every frame, so who is dropped keeps changing.
+;     With more items than ITEM_OAM_SLOTS sprite slots, all item sprites flicker.
 ; ---------------------------------------------------------------------
 
 ; ---------------------------------------------------------------------
 ; TO BE IMPLEMENTED:
-; The push policy hand-off at the end of a cell (the TODO in ConveyorMoveItems), which needs the cell and building map.
-; Spawning items and turning sprites on.
-; Writing conveyors at run time. PlaceConveyor writes straight to the PPU, so during gameplay it should be fed from a buffer that the NMI flushes.
+; The item hand-off: FindFactory / FindRefinery / FindSellingPoint and
+; TakeFactoryInput / TakeRefineryInput / TakeSellingPointInput
+; The deposit points, factories and refineries calling SpawnItem.
+; Item removal when a conveyor is removed.
 ; Per-cell attribute bytes once other background content exists.
-; Sprite limits: the hardware allows 64 sprites and 8 per scanline, so a long row of items will start to drop sprites.
 ; ----------------------------------------------------------------------
 
 .include "constants.asm"
