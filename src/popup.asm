@@ -30,7 +30,8 @@
 
 .importzp string_ptr
 .import string_size
-.import DrawText
+.import rect1_pos, rect1_dims
+.import DrawText, DrawAllConveyorsInRect
 
 POPUP_YPOS_OFFSET = 3
 
@@ -249,7 +250,9 @@ end:
 ;; registers used: A, X, Y
 .proc ClosePopupScreen
     LDA #EMPTY_TILE
-    JMP DrawBackdrop
+    JSR DrawBackdrop
+
+    JMP RefillRect
 .endproc
 
 ;; draws a backdrop color to ppu vram
@@ -295,6 +298,24 @@ drawColumn:
     BNE drawRow ; if amount of rows did not reach 0, keep looping
 
     PLA ; pop tile index from stack
+    RTS
+.endproc
+
+.proc RefillRect
+
+    ;; setup rect1 with popup rectangle
+    LDA #POPUP_POS_X
+    STA rect1_pos
+    LDA #POPUP_POS_Y
+    STA rect1_pos + 1
+    LDA #POPUP_WIDTH
+    STA rect1_dims
+    LDA #POPUP_HEIGHT
+    STA rect1_dims + 1
+
+    JSR DrawAllConveyorsInRect
+
+end:
     RTS
 .endproc
 

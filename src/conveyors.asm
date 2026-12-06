@@ -53,7 +53,9 @@
 .import PaletteData                   ; palette bytes from chr.asm
 .import oam_copy                      ; sprite buffer from oam.asm (sent to the PPU by TransferOamData)
 .import QueueTileWrite                ; queues a PPU write for the NMI, from ppuqueue.asm
+.import rect2_pos, rect2_dims, IsOverlappingRect
 
+.export DrawAllConveyorsInRect
 .export PlaceConveyor                 ; make visible to other files
 .export RotateConveyor                ; make visible to other files
 .export RemoveConveyor                ; make visible to other files
@@ -375,4 +377,47 @@ ready:
     ASL A                             ; ... = PPUCTRL background pattern table select
 
     RTS                               ; return to caller
+.endproc
+
+.proc DrawAllConveyorsInRect
+    ;; setup dimensions for conveyor
+    LDA #$00
+    TAY
+    STA rect2_dims
+    STA rect2_dims + 1
+
+    ;; check if there are any conveyors in the list
+    ORA conveyor_list_end
+    BEQ end
+
+loopConveyor:
+    LDA conveyor_list, Y
+    STA rect2_pos
+    STA conveyor_x
+    INY
+    LDA conveyor_list, Y
+    STA rect2_pos + 1
+    STA conveyor_y
+    INY
+    
+    JSR IsOverlappingRect
+    BCC skipConveyor
+
+    JSR PositionToAddress
+    STX PPU_ADDR
+    STA PPU_ADDR
+
+    LDA #CONVEYOR_FIRST_TILE
+    CLC
+    ADC conveyor_list, Y
+
+    STA PPU_DATA
+
+skipConveyor:
+    INY
+    CPY conveyor_list_end
+    BNE loopConveyor
+
+end:
+    RTS
 .endproc

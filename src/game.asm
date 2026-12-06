@@ -26,6 +26,7 @@
 .import ShowHud, InitHud, SetHudUpdateFlag, UpdateHud
 .import InitText
 .import InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
+.import IsOverlappingRectTest
 
 ;; ------------------
 ;; | BUTTON IMPORTS |
