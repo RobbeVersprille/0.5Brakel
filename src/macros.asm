@@ -1,8 +1,30 @@
 ;; GLOBAL MACROS
 
 ;; ========================================================
-;;  PPU macros
+;;  Text macros
 ;; ========================================================
+
+;; loads arguments into variables needed for drawing
+;; a text table
+;; @param table: address of the table to draw
+;; @param size: size of the table
+;; @param nametable: the first nametable address to write to
+;; registers used: A
+;; needed includes: string_table_ptr, string_table_size, nametable_offset
+.macro SetupTextTable table, size, nametable
+    LDA #<table
+    STA string_table_ptr
+    LDA #>table
+    STA string_table_ptr + 1
+
+    LDA #<nametable
+    STA nametable_offset
+    LDA #>nametable
+    STA nametable_offset + 1
+
+    LDA #size
+    STA string_table_size
+.endmacro
 
 ;; ========================================================
 ;;  Numbers macros
