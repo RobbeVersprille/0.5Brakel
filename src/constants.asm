@@ -229,6 +229,7 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     SFX_BUTTON_PRESSED
     SFX_BUTTON_UNPRESSED
     SFX_DEATH
+    SFX_FAILED_INPUT
 .endenum
 ;; ==============================================
 ;;  PALETTE ENUM
@@ -272,12 +273,12 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     CURSOR_TILE
     
     FACTORY_TILE
+    
+    WORKER_TILE
 
-    TILE_ID_1B = $1B       ; pinned: EMPTY_HUD_TILE must be $20 (ASCII space)
-    TILE_ID_1C
-    TILE_ID_1D
-    TILE_ID_1E
-    TILE_ID_1F
+    AREA_SELECT_HUD_TILE
+    AREA_SELECT_CURSOR_TILE
+    Area_Corner_top
 
     EMPTY_HUD_TILE      ; also part of the font DONT MOVE!!!
 
