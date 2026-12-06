@@ -1,6 +1,8 @@
 ; Tom's Favourite NES Game
 .include "constants.asm"
 
+.export LoadPalette
+
 .import InitConveyor, UpdateConveyor, DrawConveyor 
 .import FindConveyor                  ; is there a conveyor on this tile? (A = x, X = y)  CPU only, use it in the input
 .import PlaceConveyor                 ; add a conveyor (A = x, X = y), its tile is queued for the NMI   CALL FROM THE MAIN LOOP
@@ -26,6 +28,11 @@
 .import ShowHud, InitHud, UpdateItemAmount, ShowCost, HideCost
 .import InitText
 .import popup_state, InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
+.import SetupTitleScreen, ShowTitleScreen, UpdateTitleScreen, InitTitleScreen, HandleTitleStartPress
+.import UpdateScroll, InitScroll
+
+.import ResetGame, StartGame
+.import DisableRendering, EnableRendering, ppu_mask_copy
 
 ;; ------------------
 ;; | BUTTON IMPORTS |
@@ -54,6 +61,8 @@
 .importzp selected_building_mode, flags
 .import temp
 
+.export nmi_flag
+
 .setcpu "6502"
 
 
@@ -70,11 +79,11 @@
     sfx_channel:      .res 1         ; sound effect channel to use  ;; Code from the book
 
     nmi_flag:    .res 1        ; set by the NMI, cleared by the main loop 
-        HANDLE_FRAME        = %00000001
-        DISABLE_RENDERING   = %00000010
-
-.segment "BSS"
-    ppu_mask_copy: .res 1    ; copy of the ppu_mask register
+        HANDLE_FRAME        = %00000001 ; flag is set after nmi happened
+        DISABLE_RENDERING   = %00000010 ; flag for disabling rendering
+        ENABLE_RENDERING    = %00000100 ; flag for enabling rendering
+        WAIT_RENDER_FRAME   = %00001000 ; flag that tells the main loop to wait a frame before enabling rendering
+        SKIP_NMI            = %00010000 ; skip nmi
 
 .segment "CODE"
 ;;code from the book
@@ -115,36 +124,19 @@ reset:                             ; Reset label
 
     INX             ; X = 0 (FF + 1 = 0 )
     STX PPU_CTRL    ; Disable NMI
-    STX ppu_mask_copy
     STX PPU_MASK    ; Disable rendering
     STX $4010       ; Disable DMC IRQ
     STX $4015       ; Disable APU channels
 
     LDA #$FF                    ; Y = $FF hides a sprite
     LDX #$00                    ; X = byte index in the OAM shadow page
-clearOam:
-    STA $0200,X                 ; hide this byte of the shadow OAM
-    INX                         ; next byte
-    BNE clearOam                ; until all 256 bytes are done
 
     ; Initialize variables state
-    LDA #$00        
-    JSR InitButtonData          ; Expects A = 0
-    STA selected_building_mode
-    STA flags     
+    LDA #$00
     STA sfx_channel
+    STA nmi_flag                ; no NMI has happened yet
 
-    JSR InitOamData
-    JSR InitCursor
-    JSR InitConveyor            ; conveyor animation and items start from step 0
-    JSR InitPpuQueue            ; empty queue for the PPU writes of the main loop
-    JSR InitHud
-    JSR InitFactory
-    JSR InitRefinery
-    JSR InitMoney
-    JSR InitNumbers
-    JSR InitText
-    JSR InitPopupScreen
+    JSR ResetGame
 
     ;; code from the book
     LDA #1
@@ -164,31 +156,19 @@ vblank2:                           ; second vblank wait so the PPU is fully warm
     BIT PPU_STATUS
     BPL vblank2
 
-    LDA #$00
-    STA nmi_flag                ; no NMI has happened yet
-
-    ; Rendering is still off, so the PPU may be written at any time
-    JSR LoadPalette     ; Loading the pallet data into memory
-    JSR ClearNametable  ; empty tiles + attribute table
-
-    JSR ShowHud
-
-enable_rendering:
-	LDA #%10000000	; Enable NMI
-	STA PPU_CTRL
-	LDA #%00011110	; Enable Sprites
-    STA ppu_mask_copy
-	STA PPU_MASK
-
 reset_scroll:
-    LDA #$00
-    STA PPU_SCROLL   ; set x-scroll to 0
-    STA PPU_SCROLL   ; set y-scroll to 0
 
     ;; code from book
     LDA #0           ; Select song 1
     JSR play_music
     ;;
+    
+enable_rendering:
+    LDA #%10000000	; Enable NMI
+	STA PPU_CTRL
+	LDA #%00011110	; Enable Sprites
+    STA ppu_mask_copy
+	STA PPU_MASK
 
     ; FOREVER LOOP
     forever:
@@ -197,24 +177,61 @@ reset_scroll:
             AND #HANDLE_FRAME
             BEQ waitNmi                 ; no: wait
             DEC nmi_flag
-        
 
         JSR Main ; Main loop | START YOUR ADVENTURE HERE !!!!!!!!! |
         JMP forever
 
-
-
 .proc Main                         ; MAIN LOOP OF THE GAME
-    JSR ReadController             ; Read controller input
+
+checkWaitFrame:
+    LDA nmi_flag                ; load nmi flags in A
+    AND #WAIT_RENDER_FRAME      ; check if we need to wait a frame to enable rendering
+    BEQ checkEnableRendering    ; if not check if rendering needs to be enabled
+
+    ;; disable wait frame flag
+    LDA nmi_flag
+    AND #(WAIT_RENDER_FRAME ^ $FF)
+    STA nmi_flag
+
+    ;; skip other to first update
+    JMP earlyUpdate
+
+checkEnableRendering:
+    ;; check if rendering needs to be enabled
+    LDA nmi_flag
+    AND #ENABLE_RENDERING   ; check if ENABLE_RENDERING flag is set
+    BEQ earlyUpdate         ; if not, go to first update
+
+    ;; disable enable frame flag
+    LDA nmi_flag
+    AND #(ENABLE_RENDERING ^ $FF)
+    STA nmi_flag
+
+    ;; enable rendering
+    JSR EnableRendering
+
+earlyUpdate:
     
+    JSR ReadController             ; Read controller input
+
+    ;; check which update needs to be done
+    handleSpecificUpdate:
+        LDA flags
+        AND #TITLE_SCREEN
+        BEQ updateGameplay
+
+updateTitleScreen:
+    JSR UpdateTitleScreen
+    JSR HandleStartGame
+
+    JMP lateUpdate
+
+updateGameplay:
     JSR HandlePaused               ; Handles/Updates the paused state of the game
 
     LDA flags
     AND #PAUSED_FLAG               ; check bit 0 of the flags is set
     BNE end                        ; Game paused skip all other code
-
-    JSR UpdateConveyor             ; once per frame
-    JSR UpdateFactory
 
     JSR HanldeWorldMovement        ; Handels the movement in the world
     JSR HandleBuild                ; Handels Build Logic
@@ -224,6 +241,10 @@ reset_scroll:
     ; JSR PlaceWorker
     ; JSR SelectArea
     ; JSR HandleDestroy
+
+lateUpdate:
+    JSR UpdateConveyor               ; once per frame
+    JSR UpdateFactory
 
 end:                               ; END of MAIN
     RTS
@@ -242,10 +263,7 @@ end:                               ; END of MAIN
     INX
     CPX #32                 ; 4 bg palettes + 4 sprite palettes
     BNE @loop
-
-    LDA #$00                ; writing $2006 disturbs the scroll, so reset it
-    STA PPU_SCROLL
-    STA PPU_SCROLL
+    
     RTS
 .endproc
 
@@ -447,14 +465,49 @@ attributeLoop:
         RTS                         ; Return
 .endproc
 
+;; check if the game needs to start
+.proc HandleStartGame
+    ;; check if the start button is pressed
+    LDA #START_BUTTON       ; load start button mask in A
+    JSR CheckButtonPressed  ; check if start is pressed
+    BCS handlePress         ; if carry is set, handle the press
+
+    RTS
+
+handlePress:
+    JSR HandleTitleStartPress   ; notify the title screen that start is pressed
+    BCS startGame               ; if the carry is set, disable rendering and start the game
+    
+    RTS
+
+startGame:
+    JSR DisableRendering    ; disable rendering
+    
+    ;; enable rendering next frame
+    LDA nmi_flag                                ; load nmi flags in A
+    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME) ; or in the desired flags
+    STA nmi_flag                                ; store new flags in nmi flags
+
+    JSR StartGame   ; initialise everything for starting the game
+    
+    ;; disable title screen flag
+    LDA flags                   ; load game flags in A
+    AND #(TITLE_SCREEN ^ $FF)   ; disable TITLE_SCREEN flag
+    STA flags                   ; store new flags in game flags
+
+    RTS
+.endproc
 
 .proc HandlePaused                  ; Handles/Updates the paused state of the game
-    LDA #START_BUTTON               ; Load bitmask in A
-    JSR CheckButtonPressed          ; Check for new press of start button
-    BCC endPaused                   ; Carry clear so no new press
-   
+    ;; check if start button is pressed
+    LDA #START_BUTTON       ; Load bitmask in A
+    JSR CheckButtonPressed  ; Check for new press of start button
+    BCC endPaused           ; Carry clear so no new press
+
+    ;; disable rendering for 1 frame
+    JSR DisableRendering
     LDA nmi_flag
-    ORA #DISABLE_RENDERING
+    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
     STA nmi_flag
 
     ; Toggle paused flag
@@ -734,59 +787,54 @@ attributeLoop:
     TYA                         ; save Y
     PHA                         ; ...
 
-    LDA nmi_flag
-    AND #DISABLE_RENDERING
-    BEQ enable_rendering
-
-disable_rendering:
-    LDA ppu_mask_copy
-    AND #%11100111
-    STA ppu_mask_copy
-    STA PPU_MASK
+    JSR TransferOamData
 
     LDA nmi_flag
-    AND #(DISABLE_RENDERING ^ $FF)
-    STA nmi_flag
+    AND #SKIP_NMI
+    BNE skipNMI
 
-    JMP update
+handleUpdate:
+    LDA flags
+    AND #TITLE_SCREEN
+    BEQ updateGameplay
 
-enable_rendering:
-    LDA ppu_mask_copy
-    ORA #%00011000
-    STA ppu_mask_copy
-    STA PPU_MASK
+    ;; updates that only need to happen during the title screen
+updateTitleScreen:
+    JSR UpdateTitleScreen
+    JMP lateUpdate
 
-update:
-    JSR TransferOamData         ; Transfer the OAM_Copy to the PPU
+    ;; updates that only need to happen during gameplay
+updateGameplay:
     JSR UpdatePopupScreen
     
     ;; TODO Check with viktor if this is needed and not the all hud update 
     LDA #MONEY_AMOUNT_ITEM
     JSR UpdateItemAmount
     
-
-SkipHudUpdate:
     JSR HandleCostDisplay       ; Handles the displaying of the cost indicator
     JSR FlushPpuQueue           ; send the PPU writes that the main loop queued (conveyor tiles)
     
     JSR DrawConveyor            ; palette writes, returns PPUCTRL bit 4 in A
     ORA #%10000000              ; PPUCTRL bit 7: keep NMI enabled (OR in your other PPUCTRL bits)
     STA PPU_CTRL                ; must come after the palette writes
-    LDA #$00                    ; scroll 0, 0
-    STA PPU_SCROLL              ; x scroll
-    STA PPU_SCROLL              ; y scroll
+
+
+    ;; all updates that needs to be done at the end
+lateUpdate:
+    JSR UpdateScroll
+    JSR famistudio_update       ; code from the book
 
 end:
-    jsr famistudio_update       ; code from the book
-    inc nmi_flag                ; sets the first bit
+    INC nmi_flag                ; sets the first bit
 
+skipNMI:
     PLA                         ; restore Y
     TAY                         ; ...
     PLA                         ; restore X
     TAX                         ; ...
     PLA                         ; restore A
-    RTI                            ; Return from NMI-interrupt
-
+    
+    RTI                         ; Return from NMI-interrupt
 .endproc
 
 irq:                               ; IRA INTERUPT
