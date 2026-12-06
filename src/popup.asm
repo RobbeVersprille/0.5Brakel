@@ -4,8 +4,6 @@
 
 ;; ========================EXPORTS=========================
 
-;; -----------------------VARIABLES------------------------
-
 ;; ----------------------SUBROUTINES-----------------------
 ;; InitPopupScreen
 ;;  initialises pause screen variables
@@ -28,10 +26,10 @@
 
 .export InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
 
-.importzp string_ptr
-.import string_size
+.importzp string_table_ptr
+.import string_table_size, nametable_offset
 .import rect1_pos, rect1_dims
-.import DrawText, DrawAllConveyorsInRect
+.import DrawTextTable, DrawAllConveyorsInRect
 
 POPUP_YPOS_OFFSET = 3
 
@@ -44,12 +42,10 @@ POPUP_POS_Y = ((SCREEN_HEIGHT - POPUP_HEIGHT) / 2) - POPUP_YPOS_OFFSET
 POPUP_NAMETABLE_OFFSET = NAMETABLE_0 + (POPUP_POS_Y * SCREEN_WIDTH) + POPUP_POS_X
 
 .segment "ZEROPAGE"
-table_address:  .res 2  ; address of item table to use in ShowPopupScreen
 
 .segment "BSS"
 popup_state:    .res 1  ; byte containing flags for pause screen
 write_address:  .res 2  ; address to write to in ppu
-table_size:     .res 1  ; size of the table to use in ShowPopupScreen
 
 .segment "CODE"
 
@@ -61,8 +57,6 @@ table_size:     .res 1  ; size of the table to use in ShowPopupScreen
     STA popup_state
     STA write_address
     STA write_address + 1
-    STA table_address
-    STA table_address + 1
 
     RTS
 .endproc
@@ -139,7 +133,7 @@ checkShowItems:
     AND #(SHOW_GAMEOVER_SCREEN | SHOW_PAUSE_SCREEN)
     BEQ end
 
-    JSR ShowPopupItems
+    JSR DrawTextTable
 
 end:
     LDA #$00
@@ -150,99 +144,21 @@ end:
 
 ;; sets up the pause popup screen
 ;; and puts the necessary text in it
-;; registers used: A, X, Y
+;; registers used: A
 .proc SetupPauseScreen
 
-    ;; set item table to use in ShowPopupScreen
-    LDA #<PauseItemTable
-    STA table_address
-    LDA #>PauseItemTable
-    STA table_address + 1
-
-    ;; set size of item table to use in ShowPopupScreen
-    LDA #PAUSE_ITEM_TABLE_SIZE
-    STA table_size
-
+    ;; setup variables for displaying pause item table
+    SetupTextTable PauseItemTable, PAUSE_ITEM_TABLE_SIZE, POPUP_NAMETABLE_OFFSET
     RTS
 .endproc
 
 ;; sets up the game over popup screen
 ;; and puts the necessary text in it
-;; registers used: A, X, Y
+;; registers used: A
 .proc SetupGameoverScreen
 
-    ;; set item table to use in ShowPopupScreen
-    LDA #<GameoverItemTable
-    STA table_address
-    LDA #>GameoverItemTable
-    STA table_address + 1
-
-    ;; set size of item table to use in ShowPopupScreen
-    LDA #GAMEOVER_ITEM_TABLE_SIZE
-    STA table_size
-
-    RTS
-.endproc
-
-;; shows a popup screen
-;; @param table_address: address of table where it should get its items from
-;; @param table_size: size of the table
-;; registers_used: A, X, Y
-.proc ShowPopupItems
-    ;; draw the items on the popup
-    LDY #$00    ; load byte index in item table (one item has 4 bytes)
-
-loopTable:
-
-    ;; set ppu addres to item position
-    CLC
-    LDA (table_address), Y          ; load position in A
-    ADC #<POPUP_NAMETABLE_OFFSET    ; add low byte of offset to position
-    TAX                             ; save new position in X for later
-    LDA #>POPUP_NAMETABLE_OFFSET    ; load high byte of offset into A
-    ADC #$00                        ; add carry from previous addition into high byte
-
-    STA PPU_ADDR    ; store high byte into ppu address
-    TXA             ; transfer low byte saved in X into A
-    STA PPU_ADDR    ; store low byte into ppu address
-
-checkPauseText:
-    CPY #0          ; compare current index to title index of popup
-    BEQ showText    ; if they are equal, just draw the text
-
-    ;; draw a option indicator first
-handleSelectableItem:
-    LDA #OPTION_INDICATOR_TILE  ; load indicator tile in A
-    STA PPU_DATA                ; store indicator tile in ppu data
-
-showText:
-    ;; store pause text into string_ptr
-    INY                     ; increment byte index (2nd byte)
-    LDA (table_address), Y  ; load low byte of text into A
-    STA string_ptr          ; store low byte into string_ptr
-    INY                     ; increment byte index (3rd byte)
-    LDA (table_address), Y  ; load high byte of pause text into A
-    STA string_ptr + 1      ; store high byte into string_ptr
-
-    ;; store string size into variable string_size
-    INY                     ; increment byte index (4th byte)
-    LDA (table_address), Y  ; load size of text in a
-    STA string_size         ; store size in string_size
-
-    TYA             ; save byte index in A (gets modified in DrawText)
-    TAX             ; save byte index in X (A also gets modified in DrawText)
-
-    JSR DrawText    ; draw the pause text to the screen
-
-    TXA             ; load byte index into A
-    TAY             ; load byte index back into Y
-
-loopEnd:
-    INY             ; increment table index (all bytes in 1 table entry have been processed)
-    CPY table_size  ; compare current index to total entries
-    BNE loopTable   ; keep looping while current index is less than total entries
-
-end:
+    ;; setup variables for displaying gamover item table
+    SetupTextTable GameoverItemTable, GAMEOVER_ITEM_TABLE_SIZE, POPUP_NAMETABLE_OFFSET
     RTS
 .endproc
 
