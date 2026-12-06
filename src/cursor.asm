@@ -240,6 +240,9 @@ endMoveInWorld:
         CMP #CONVEYOR_STATE       
         BEQ SetSpriteAsConveyor
 
+        CMP #AREA_SELECT_STATE       
+        BEQ SetSpriteAsArea
+
         CMP #FACTORY_STATE
         BEQ SetSpriteAsFactory
 
@@ -264,10 +267,14 @@ endMoveInWorld:
             ADC conveyor_dir
             STA oam_copy, X
             JMP endBuildModes
+        SetSpriteAsArea:            ; Set Sprite as area select
+            LDA #AREA_SELECT_CURSOR_TILE
+            STA oam_copy, X
+            JMP UpdateCursorAddons  ; Update the extra sprites for cursor selection
         SetSpriteAsFactory:         ; Set Sprite as factory
             LDA #FACTORY_TILE       ; TODO SET Factory and rotation sprite instead of this
             STA oam_copy, X
-            JMP endBuildModes
+            JMP UpdateCursorAddons
         SetSpriteAsRefinery:        ; Set Sprite as refinery
             LDA #REFINERY_TILE
             STA oam_copy, X
@@ -284,4 +291,13 @@ endMoveInWorld:
         RTS                         ; Return
 .endproc
 
+.proc UpdateCursorAddons
+    TXA
+    PHA
 
+
+    PLA
+    TAX
+    INX 
+    RTS                             ; Return
+.endproc

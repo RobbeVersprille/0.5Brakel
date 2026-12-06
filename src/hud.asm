@@ -506,7 +506,7 @@ SELECTABLE_ITEM_AMOUNT = ItemTableEnd - SelectableItemTable
 SelectableItemTable:
     .byte ((3 << 5) | 14), PLACEHOLDER_TILE, $FF
     .byte ((3 << 5) | 16), CONVEYER_RIGHT,   $FF
-    .byte ((3 << 5) | 18), PLACEHOLDER_TILE, $FF
+    .byte ((3 << 5) | 18), AREA_SELECT_HUD_TILE, $FF
     .byte ((3 << 5) | 20), FACTORY_TILE, $FF
     .byte ((3 << 5) | 22), REFINERY_TILE, $FF
     .byte ((3 << 5) | 24), PLACEHOLDER_TILE, $FF

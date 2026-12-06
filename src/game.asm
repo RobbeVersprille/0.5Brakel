@@ -89,6 +89,11 @@
         WAIT_RENDER_FRAME   = %00001000 ; flag that tells the main loop to wait a frame before enabling rendering
         SKIP_NMI            = %00010000 ; skip nmi
 
+
+.segment "BSS"
+    selected_deposit_index: .res 1
+    corner1_x:    .res 1
+    corner1_y:    .res 1   
 .segment "CODE"
 ;;code from the book
 ; FamiStudio config.
@@ -140,8 +145,6 @@ reset:                             ; Reset label
     STA sfx_channel
     STA nmi_flag                ; no NMI has happened yet
 
-    JSR ResetGame
-
     ;; code from the book
     LDA #1
     LDX #.lobyte(music_data_untitled)
@@ -151,6 +154,14 @@ reset:                             ; Reset label
     LDY #.hibyte(sounds)
     JSR famistudio_sfx_init
     ;;
+    
+    JSR ResetGame
+
+
+;;TEMP
+    JSR InitAreaSelectVars ; Initialise the area select vars
+        
+    
 
 wait_vblank:                       ; Wait for the PPU to start
     BIT PPU_STATUS        ; Reads the PPU-status; bit 7 = VBlank on/off
@@ -243,7 +254,6 @@ updateGameplay:
 
     ; TODO: implement these  
     ; JSR PlaceWorker
-    ; JSR SelectArea
     ; JSR HandleDestroy
 
 lateUpdate:
@@ -393,7 +403,13 @@ attributeLoop:
     ORA #IS_BUILDING_FLAG           ; Set is building flag 
     STA flags                       ; Store the new flag
     JSR ResetCursorPos              ; Reset the cursor to the grid
-    JMP endHandleHud                ; Skip to end
+    
+    LDA selected_building_mode      ; Load the selected build mode
+    CMP #AREA_SELECT_STATE          ; Check for area select
+    BNE endHandleHud                ; Skip to end when not in that state
+    
+    JSR InitAreaSelectVars          ; Re init the vars for this
+    JMP endHandleHud                ; Skip To end
 
     AddDebugAmount:                 ; Add the debug amount of coins to money 
        LDX #$00                     ; Set the offset to 0
@@ -422,7 +438,7 @@ attributeLoop:
     SBC cost + 1                    ; Subtract cost from money (byte 1)
     LDA money + 2                   ; Load money (byte 2)
     SBC #0                          ; byte 2: cost has no byte here, so subtract 0 plus the borrow
-    BCC endhandleBuild              ; carry clear -> money < cost so we cant afford
+    BCC failedBuild                 ; carry clear -> money < cost so we cant afford
 
     JSR Build                       ; Handel the specific build logic of the selected item 
 
@@ -432,6 +448,11 @@ attributeLoop:
     BCC endhandleBuild              ; No new press skip Rotate logic
 
     JSR Rotate                      ; Rotate teh selected item
+    JMP endhandleBuild
+    
+    failedBuild:
+        LDA #SFX_FAILED_INPUT
+        JMP play_sfx
 
     endhandleBuild:
         RTS                         ; Return
@@ -447,8 +468,13 @@ attributeLoop:
 
     CheckConveyor: 
     CMP #CONVEYOR_STATE             ; Check if this item is selected 
-    BNE CheckFactory                ; no: check next item
+    BNE CheckAreaSelect             ; no: check next item
     JMP HandleConveyorBuild         ; Handle the build logic for this item
+
+    CheckAreaSelect: 
+    CMP #AREA_SELECT_STATE          ; Check if this item is selected 
+    BNE CheckFactory                ; no: check next item
+    JMP HandleAreaSelection         ; Handle the build logic for this item
 
     CheckFactory:   
     CMP #FACTORY_STATE              ; Check if this item is selected 
@@ -800,11 +826,52 @@ startGame:
         RTS                         ; Return
 .endproc
 
-.proc HandleAreaSelection
-    LDA #A_BUTTON
-    JSR CheckButtonPressed
-    BCC end
+.proc InitAreaSelectVars  
+    LDA #$FF
+    STA selected_deposit_index
+    STA corner1_x
+    STA corner1_y
+    RTS
+.endproc
 
+.proc HandleAreaSelection
+    LDA #A_BUTTON                   ; Load the bitmask for A button
+    JSR CheckButtonPressed          ; Check if the button was pressed
+    BCC end                         ; Carry clear so no new press jump to end
+
+    LDA selected_deposit_index      ; Load the selected depo index
+    AND #$FF                        ; Check if it is set (not = #$FF)
+    BNE selectCorner1               ; Not equal so depo has been selected start selecting corner
+    JMP failedEnd
+    ;; Select a new depo
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    ; JSR FindDeposit               ; Return index in X register and set carry flag on a hit
+    ; BCC failedEnd
+
+    LDX #$00                        ; temp index remove when deposit has a function                 TODO REMOVE !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    STX selected_deposit_index      ; Store the index in selected_deposit_index for later use
+    JMP end                         ; Jump To end
+
+    selectCorner1:
+    LDA corner1_y                  ; Load the corner 1 Y pos
+    AND #$FF                        ; Check if it is set (not = #$FF)
+    BNE selectCorner2               ; Not equal so corner 1 has been selected start selecting other corner
+
+    LDA cursor_x                    ; the tile column under the cursor
+    STA corner1_x                   ; Store the current x coord
+    LDA cursor_y                    ; the tile row under the cursor
+    STA corner1_y                   ; Store the current y coord
+    RTS                             ; Return
+
+    selectCorner2:
+
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    ; JSR FindResource                ; Find a resource in an area sets the carry
+    ; BCC failedEnd
+    JSR SubCostFromMoney            ; Subtract the cost from money
+    RTS
     ;; check if a deposit has been selected default value #$FF as index (need variable)
     ;; No:
     ; Find diposit
@@ -824,9 +891,11 @@ startGame:
     ; Byte 1 tile index corner 1 
     ; Byte 2 tile index corner 2 
     ; Byte 4 resource type 
-
+    failedEnd:
+        LDA #SFX_FAILED_INPUT
+        JMP play_sfx
     end:
-        RTS                         ; Return
+        RTS                         ; return 
 .endproc
 
 .proc HandleWorkerAssignment
