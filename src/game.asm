@@ -566,8 +566,11 @@ startGame:
         JMP endPaused               ; Jump to the and of the toggle logic
 
     backToStartLogic:
-        ; TODO ASK VIKTOR FOR CORRECT FLAG
-
+        JSR DisableRendering
+        LDA nmi_flag
+        ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
+        STA nmi_flag
+        JMP ResetGame
     endPaused:                    ; and of pause menu
         RTS
 .endproc

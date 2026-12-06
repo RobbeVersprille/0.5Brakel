@@ -26,6 +26,8 @@
 .import InitText, InitNumbers, InitPopupScreen, InitHud, InitTitleScreen, InitCursor
 .import InitMoney
 
+.import famistudio_music_play
+
 .import ShowHud, ShowTitleScreen, SetupTitleScreen, LoadPalette
 
 .importzp selected_building_mode, flags
@@ -68,6 +70,9 @@ initialiseReset:
     JSR InitTitleScreen
     JSR SetupTitleScreen
     JSR ShowTitleScreen
+
+    LDA #0  ;; TODO: Load the title screen song here
+    JSR famistudio_music_play
 
     RTS
 
