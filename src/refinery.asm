@@ -142,6 +142,11 @@ refineryInitLoop:                    ; Loop through all refinery slots
     RTS
 .endproc
 
+;; TODO: IMPLEMENT
+;; draws all conveyors that overlap with a specified rectangle
+;; @param rect1_pos: position of rect to compare to
+;; @param rect1_dims: dimensions of rect to compare to
+;; registers used: A, X, Y
 .proc DrawAllRefineriesInRect
     RTS
 .endproc

@@ -487,43 +487,47 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     RTS                          ; Return from subroutine
 .endproc                     ; End subroutine
 
+;; draws all factories that overlap with a rectangle again
+;; @param rect1_pos: position of the rectangle to compare with
+;; @param rect2_dims: dimensions of the rectangle to compare with
+;; registers used: A, X, Y
 .proc DrawAllFactoriesInRect
-    LDX #$00
+    LDX #$00    ; load first factory index
 
 loopFactories:
+    LDA factory_x, X    ; load x pos of factory in A
+    STA rect2_pos       ; store in x postition of second rect
+    LDA factory_y, X    ; load y pos of factory in A
+    STA rect2_pos + 1   ; store in y position of second rect
 
-    LDA factory_x, X
-    STA rect2_pos
-    LDA factory_y, X
-    STA rect2_pos + 1
+    LDA factory_width, X    ; load width of factory in A
+    STA rect2_dims          ; store in x dimension of second rect
+    LDA factory_height, X   ; load height of factory in A
+    STA rect2_dims + 1      ; store in y dimension of second rect
 
-    LDA factory_width, X
-    STA rect2_dims
-    LDA factory_height, X
-    STA rect2_dims + 1
+    JSR IsOverlappingRect   ; check if the factory is overlapping the rectangle
+    BCC skipFactory         ; if carry clear, its not overlapping so skip this factory
 
-    JSR IsOverlappingRect
-    BCC skipFactory
+    TXA ; transfer X to A
+    PHA ; push current factory index
 
-    TXA
-    PHA
-
-    JSR ForceDrawFactory
+    JSR ForceDrawFactory    ; draw this factory
     
-    PLA
-    TAX
+    PLA ; pop current factory index
+    TAX ; transfer to X
 
 skipFactory:
-    INX
-    CPX #MAX_FACTORIES
-    BNE loopFactories
+    INX                 ; increment factory index
+    CPX #MAX_FACTORIES  ; compare to total amount of factories
+    BNE loopFactories   ; keep looping if they are not equal
 
     RTS
 .endproc
 
 ;; TODO:
 ;; This is identical to FactoryDraw except it draws to vram immediatly
-;; instead of to ppu queue
+;; instead of to ppu queue, this is used in DrawAllFactoriesInRect since
+;; rendering is disabled so we are not limited to vblank cycles
 .proc ForceDrawFactory
     LDY factory_y, X                 ; Y = tile row of this factory
     LDA factory_x, X                 ; A = tile column of this factory

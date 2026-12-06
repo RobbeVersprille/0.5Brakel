@@ -74,12 +74,12 @@ checkGameoverShow:
     AND #SHOW_GAMEOVER_SCREEN   ; check if SHOW_GAMEOVER_SCREEN flag is set
     BEQ checkPauseShow          ; check next state if the flag is not set
 
-    LDA popup_state
-    ORA #SHOW_POPUP_BACKGROUND
-    STA popup_state
+    LDA popup_state             ; load current state in A
+    ORA #SHOW_POPUP_BACKGROUND  ; or with show background flag
+    STA popup_state             ; store new flags
 
-    JSR SetupGameoverScreen  ; setup text table variables to show
-    JMP end
+    JSR SetupGameoverScreen     ; setup text table variables to show
+    JMP end                     ; immediatly go to the end of subroutine
 
     ;; check if pause screen needs to be shown
 checkPauseShow:
@@ -87,16 +87,16 @@ checkPauseShow:
     AND #SHOW_PAUSE_SCREEN  ; check if SHOW_PAUSE_SCREEN flags are set
     BEQ end                 ; go to end if flag is not set
     
-    LDA popup_state
-    ORA #SHOW_POPUP_BACKGROUND
-    STA popup_state
+    LDA popup_state             ; load current state in A
+    ORA #SHOW_POPUP_BACKGROUND  ; or with show background flag
+    STA popup_state             ; store new flags
 
     JSR SetupPauseScreen ; setup text table variables to show
 
 end:
-    LDA popup_state
-    ORA #IS_VALID_UPDATE
-    STA popup_state
+    LDA popup_state         ; load popup state flags in A
+    ORA #IS_VALID_UPDATE    ; set valid update flag to signal an update next nmi
+    STA popup_state         ; store flags again
 
     RTS
 .endproc
@@ -110,35 +110,37 @@ end:
     BEQ end                 ; if update is not valid, go to end (happens if either no flags were set or setup was interrupted)
 
 checkClosePopup:
-    LDA popup_state
-    AND #CLOSE_POPUP
-    BEQ checkShowPopupBackground
+    LDA popup_state                 ; load popup state flags
+    AND #CLOSE_POPUP                ; check if close popup flag is set
+    BEQ checkShowPopupBackground    ; if not, check next flag
 
-    JSR ClosePopupScreen
-    JMP end
+    JSR ClosePopupScreen    ; close the popup screen
+    JMP end                 ; go to the end of subroutine
 
 checkShowPopupBackground:
-    LDA popup_state
-    AND #SHOW_POPUP_BACKGROUND
-    BEQ checkShowItems
+    LDA popup_state             ; load flags in A
+    AND #SHOW_POPUP_BACKGROUND  ; check if show popup background flag is set
+    BEQ checkShowItems          ; if not check next flag
 
-    LDA popup_state
-    AND #(SHOW_POPUP_BACKGROUND ^ $FF)
-    STA popup_state
+    ;; disable show background flag
+    LDA popup_state                     ; load flags in A
+    AND #(SHOW_POPUP_BACKGROUND ^ $FF)  ; disable show background flag
+    STA popup_state                     ; store flags back
 
-    LDA #EMPTY_HUD_TILE
-    JMP DrawBackdrop
+    LDA #EMPTY_HUD_TILE ; load backdrop tile
+    JMP DrawBackdrop    ; draw backdrop
 
 checkShowItems:
-    LDA popup_state
-    AND #(SHOW_GAMEOVER_SCREEN | SHOW_PAUSE_SCREEN)
-    BEQ end
+    LDA popup_state                                 ; load flags in A
+    AND #(SHOW_GAMEOVER_SCREEN | SHOW_PAUSE_SCREEN) ; check if any of the item update flags are set
+    BEQ end                                         ; if not, go to end
 
-    JSR DrawTextTable
+    JSR DrawTextTable   ; draw the text that was set up by SetupPopupScreen
 
 end:
-    LDA #$00
-    STA popup_state
+    ;; clear all update flags
+    LDA #$00        ; load 0 in A
+    STA popup_state ; store in flags to clear
 
     RTS
 .endproc
@@ -230,6 +232,7 @@ drawColumn:
     LDA #POPUP_HEIGHT
     STA rect1_dims + 1
 
+    ;; draw all buildings that got overwritten by the popup screen
     JSR DrawAllConveyorsInRect
     JSR DrawAllRefineriesInRect
     JSR DrawAllFactoriesInRect

@@ -38,6 +38,13 @@
 .endscope
 .endmacro
 
+;; fills rectangle with specified arguments
+;; @param posX: x position of rect
+;; @param posY: y position of rect
+;; @param dimX: x dimension of rect
+;; @param dimY: y dimension of rect
+;; @param rectAddress: start address of rect. should be 4 consecutive bytes
+;; registers used: A
 .macro FillRect posX, posY, dimX, dimY, rectAddress
     LDA #posX
     STA rectAddress

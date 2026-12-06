@@ -889,45 +889,49 @@ ready:
     RTS                               ; return to caller
 .endproc
 
+;; draws all conveyors that overlap with a specified rectangle
+;; @param rect1_pos: position of rect to compare to
+;; @param rect1_dims: dimensions of rect to compare to
+;; registers used: A, X, Y
 .proc DrawAllConveyorsInRect
     ;; setup dimensions for conveyor
-    LDA #$00
-    TAY
-    STA rect2_dims
-    STA rect2_dims + 1
+    LDA #$00            ; load 0 in A
+    TAY                 ; also needed in y as start index, so transfer
+    STA rect2_dims      ; store 0 as width (conveyors are 1 tile so no width)
+    STA rect2_dims + 1  ; store 0 as height (conveyors are 1 tile so no height)
 
     ;; check if there are any conveyors in the list
-    ORA conveyor_list_end
-    BEQ end
+    CMP conveyor_list_end   ; check if amount of containers is 0
+    BEQ end                 ; jumpt to the end if so
 
 loopConveyor:
-    LDA conveyor_list, Y
-    STA rect2_pos
-    STA conveyor_x
-    INY
-    LDA conveyor_list, Y
-    STA rect2_pos + 1
-    STA conveyor_y
-    INY
+    LDA conveyor_list, Y    ; load x position of conveyor
+    STA rect2_pos           ; store x position in rect x position
+    STA conveyor_x          ; store in x variable for getting vram position
+    INY                     ; increment byte index (y position byte)
+    LDA conveyor_list, Y    ; load y position of conveyor
+    STA rect2_pos + 1       ; store y position in rect y position
+    STA conveyor_y          ; store in y variable for getting vram position
+    INY                     ; increment byte index (rotation byte)
     
-    JSR IsOverlappingRect
-    BCC skipConveyor
+    JSR IsOverlappingRect   ; check if conveyor is in rectangle
+    BCC skipConveyor        ; if carry clear, no overlap so skip this conveyor
 
-    JSR PositionToAddress
-    STX PPU_ADDR
-    STA PPU_ADDR
+    JSR PositionToAddress   ; get position of the conveyor in vram
+    STX PPU_ADDR            ; store high byte in ppu address
+    STA PPU_ADDR            ; store low byte in ppu address
 
-    LDA #CONVEYOR_FIRST_TILE
-    CLC
-    ADC conveyor_list, Y
-    AND #(CONVEYOR_ENTRY_OCCUPIED ^ $FF)
+    LDA #CONVEYOR_FIRST_TILE                ; load first conveyor tile in A
+    CLC                                     ; clear carry for arithmetic
+    ADC conveyor_list, Y                    ; add rotation offset
+    AND #(CONVEYOR_ENTRY_OCCUPIED ^ $FF)    ; remove occupied flag to get proper rotation tile
 
-    STA PPU_DATA
+    STA PPU_DATA    ; store tile with needed rotation in vram
 
 skipConveyor:
-    INY
-    CPY conveyor_list_end
-    BNE loopConveyor
+    INY                     ; next conveyor first byte (x position)
+    CPY conveyor_list_end   ; check if there are still conveyors in list
+    BNE loopConveyor        ; if so, keep looping
 
 end:
     RTS
