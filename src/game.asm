@@ -54,6 +54,7 @@
 .import UpdateCursorInHud
 .import UpdateCursorInPausedMenu
 
+
 .import MoveCursorInWorld
 .import MoveCursorInPauzeMenu
 .import ResetCursorPos
@@ -913,8 +914,8 @@ skipNMI:
     PLA                         ; restore X
     TAX                         ; ...
     PLA                         ; restore A
-    
     RTI                         ; Return from NMI-interrupt
+
 .endproc
 
 irq:                               ; IRQ INTERUPT
