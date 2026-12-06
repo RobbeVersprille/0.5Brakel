@@ -116,6 +116,11 @@ ITEM_HIDDEN_Y = $F0                   ; OAM y value that hides a sprite
 ITEM_OAM_SLOTS = (256 - OAM_ITEMS_START) / OAM_SLOT_SIZE ; sprites that are left for the items in oam_copy
 ITEM_OAM_BYTES = ITEM_OAM_SLOTS * OAM_SLOT_SIZE          ; the same in bytes
 
+; Set to 1 to spawn an item on the first conveyor in the list every CONVEYOR_DEBUG_STEPS steps, to see
+; the items without any deposit points (cycles through all item types). Leave it 0 in the real game.
+CONVEYOR_DEBUG_SPAWN = 1
+CONVEYOR_DEBUG_STEPS = 16
+
 .segment "ZEROPAGE"                   ; variables private to this file
     conveyor_x: .res 1                ; tile column of the conveyor that PlaceConveyor / RemoveConveyor is working on
     conveyor_y: .res 1                ; tile row of that conveyor
@@ -143,6 +148,8 @@ ITEM_OAM_BYTES = ITEM_OAM_SLOTS * OAM_SLOT_SIZE          ; the same in bytes
     item_left: .res 1                 ; BuildItemSprites: items left to look at
     spawn_slot: .res 1                ; SpawnItem: the free item slot
     spawn_type: .res 1                ; SpawnItem: the item id
+    debug_timer: .res 1               ; debug spawner (CONVEYOR_DEBUG_SPAWN): steps until the next item
+    debug_type: .res 1                ; debug spawner: item id of the next item
 
 .segment "BSS"                        ; RAM variables
     conveyor_list: .res CONVEYOR_LIST_SIZE ; per conveyor: x, y, direction + occupied flag. Only the first conveyor_list_end bytes are in use
@@ -346,6 +353,7 @@ hideLoop:
     CPY #ITEM_OAM_BYTES               ; all item sprites hidden?
     BNE hideLoop                      ; no: continue
 
+    JSR DebugInit                     ; the debug spawner starts from the beginning (does nothing when it is off)
 
     RTS                               ; return to caller
 .endproc
@@ -365,6 +373,7 @@ hideLoop:
     JSR ItemStep                      ; items move 1 px, like the belt texture does
     LDA #$01                          ; remember that the animation steps in this frame
     STA conveyor_stepping             ; ...
+    JSR DebugSpawn                    ; put a test item on the first conveyor now and then (does nothing when it is off)
 noStep:
     JSR ItemDecisions                 ; a few items look at the cell in front of them
     JSR BuildItemSprites              ; write the item sprites for this frame
@@ -771,6 +780,51 @@ found:
     STA item_start,X                  ; ...
     RTS                               ; return to caller
 .endproc
+
+;---------------------------------------------------------------------
+; Debug spawner (CONVEYOR_DEBUG_SPAWN = 1): every CONVEYOR_DEBUG_STEPS steps put the next item type on
+; the first conveyor, to see the items without any deposit points. When it is off both are empty.
+;---------------------------------------------------------------------
+.if CONVEYOR_DEBUG_SPAWN
+.proc DebugInit
+    LDA #$00                          ; start with item id 0
+    STA debug_type                    ; ...
+    LDA #CONVEYOR_DEBUG_STEPS         ; steps between two debug items
+    STA debug_timer                   ; start its countdown
+
+    RTS                               ; return to caller
+.endproc
+
+.proc DebugSpawn
+    DEC debug_timer                   ; one more step
+    BNE done                          ; not yet
+    LDA #CONVEYOR_DEBUG_STEPS         ; reload the countdown
+    STA debug_timer                   ; ...
+    LDA conveyor_list_end             ; are there conveyors?
+    BEQ done                          ; no
+    LDA conveyor_list + CONVEYOR_ENTRY_X ; the first conveyor in the list
+    LDX conveyor_list + CONVEYOR_ENTRY_Y ; ...
+    LDY debug_type                    ; the item type of this one
+    JSR SpawnItem                     ; (refused when its belt is busy: then the same type is tried next time)
+    BCS done                          ; refused
+    INC debug_type                    ; next type next time
+    LDA debug_type                    ; wrap around after ITEM_FOOD
+    CMP #(ITEM_FOOD + 1)              ; ...
+    BNE done                          ; ...
+    LDA #$00                          ; ...
+    STA debug_type                    ; ...
+done:
+    RTS                               ; return to caller
+.endproc
+.else
+.proc DebugInit
+    RTS                               ; debug spawner is off
+.endproc
+
+.proc DebugSpawn
+    RTS                               ; debug spawner is off
+.endproc
+.endif
 
 ; ---------------------------------------------------------------------
 ; DrawConveyor - call from NMI, VBlank only
