@@ -640,9 +640,6 @@ notConveyor:
 done:
     RTS                               ; return to caller
 .endproc
-done:
-    RTS                               ; return to caller
-.endproc
 
 ;---------------------------------------------------------------------
 ; ItemDecisions - every frame: look at the next ITEMS_PER_FRAME items (round robin) and let those
