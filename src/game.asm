@@ -507,7 +507,7 @@ startGame:
     ;; disable rendering for 1 frame
     JSR DisableRendering
     LDA nmi_flag
-    ORA #(ENABLE_RENDERING | DISABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
+    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
     STA nmi_flag
 
     ; Toggle paused flag
@@ -834,7 +834,7 @@ skipNMI:
     TAX                         ; ...
     PLA                         ; restore A
     
-    RTI
+    RTI                         ; Return from NMI-interrupt
 .endproc
 
 irq:                               ; IRA INTERUPT
