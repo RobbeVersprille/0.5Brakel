@@ -554,8 +554,9 @@ startGame:
     STA flags                       ; Store the new state
 
     closePopup:
+        JSR DisableRendering
         LDA nmi_flag
-        ORA #DISABLE_RENDERING
+        ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
         STA nmi_flag
 
         LDA #CLOSE_POPUP
