@@ -280,7 +280,10 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
 
     AREA_SELECT_HUD_TILE
     AREA_SELECT_CURSOR_TILE
-    Area_Corner_top
+
+    AREA_CORNER_TOP
+    TILE_ID_19
+    TILE_ID_20
 
     EMPTY_HUD_TILE      ; also part of the font DONT MOVE!!!
 

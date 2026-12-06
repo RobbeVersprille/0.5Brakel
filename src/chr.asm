@@ -97,7 +97,8 @@ PaletteData:
     .byte $24,$7E,$FF,$7E,$7E,$FF,$7E,$24,$DB,$81,$00,$81,$81,$00,$81,$DB   ; Area select tile in HUD
     .byte $DB,$81,$00,$81,$81,$00,$81,$DB,$00,$00,$00,$00,$00,$00,$00,$00   ; Area select tile as cursor
     .byte $C0,$80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00   ; Corner top left
-
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
     
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00   ; space tile/empty HUD tile
     
