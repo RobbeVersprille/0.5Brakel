@@ -17,10 +17,9 @@ CURSOR_COLOR2     = $30
 CURSOR_COLOR3     = $28
 CURSOR_COLOR4     = $10
 
-GHOST_COLOR2      = $13
-GHOST_COLOR3      = $20
-GHOST_COLOR4      = $0D
-
+GHOST_COLOR2      = $21
+GHOST_COLOR3      = $11
+GHOST_COLOR4      = $02
 
 .segment "CODE"                       ; palette lives in PRG-ROM
 
@@ -33,15 +32,15 @@ GHOST_COLOR4      = $0D
 
 PaletteData:
     ;Backdrop pallets
-    .byte COL_BACKDROP, COL_BACKDROP, COL_BACKDROP, COL_BACKDROP
+    .byte COL_BACKDROP, $10, $00, $0F ; stone resource point pallet
     .byte COL_BACKDROP, CONVEYOR_DARK, CONVEYOR_LIGHT, CONVEYOR_BLACK ; Conveyor pallet (has colour swapping for animation)
     .byte COL_BACKDROP, CONVEYOR_DARK, CONVEYOR_LIGHT, CONVEYOR_BLACK ; HUD 
-    .byte COL_BACKDROP, CONVEYOR_DARK, CONVEYOR_LIGHT, CONVEYOR_BLACK
+    .byte COL_BACKDROP, $27, $17, $07 ; wood / wheat resource point pallet
     ;Sprite pallets
-    .byte COL_BACKDROP, CURSOR_COLOR2, CURSOR_COLOR3, CURSOR_COLOR4 ; cursor pallet
+    .byte COL_BACKDROP, CURSOR_COLOR2, CURSOR_COLOR3, CURSOR_COLOR4 ; cursor / duvel pallet
     .byte COL_BACKDROP, GHOST_COLOR2,  GHOST_COLOR3, GHOST_COLOR4 ; ghost pallet
-    .byte COL_BACKDROP, CURSOR_COLOR2, CURSOR_COLOR3, CURSOR_COLOR4
-    .byte COL_BACKDROP, CURSOR_COLOR2, CURSOR_COLOR3, CURSOR_COLOR4
+    .byte COL_BACKDROP, $10, $00, $0F ; stone / worker pallet
+    .byte COL_BACKDROP, $27, $17, $07 ; wheat / bread / sand / planks / logs / coin pallet
     
 
 ; ====================================================
@@ -76,8 +75,8 @@ PaletteData:
     .byte $00,$3C,$66,$66,$66,$66,$3C,$00,$3C,$42,$99,$99,$99,$99,$42,$3C ; Coin
     .byte $04,$0A,$06,$0C,$20,$30,$C0,$00,$00,$04,$09,$12,$3C,$70,$20,$40 ; Wheat
     .byte $0C,$12,$27,$4E,$DC,$F8,$70,$20,$0C,$1E,$3D,$7A,$F4,$A8,$50,$20 ; Planks
-    .byte $1C,$3A,$79,$F5,$CB,$96,$FE,$7C,$1C,$26,$47,$8F,$BF,$FE,$FE,$7C ; Logs
-    .byte $0C,$5E,$3B,$5F,$A6,$84,$48,$30,$0C,$52,$35,$79,$FE,$FC,$78,$30 ; Stone
+    .byte $1C,$3A,$79,$F5,$CB,$96,$FE,$7C,$1C,$26,$47,$8F,$BF,$FE,$FE,$7C ; Stone
+    .byte $0C,$5E,$3B,$5F,$A6,$84,$48,$30,$0C,$52,$35,$79,$FE,$FC,$78,$30 ; Log
     .byte $FF,$7E,$42,$81,$81,$66,$18,$7E,$81,$42,$7E,$FF,$FF,$7E,$18,$7E ; DUVEL
     
     ; .byte $00,$00,$00,$07,$0F,$1F,$0F,$17,$FF,$FF,$F8,$F7,$EC,$DB,$CC,$D7 ; Tree trunk meta tile

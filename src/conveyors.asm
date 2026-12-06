@@ -76,6 +76,9 @@
 CONVEYOR_DIR_MASK = %00000011         ; 4 directions: 0..3
 CONVEYOR_FIRST_TILE = CONVEYER_RIGHT  ; tile index of the right conveyor, + conveyor_dir for the others
 
+;---------------------------------------------------------------------
+; Item tables, indexed with the direction (0 right, 1 down, 2 left, 3 up) or the item id
+;---------------------------------------------------------------------
 ItemDirDx:
     .byte $01, $00, $FF, $00          ; x step per direction (right, down, left, up)
 ItemDirDy:
@@ -84,6 +87,10 @@ ItemDirBiasX:
     .byte $00, $00, $07, $00          ; added to x before / 8: a sprite that slides left has left its cell already, so it rounds up
 ItemDirBiasY:
     .byte $00, $00, $00, $07          ; added to y before / 8: the same for sliding up
+ItemTiles:
+    .byte LOG_TILE, STONE_TILE, WHEAT_TILE, DUVEL_TILE, PLANK_TILE, SAND_TILE, BREAD_TILE ; sprite tile of ITEM_WOOD .. ITEM_FOOD
+ItemPalettes:
+    .byte SP_PAL_4, SP_PAL_3, SP_PAL_4, CURSOR_PALETTE, SP_PAL_4, SP_PAL_4, SP_PAL_4 ; sprite palette of ITEM_WOOD .. ITEM_FOOD (palettes in chr.asm: 0 cursor / duvel, 2 stone / worker, 3 wheat / bread / sand / planks / logs / coin)
 
 ; The conveyor list: one entry per placed conveyor, entries follow each other without gaps
 CONVEYOR_ENTRY_X = 0                  ; byte 1 of an entry: x position (tile column 0..31)
@@ -104,7 +111,10 @@ ITEM_FREE = $FF                       ; item_type of an unused slot
 ITEM_NO_NEXT = $FF                    ; item_ndir while the item has not reserved the belt in front of it, item_from when it has nothing to release
 ITEM_CELL_SIZE = 8                    ; pixels per tile = steps an item needs to slide to the next cell
 ITEMS_PER_FRAME = 4                   ; items that look at the cell in front of them per frame (round robin)
+ITEM_FLICKER_ABOVE = 8                ; the starting items start to move on when there are more items than this (8 sprites per scanline)
 ITEM_HIDDEN_Y = $F0                   ; OAM y value that hides a sprite
+ITEM_OAM_SLOTS = (256 - OAM_ITEMS_START) / OAM_SLOT_SIZE ; sprites that are left for the items in oam_copy
+ITEM_OAM_BYTES = ITEM_OAM_SLOTS * OAM_SLOT_SIZE          ; the same in bytes
 
 .segment "ZEROPAGE"                   ; variables private to this file
     conveyor_x: .res 1                ; tile column of the conveyor that PlaceConveyor / RemoveConveyor is working on
@@ -128,6 +138,9 @@ ITEM_HIDDEN_Y = $F0                   ; OAM y value that hides a sprite
     item_rr: .res 1                   ; ItemDecisions: the item that is looked at next (round robin)
     item_budget: .res 1               ; ItemDecisions: items left to look at this frame
     item_count: .res 1                ; number of items that are in use
+    item_start: .res 2                ; BuildItemSprites: the slot each parity starts with: item_start = even slots, item_start + 1 = odd slots
+    item_phase: .res 1                ; BuildItemSprites: which parity goes first in this frame (0 even, 1 odd), changes every frame
+    item_left: .res 1                 ; BuildItemSprites: items left to look at
     spawn_slot: .res 1                ; SpawnItem: the free item slot
     spawn_type: .res 1                ; SpawnItem: the item id
 
@@ -298,7 +311,11 @@ notFound:
     STA conveyor_list_end             ; the conveyor list is empty
     STA conveyor_stepping             ; this is not a step frame
     STA item_rr                       ; the round robin starts at item 0
+    STA item_start                    ; the even slots start with slot 0
+    STA item_phase                    ; ...
     STA item_count                    ; no items yet
+    LDA #$01                          ; the odd slots start with slot 1
+    STA item_start + 1                ; ...
     LDA #$FF                          ; a value that is not a step
     STA conveyor_shown                ; forces the first DrawConveyor to write the palette
 
@@ -349,7 +366,9 @@ hideLoop:
     LDA #$01                          ; remember that the animation steps in this frame
     STA conveyor_stepping             ; ...
 noStep:
-    JSR ItemDecisions                 ; a few items look at the cell in front of them, since calling FindConveyor is expensive
+    JSR ItemDecisions                 ; a few items look at the cell in front of them
+    JSR BuildItemSprites              ; write the item sprites for this frame
+
     LDA conveyor_stepping             ; was this a step frame?
     BEQ done                          ; no: nothing to publish
     LDA #$00                          ; clear the flag again
@@ -362,6 +381,7 @@ noStep:
 done:
     RTS                               ; return to caller
 .endproc
+
 ;---------------------------------------------------------------------
 ; ItemCells - the cells around an item
 ; IN:  X = item index (kept)
@@ -619,13 +639,136 @@ counted:
 
     RTS                               ; return to caller
 .endproc
-    INY                               ; ...
-    INY                               ; ...
-    INY                               ; ...
-    INX                               ; next item
-    CPX #MAX_ITEMS                    ; all items done?
-    BNE itemLoop                      ; no: continue
 
+;---------------------------------------------------------------------
+; BuildItemSprites - write the sprites of the items that are in use into the item block of oam_copy.
+; The hardware draws at most 8 sprites per scanline and 64 sprites in total; what does not fit is
+; not drawn, always the sprites that come last in OAM. So the order changes every frame:
+;   - the items in the even slots and the items in the odd slots are written as two groups; the
+;     group that goes first changes every frame (item_phase). A sprite that is dropped is therefore
+;     dropped for one frame at a time and comes back in the next one: it flickers fast (30 Hz),
+;     which looks like a half transparent sprite, instead of being gone for a long time.
+;   - inside a group the walk starts at another item every frame (AdvanceStart), so it is not
+;     always the same items of a group that are dropped. This only happens with more than
+;     ITEM_FLICKER_ABOVE items: with fewer, nothing is dropped.
+; The even / odd split spreads items that were spawned right after each other over both groups.
+; With more items than ITEM_OAM_SLOTS sprite slots the items that do not get a slot change every frame too.
+;---------------------------------------------------------------------
+.proc BuildItemSprites
+    LDA item_phase                    ; the other parity goes first than in the last frame
+    EOR #$01                          ; ...
+    STA item_phase                    ; ...
+    TAX                               ; X = the parity that goes first
+    LDY #$00                          ; Y = offset in the item block of oam_copy
+    LDA item_start,X                  ; the slot it starts with
+    TAX                               ; X = that slot
+    JSR WriteGroupSprites             ; the first group
+    LDA item_phase                    ; the other parity
+    EOR #$01                          ; ...
+    TAX                               ; ...
+    LDA item_start,X                  ; the slot it starts with
+    TAX                               ; X = that slot
+    JSR WriteGroupSprites             ; the second group
+hideRest:
+    CPY #ITEM_OAM_BYTES               ; are all sprite slots written?
+    BCS moveOn                        ; yes
+    LDA #ITEM_HIDDEN_Y                ; hide the sprite slots that are not used
+    STA oam_copy + OAM_ITEMS_START,Y  ; ...
+    INY                               ; next sprite slot is 4 bytes further
+    INY                               ; ...
+    INY                               ; ...
+    INY                               ; ...
+    JMP hideRest                      ; next one
+moveOn:
+    LDA item_count                    ; how many items are in use?
+    CMP #(ITEM_FLICKER_ABOVE + 1)     ; more than 8: the 8 sprites per scanline limit can be hit
+    BCC done                          ; no: nothing is dropped, the starting items stay
+    LDX #$00                          ; the even slots move on ...
+    JSR AdvanceStart                  ; ...
+    LDX #$01                          ; ... and the odd slots
+    JSR AdvanceStart                  ; ...
+done:
+    RTS                               ; return to caller
+.endproc
+
+;---------------------------------------------------------------------
+; WriteGroupSprites - write the sprites of the items in one parity of the slots, starting at one slot
+; and wrapping around once (MAX_ITEMS / 2 slots)
+; IN:  X = the slot to start with, Y = offset in the item block of oam_copy
+; OUT: Y = offset after the last sprite that was written (nothing is written when the block is full)
+; Changes A and X.
+;---------------------------------------------------------------------
+.proc WriteGroupSprites
+    LDA #(MAX_ITEMS / 2)              ; the number of slots of this parity
+    STA item_left                     ; ...
+groupLoop:
+    CPY #ITEM_OAM_BYTES               ; are all sprite slots used?
+    BCS done                          ; yes: the other items are not drawn this frame
+    LDA item_type,X                   ; is this slot in use?
+    CMP #ITEM_FREE                    ; ...
+    BEQ nextSlot                      ; no: skip it
+    STX item_cur                      ; keep the slot
+    TAX                               ; X = its item id
+    LDA ItemTiles,X                   ; its sprite tile
+    STA oam_copy + OAM_ITEMS_START + 1,Y ; tile
+    LDA ItemPalettes,X                ; its sprite palette (in front of the background: bit 5 stays 0)
+    STA oam_copy + OAM_ITEMS_START + 2,Y ; attributes
+    LDX item_cur                      ; X = the slot again
+    LDA item_x,X                      ; x in pixels
+    STA oam_copy + OAM_ITEMS_START + 3,Y ; sprite x
+    LDA item_y,X                      ; y in pixels
+    SEC                               ; set carry before subtracting
+    SBC #$01                          ; sprites are drawn 1 line lower than their y
+    STA oam_copy + OAM_ITEMS_START,Y  ; sprite y
+    INY                               ; next sprite slot is 4 bytes further
+    INY                               ; ...
+    INY                               ; ...
+    INY                               ; ...
+nextSlot:
+    INX                               ; the next slot of the same parity
+    INX                               ; ...
+    CPX #MAX_ITEMS                    ; wrap around after the last slot
+    BCC counted                       ; ...
+    TXA                               ; ...
+    SEC                               ; ...
+    SBC #MAX_ITEMS                    ; ...
+    TAX                               ; ...
+counted:
+    DEC item_left                     ; one slot looked at
+    BNE groupLoop                     ; more to look at
+done:
+    RTS                               ; return to caller
+.endproc
+
+;---------------------------------------------------------------------
+; AdvanceStart - let one parity start with the next item that is in use
+; IN: X = the parity (0 even slots, 1 odd slots), kept. Changes A and Y.
+; Nothing changes when there is no item in use in that parity.
+;---------------------------------------------------------------------
+.proc AdvanceStart
+    LDA #(MAX_ITEMS / 2)              ; look at most once around the slots of this parity
+    STA item_left                     ; ...
+    LDA item_start,X                  ; the slot it starts with now
+    TAY                               ; Y = the slot that is looked at
+nextSlot:
+    INY                               ; the next slot of the same parity
+    INY                               ; ...
+    CPY #MAX_ITEMS                    ; wrap around after the last slot
+    BCC checkSlot                     ; ...
+    TYA                               ; ...
+    SEC                               ; ...
+    SBC #MAX_ITEMS                    ; ...
+    TAY                               ; ...
+checkSlot:
+    LDA item_type,Y                   ; is this slot in use?
+    CMP #ITEM_FREE                    ; ...
+    BNE found                         ; yes: start with it from now on
+    DEC item_left                     ; one slot looked at
+    BNE nextSlot                      ; more to look at
+    RTS                               ; none in use: the start stays
+found:
+    TYA                               ; the new starting slot
+    STA item_start,X                  ; ...
     RTS                               ; return to caller
 .endproc
 
