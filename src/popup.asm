@@ -29,7 +29,8 @@
 .importzp string_table_ptr
 .import string_table_size, nametable_offset
 .import rect1_pos, rect1_dims
-.import DrawTextTable, DrawAllConveyorsInRect
+.import DrawTextTable
+.import DrawAllConveyorsInRect, DrawAllRefineriesInRect, DrawAllFactoriesInRect
 
 POPUP_YPOS_OFFSET = 3
 
@@ -230,6 +231,8 @@ drawColumn:
     STA rect1_dims + 1
 
     JSR DrawAllConveyorsInRect
+    JSR DrawAllRefineriesInRect
+    JSR DrawAllFactoriesInRect
 
 end:
     RTS

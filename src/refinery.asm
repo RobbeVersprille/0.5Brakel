@@ -1,6 +1,7 @@
 .include "constants.asm"
 .import TransferOamData, oam_copy ; importing OAM
-.export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery
+.import rect2_pos, rect2_dims, IsOverlappingRect
+.export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery, DrawAllRefineriesInRect
 ;macros
 DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
 .segment "ZEROPAGE"          ; Zero page variables
@@ -138,5 +139,9 @@ refineryInitLoop:                    ; Loop through all refinery slots
     ADC #$00                            ; Add carry if necessary
     STA refinery_draw_hi                 ; Store updated high address
 
+    RTS
+.endproc
+
+.proc DrawAllRefineriesInRect
     RTS
 .endproc
