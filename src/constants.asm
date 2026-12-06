@@ -104,6 +104,7 @@ ITEM_FOOD   = $06
 ;; ==============================================
 
 MAX_CONVEYORS = 64              ; Maximum number of conveyors in conveyor_list
+MAX_ITEMS = 32                  ; item slots in conveyors.asm (6 bytes of RAM each)
 
 ;; ==============================================
 ;;  FACTORY CONSTANTS
@@ -400,8 +401,8 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     COIN_TILE
     WHEAT_TILE
     PLANK_TILE
-    LOG_TILE
     STONE_TILE
+    LOG_TILE
     DUVEL_TILE
     
     ;; border tiles
