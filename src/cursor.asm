@@ -28,6 +28,10 @@
 .importzp conveyor_dir                  ; zp variable for conveyor direction
 .importzp selected_building_mode, flags ; vars from ram
 
+.import corner1_x
+.import corner1_y   
+.import temp
+
 ;; ------------------
 ;; | BUTTON IMPORTS |
 ;; ------------------
@@ -53,24 +57,15 @@
 .proc UpdateCursor                  ; Updates the cursor x an y pos in the oam copy for its position on the grid
     LDX #START_ADDRESS_CURSOR_OAM   ; Load the start index in oam_copy
     LDA cursor_y                    ; y index of cursor location
-    ASL                             ; multiply by 2
-    ASL                             ; multiply by 4 
-    ASL                             ; multiply by 8 (sprite size = 8 pixels)
-    SEC                             ; Set the carry flag
-    SBC #$01                        ; minus 1 because yPos is delayed by 1 scan line
-    BCS storeY                      ; No carry so not scan line 0;
-    LDA #$00                        ; y index 0 gets drawn on scan line 1 
-    storeY:
-        STA oam_copy, X             ; Store the Y pos in oam_copy
+    JSR TileYToOamY                 ; Convert index to coord
+    STA oam_copy, X                 ; Store the Y pos in oam_copy
     INX                             ; Increment index
 
     JSR SelectCursorSpriteAndPallet ; setting byte 1 and 2
     INX                             ; Increment index
     
     LDA cursor_x                    ; x index of cursor location
-    ASL                             ; multiply by 2
-    ASL                             ; multiply by 4 
-    ASL                             ; multiply by 8 (sprite size = 8 pixels)
+    JSR TileXToPixelX               ; Convert index to coord 
     STA oam_copy, X                 ; Store the x pos in oam_copy
     RTS                             ; Return
 .endproc
@@ -291,13 +286,130 @@ endMoveInWorld:
         RTS                         ; Return
 .endproc
 
-.proc UpdateCursorAddons
+.proc UpdateCursorAddons            ; sprites 1-3 = the other corners of the selection. Ends with X one past the tile byte, like the other paths.
     TXA
     PHA
 
+    LDA corner1_y
+    CMP #$FF
+    BNE show
 
+    ;; no corner selected: hide sprites 1, 2 and 3 (A = $FF)
+    LDX #(OAM_CURSOR + OAM_SLOT_SIZE * 1)
+    STA oam_copy, X
+    LDX #(OAM_CURSOR + OAM_SLOT_SIZE * 2)
+    STA oam_copy, X
+    LDX #(OAM_CURSOR + OAM_SLOT_SIZE * 3)
+    STA oam_copy, X
+    JMP done
+
+show:
+    ;; sprite 1: corner 1, opposite = cursor
+    LDA corner1_x
+    STA temp+0
+    LDA corner1_y
+    STA temp+1
+    LDA cursor_x
+    STA temp+2
+    LDA cursor_y
+    STA temp+3
+    LDX #(OAM_CURSOR + OAM_SLOT_SIZE * 1)
+    JSR WriteCornerSprite
+
+    ;; sprite 2: (cursor_x, corner1_y), opposite = (corner1_x, cursor_y)
+    LDA cursor_x
+    STA temp+0
+    LDA corner1_y
+    STA temp+1
+    LDA corner1_x
+    STA temp+2
+    LDA cursor_y
+    STA temp+3
+    LDX #(OAM_CURSOR + OAM_SLOT_SIZE * 2)
+    JSR WriteCornerSprite
+
+    ;; sprite 3: (corner1_x, cursor_y), opposite = (cursor_x, corner1_y)
+    LDA corner1_x
+    STA temp+0
+    LDA cursor_y
+    STA temp+1
+    LDA cursor_x
+    STA temp+2
+    LDA corner1_y
+    STA temp+3
+    LDX #(OAM_CURSOR + OAM_SLOT_SIZE * 3)
+    JSR WriteCornerSprite
+
+done:
     PLA
     TAX
-    INX 
-    RTS                             ; Return
+    INX                             ; same final X as the other paths
+    RTS
+.endproc
+
+;; Writes one corner sprite of the selection rectangle.
+;; IN:  X = OAM offset of the sprite (byte 0)
+;;      temp+0 = corner tile x     temp+1 = corner tile y
+;;      temp+2 = opposite tile x   temp+3 = opposite tile y
+;; registers used: A, X, Y (Y holds the attribute byte while building it)
+.proc WriteCornerSprite
+    LDY #CURSOR_PALETTE             ; Y = attributes, flips get OR'd in below
+
+    LDA temp+2                      ; opposite x
+    CMP temp+0                      ; carry set when opposite x >= our x
+    BCS checkVertical               ; opposite is right of (or level with) us: no horizontal flip
+    TYA
+    ORA #OAM_FLIP_H                 ; opposite is left of us: we are the right side
+    TAY
+
+checkVertical:
+    LDA temp+3                      ; opposite y
+    CMP temp+1                      ; carry set when opposite y >= our y
+    BCS write                       ; opposite is below (or level with) us: no vertical flip
+    TYA
+    ORA #OAM_FLIP_V                 ; opposite is above us: we are the bottom side
+    TAY
+
+write:
+    LDA temp+1
+    JSR TileYToOamY
+    STA oam_copy, X                 ; byte 0: y
+    INX
+    LDA #AREA_CORNER_TOP
+    STA oam_copy, X                 ; byte 1: tile
+    INX
+    TYA
+    STA oam_copy, X                 ; byte 2: attributes
+    INX
+    LDA temp+0
+    JSR TileXToPixelX
+    STA oam_copy, X                 ; byte 3: x
+    RTS
+.endproc
+
+;; Converts a tile column to a pixel x position 
+;; IN:  A = tile x 
+;; OUT: A = pixel x
+;; registers used: A
+.proc TileXToPixelX
+    ASL                             ; * 2
+    ASL                             ; * 4
+    ASL                             ; * 8 (tile size = 8 pixels)
+    RTS
+.endproc
+
+;; Converts a tile row to an OAM y value
+;; IN:  A = tile y (0-29)
+;; OUT: A = OAM y (pixel y - 1, clamped to 0 for row 0)
+;; registers used: A
+.proc TileYToOamY
+    ASL                             ; * 2
+    ASL                             ; * 4
+    ASL                             ; * 8 (tile size = 8 pixels)
+    SEC
+    SBC #$01                        ; sprites are drawn 1 scanline lower than their OAM y
+    BCS end                         ; no borrow: value is valid
+    LDA #$00                        ; row 0 -> scanline 1
+end:
+    RTS
 .endproc

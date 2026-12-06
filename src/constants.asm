@@ -88,6 +88,8 @@ OAM_CURSOR = $00                                 ; sprite 0: the cursor (lowest 
 OAM_ITEMS_START = $9C                            ; sprite 37: first item (lowest index = drawn in front of the others)
 ; => first 7 positions reserved for the cursor, following 32 positions reserved for the workers (might be wrong, but this is how I remember it)
 
+OAM_FLIP_H = %01000000          ; attribute bit 6: flip horizontally
+OAM_FLIP_V = %10000000          ; attribute bit 7: flip vertically
 ;; ==============================================
 ;;  ITEM IDENTIFIERS (shared by conveyors/refineries/factories)
 ;; ==============================================
@@ -298,9 +300,9 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     AREA_SELECT_HUD_TILE
     AREA_SELECT_CURSOR_TILE
 
-    Area_HORIZONTAL_STRAIGHT
-    Area_Corner_top
-    Area_Vertical_Straight
+    AREA_HORIZONTAL_STRAIGHT
+    AREA_CORNER_TOP
+    AREA_VERTICAL_STRAIGHT
 
     EMPTY_HUD_TILE      ; also part of the font DONT MOVE!!!
 

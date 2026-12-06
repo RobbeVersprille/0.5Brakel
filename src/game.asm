@@ -67,6 +67,10 @@
 
 .export nmi_flag
 
+;TEMP 
+.export corner1_x
+.export corner1_y   
+
 .setcpu "6502"
 
 
@@ -840,9 +844,9 @@ startGame:
     BCC end                         ; Carry clear so no new press jump to end
 
     LDA selected_deposit_index      ; Load the selected depo index
-    AND #$FF                        ; Check if it is set (not = #$FF)
+    CMP #$FF                        ; Check if it is set (not = #$FF)
     BNE selectCorner1               ; Not equal so depo has been selected start selecting corner
-    JMP failedEnd
+    
     ;; Select a new depo
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
@@ -854,8 +858,8 @@ startGame:
     JMP end                         ; Jump To end
 
     selectCorner1:
-    LDA corner1_y                  ; Load the corner 1 Y pos
-    AND #$FF                        ; Check if it is set (not = #$FF)
+    LDA corner1_y                   ; Load the corner 1 Y pos
+    CMP #$FF                        ; Check if it is set (not = #$FF)
     BNE selectCorner2               ; Not equal so corner 1 has been selected start selecting other corner
 
     LDA cursor_x                    ; the tile column under the cursor
@@ -872,6 +876,7 @@ startGame:
     ; BCC failedEnd
     JSR SubCostFromMoney            ; Subtract the cost from money
     RTS
+    
     ;; check if a deposit has been selected default value #$FF as index (need variable)
     ;; No:
     ; Find diposit
