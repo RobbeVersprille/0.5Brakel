@@ -482,13 +482,8 @@ attributeLoop:
 
     CheckConveyor: 
     CMP #CONVEYOR_STATE             ; Check if this item is selected 
-    BNE CheckAreaSelect             ; no: check next item
-    JMP HandleConveyorBuild         ; Handle the build logic for this item
-
-    CheckAreaSelect: 
-    CMP #AREA_SELECT_STATE          ; Check if this item is selected 
     BNE CheckFactory                ; no: check next item
-    JMP HandleAreaSelection         ; Handle the build logic for this item
+    JMP HandleConveyorBuild         ; Handle the build logic for this item
 
     CheckFactory:   
     CMP #FACTORY_STATE              ; Check if this item is selected 
