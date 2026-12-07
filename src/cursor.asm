@@ -206,6 +206,42 @@ endMoveInWorld:
     STA cursor_y                    ; Reset cursor_y to center ich of screen
     LDA #CURSOR_START_POS_X         ; Load the default value for the cursor X Index
     STA cursor_x                    ; Reset cursor_x to center ich of screen
+    
+    LDX #(OAM_CURSOR + OAM_SLOT_SIZE)
+    LDA #$FF
+    
+    STA oam_copy, x 
+    INX
+    INX
+    INX
+    INX
+    
+    STA oam_copy, x 
+    INX
+    INX
+    INX
+    INX
+    
+    STA oam_copy, x 
+    INX
+    INX
+    INX
+    INX
+    
+    STA oam_copy, x 
+    INX
+    INX
+    INX
+    INX
+    
+    STA oam_copy, x 
+    INX
+    INX
+    INX
+    INX
+    
+    STA oam_copy, x 
+
     RTS
 .endproc
 
@@ -214,11 +250,16 @@ endMoveInWorld:
     ; if not IS_BUILDING_FLAG set sprite to cursor sprite skip al others
     ; if IS_BUILDING_FLAG mode check which item is selected 
     ; if IS_BUILDING_FLAG check cursor Rotation
+    LDA flags                         ; Save new state
+    AND #PAUSED_FLAG    ; test the flag we just stored
+    BNE skipBuild
 
     LDA flags                       ; Load flags
     AND #IS_BUILDING_FLAG           ; Check if building
     BNE checkBuildModes             ; is building so check which sprite to use 
     
+    skipBuild:
+
     LDA #CURSOR_TILE                ; Load the cursor sprite
     STA oam_copy, X                 ; Store the sprite
     INX                             ; increment x
@@ -266,7 +307,7 @@ endMoveInWorld:
         SetSpriteAsFactory:         ; Set Sprite as factory
             LDA #HUD_FACTORY_TILE       ; TODO SET Factory and rotation sprite instead of this
             STA oam_copy, X
-            JMP UpdateCursorAddons
+            JMP endBuildModes
         SetSpriteAsRefinery:        ; Set Sprite as refinery
             LDA #REFINERY_TILE_RIGHT
             STA oam_copy, X
