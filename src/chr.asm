@@ -92,13 +92,7 @@ PaletteData:
     .res 16, $00    ; padding
     .res 16, $00    ; padding
     
-
-    .byte $18,$18,$4E,$39,$08,$14,$14,$12,$00,$00,$77,$77,$00,$00,$00,$36   ; worker tile
-    .byte $24,$7E,$FF,$7E,$7E,$FF,$7E,$24,$DB,$81,$00,$81,$81,$00,$81,$DB   ; Area select tile in HUD
-    .byte $DB,$81,$00,$81,$81,$00,$81,$DB,$00,$00,$00,$00,$00,$00,$00,$00   ; Area select tile as cursor
-    .byte $C0,$80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00   ; Corner top left
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
+    .res 16*15, $00 ; padding: 15 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
     
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00   ; space tile/empty HUD tile
     
@@ -172,8 +166,8 @@ PaletteData:
     .byte $81,$00,$A5,$A5,$A5,$A5,$A5,$81,$7E,$FF,$5A,$5A,$5A,$5A,$5A,$7E ; HUD remove tile
     .byte $C3,$BD,$66,$66,$66,$66,$BD,$C3,$3C,$42,$99,$99,$99,$99,$42,$3C ; HUD coin tile
     .byte $FF,$EB,$E5,$93,$C7,$AF,$DF,$FF,$1C,$36,$5B,$EF,$BF,$DE,$7C,$38 ; HUD bread tile
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
+    .byte $DB,$81,$00,$81,$81,$00,$81,$DB,$00,$00,$00,$00,$00,$00,$00,$00 ; Area select tile as cursor
+    .byte $C0,$80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00 ; Corner top left
     .res 16, $00    ; padding
     .res 16, $00    ; padding
 
