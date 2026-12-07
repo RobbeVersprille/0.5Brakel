@@ -4,10 +4,10 @@
 .enum
     DEPOSIT_STATE           ; Deposit
     CONVEYOR_STATE          ; Conveyor
-    AREA_SELECT_STATE       ; Area Select
-    FACTORY_STATE           ; Factory     
     REFINERY_STATE          ; Refinery      
+    FACTORY_STATE           ; Factory     
     COLLECTION_STATE        ; Collection     
+    AREA_SELECT_STATE       ; Area Select
     WORKER_STATE            ; Worker 
     DESTROY_STATE           ; Destroy
     DEBUG_COIN_STATE        ; Debug (Add coins)
@@ -144,10 +144,10 @@ HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
 
     DEPOSIT_ITEM
     CONVEYER_ITEM
-    AREASELECT_ITEM
-    FACTORY_ITEM
     REFINERY_ITEM
+    FACTORY_ITEM
     COLLECTION_ITEM
+    AREASELECT_ITEM
     WORKER_ITEM
     DESTROY_ITEM
     
@@ -251,6 +251,8 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     CONVEYER_LEFT
     CONVEYER_UP
 
+    WORKER_TILE
+
     REFINERY_TILE_RIGHT   
     REFINERY_TILE_DOWN
     REFINERY_TILE_LEFT
@@ -259,8 +261,6 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     CURSOR_TILE
     
     FACTORY_TILE
-    
-    WORKER_TILE
 
     TILE_ID_1B = $1B       ; pinned: EMPTY_HUD_TILE must be $20 (ASCII space)
     TILE_ID_1C
@@ -332,7 +332,20 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     LOGO_TILE_22
     LOGO_TILE_23
 
-    ;; $53-$60: free (padding in chr.asm)
+    HUD_DEPOSIT_TILE
+    HUD_CONVEYOR_TILE
+    HUD_REFINERY_TILE
+    HUD_FACTORY_TILE
+    HUD_SELLING_POINT_TILE
+    HUD_AREA_TILE
+    HUD_WORKER_TILE
+    HUD_REMOVE_TILE
+    HUD_COIN_TILE
+    HUD_FOOD_TILE
+    TILE_ID_5D
+    TILE_ID_5E
+    TILE_ID_5F
+    TILE_ID_60
 
     ;; font tiles
     FONT_TILE_A = $61                 ; ASCII 'a'

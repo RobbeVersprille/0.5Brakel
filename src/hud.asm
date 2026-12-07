@@ -497,23 +497,23 @@ drawTotal:
 ITEM_TABLE_SIZE = ItemTableEnd - ItemTable
 ITEM_TABLE_WIDTH = 3
 ItemTable:
-    .byte ((1 << 5) | 1), WORKER_TILE, $00  ; villager amount
-    .byte ((3 << 5) | 1), BREAD_TILE,  $01  ; food amount
-    .byte ((5 << 5) | 1), COIN_TILE,   $02  ; coin amount
+    .byte ((1 << 5) | 1), HUD_WORKER_TILE, $00  ; villager amount
+    .byte ((3 << 5) | 1), HUD_FOOD_TILE,  $01  ; food amount
+    .byte ((5 << 5) | 1), HUD_COIN_TILE,   $02  ; coin amount
 
 ;; start of all items that can be selected in the menu
 SELECTABLE_ITEM_AMOUNT = ItemTableEnd - SelectableItemTable
 SelectableItemTable:
-    .byte ((3 << 5) | 14), PLACEHOLDER_TILE, $FF
-    .byte ((3 << 5) | 16), CONVEYER_RIGHT,   $FF
-    .byte ((3 << 5) | 18), PLACEHOLDER_TILE, $FF
-    .byte ((3 << 5) | 20), FACTORY_TILE, $FF
-    .byte ((3 << 5) | 22), REFINERY_TILE_RIGHT, $FF
-    .byte ((3 << 5) | 24), PLACEHOLDER_TILE, $FF
-    .byte ((3 << 5) | 26), WORKER_TILE,      $FF
-    .byte ((3 << 5) | 28), PLACEHOLDER_TILE, $FF
+    .byte ((3 << 5) | 14), HUD_DEPOSIT_TILE, $FF
+    .byte ((3 << 5) | 16), HUD_CONVEYOR_TILE,   $FF
+    .byte ((3 << 5) | 18), HUD_REFINERY_TILE, $FF
+    .byte ((3 << 5) | 20), HUD_FACTORY_TILE, $FF
+    .byte ((3 << 5) | 22), HUD_SELLING_POINT_TILE, $FF
+    .byte ((3 << 5) | 24), HUD_AREA_TILE, $FF
+    .byte ((3 << 5) | 26), HUD_WORKER_TILE,      $FF
+    .byte ((3 << 5) | 28), HUD_REMOVE_TILE, $FF
 
-    .byte ((5 << 5) | 30), COIN_TILE, $FF    ; reserved for money debug item
+    .byte ((5 << 5) | 30), HUD_COIN_TILE, $FF    ; reserved for money debug item
 ItemTableEnd:
 
 ;; data corresponding to cost displaying on the hud, used in ShowCost, Hidecost
