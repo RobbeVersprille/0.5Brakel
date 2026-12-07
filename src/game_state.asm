@@ -50,7 +50,7 @@ initialiseReset:
     LDA #$00        
     JSR InitButtonData          ; Expects A = 0
     STA selected_building_mode
-    
+    STA flags
     LDA #TITLE_SCREEN
     STA flags
 
