@@ -124,12 +124,6 @@ FACTORY_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wra
 
 MAX_REFINERIES = 32 ; Maximum number of refineries allowed
 
-;; ==============================================
-;;  Area Select CONSTANTS
-;; ==============================================
-
-MAX_AREAS = 6           ; Maximum number of refineries allowed
-AREA_MEMORY_SIZE = 6    ; Size of area in memory
 
 ;; ==============================================
 ;;  RESET CONSTANTS
