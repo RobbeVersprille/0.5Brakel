@@ -284,6 +284,9 @@ endMoveInWorld:
 
         CMP #COLLECTION_STATE
         BEQ SetSpriteAsCollection
+        
+        CMP #DESTROY_STATE
+        BEQ SetSpriteAsDeleting
 
         LDA #PLACEHOLDER_TILE
         STA oam_copy, X
@@ -300,10 +303,6 @@ endMoveInWorld:
             ADC conveyor_dir
             STA oam_copy, X
             JMP endBuildModes
-        SetSpriteAsArea:            ; Set Sprite as area select
-            LDA #AREA_SELECT_CURSOR_TILE
-            STA oam_copy, X
-            JMP UpdateCursorAddons  ; Update the extra sprites for cursor selection
         SetSpriteAsFactory:         ; Set Sprite as factory
             LDA #HUD_FACTORY_TILE       ; TODO SET Factory and rotation sprite instead of this
             STA oam_copy, X
@@ -315,6 +314,11 @@ endMoveInWorld:
         SetSpriteAsCollection:      ; Set Sprite as collection
             LDA #PLACEHOLDER_TILE
             STA oam_copy, X
+            JMP endBuildModes
+        SetSpriteAsDeleting:            ; Set Sprite as area select
+            LDA #PLACEHOLDER_TILE
+            STA oam_copy, X
+            JMP UpdateCursorAddons  ; Update the extra sprites for cursor selection
 
     endBuildModes:    
         INX                         ; Increment X

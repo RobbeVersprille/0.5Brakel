@@ -96,9 +96,12 @@
 
 
 .segment "BSS"
-    selected_deposit_index: .res 1
-    corner1_x:    .res 1
-    corner1_y:    .res 1   
+    corner1_x:      .res 1  ; Holds the x tile index of the first corner tile  
+    corner1_y:      .res 1  ; Holds the y tile index of the first corner tile   
+    corner2_x:      .res 1  ; Holds the x tile index of the second corner tile
+    corner2_y:      .res 1  ; Holds the y tile index of the second corner tile
+    deltingtile_x:  .res 1  ; Holds the x tile index of the current tile to delete
+    deltingtile_y:  .res 1  ; Holds the y tile index of the current tile to delete
 .segment "CODE"
 ;;code from the book
 ; FamiStudio config.
@@ -252,6 +255,12 @@ updateGameplay:
     LDA flags
     AND #PAUSED_FLAG               ; check bit 0 of the flags is set
     BNE end                        ; Game paused skip all other code
+
+    JSR HandleDelete               ; Deletes shit in an area
+
+    LDA flags                      ; Load the flags
+    AND #DELETING_FLAG             ; Check if currently deleting shit
+    BNE end                        ; Thing are beeing deleted fack al the other shit
 
     JSR HanldeWorldMovement        ; Handels the movement in the world
     JSR HandleBuild                ; Handels Build Logic
@@ -410,7 +419,7 @@ attributeLoop:
     JSR ResetCursorPos              ; Reset the cursor to the grid
     
     LDA selected_building_mode      ; Load the selected build mode
-    CMP #AREA_SELECT_STATE          ; Check for area select
+    CMP #DESTROY_STATE              ; Check for area select
     BNE endHandleHud                ; Skip to end when not in that state
     
     JSR InitAreaSelectVars          ; Re init the vars for this
@@ -473,13 +482,8 @@ attributeLoop:
 
     CheckConveyor: 
     CMP #CONVEYOR_STATE             ; Check if this item is selected 
-    BNE CheckAreaSelect             ; no: check next item
-    JMP HandleConveyorBuild         ; Handle the build logic for this item
-
-    CheckAreaSelect: 
-    CMP #AREA_SELECT_STATE          ; Check if this item is selected 
     BNE CheckFactory                ; no: check next item
-    JMP HandleAreaSelection         ; Handle the build logic for this item
+    JMP HandleConveyorBuild         ; Handle the build logic for this item
 
     CheckFactory:   
     CMP #FACTORY_STATE              ; Check if this item is selected 
@@ -498,6 +502,21 @@ attributeLoop:
 
     endBuild:
         RTS                         ; Return
+.endproc
+
+.proc HandleDelete
+
+    HasDeleted:
+        ; check index = to corner 2
+        ; if equal disable the deleting flag else skip the disable
+    ;BEQ done
+    
+    ;LDA flags                   ; load game flags in A
+    ;AND #(TITLE_SCREEN ^ $FF)   ; disable TITLE_SCREEN flag
+    ;STA flags                   ; store new flags in game flags
+;
+    done:
+    RTS
 .endproc
 
 ;; check if the game needs to start
@@ -659,19 +678,10 @@ startGame:
 
     @conveyor:
     CMP #CONVEYOR_STATE
-    BNE @areaSelect
+    BNE @factory
     LDA #COST_CONVEYOR_BYTE1
     STA cost
     LDA #COST_CONVEYOR_BYTE2
-    STA cost + 1
-    RTS
-
-    @areaSelect:
-    CMP #AREA_SELECT_STATE
-    BNE @factory
-    LDA #COST_AREA_SELECT_BYTE1
-    STA cost
-    LDA #COST_AREA_SELECT_BYTE2
     STA cost + 1
     RTS
 
@@ -834,9 +844,10 @@ startGame:
 
 .proc InitAreaSelectVars  
     LDA #$FF
-    STA selected_deposit_index
     STA corner1_x
     STA corner1_y
+    STA corner2_x
+    STA corner2_y
     RTS
 .endproc
 
@@ -845,21 +856,6 @@ startGame:
     JSR CheckButtonPressed          ; Check if the button was pressed
     BCC end                         ; Carry clear so no new press jump to end
 
-    LDA selected_deposit_index      ; Load the selected depo index
-    CMP #$FF                        ; Check if it is set (not = #$FF)
-    BNE selectCorner1               ; Not equal so depo has been selected start selecting corner
-    
-    ;; Select a new depo
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    ; JSR FindDeposit               ; Return index in X register and set carry flag on a hit
-    ; BCC failedEnd
-
-    LDX #$00                        ; temp index remove when deposit has a function                 TODO REMOVE !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-    STX selected_deposit_index      ; Store the index in selected_deposit_index for later use
-    JMP end                         ; Jump To end
-
-    selectCorner1:
     LDA corner1_y                   ; Load the corner 1 Y pos
     CMP #$FF                        ; Check if it is set (not = #$FF)
     BNE selectCorner2               ; Not equal so corner 1 has been selected start selecting other corner
@@ -876,7 +872,7 @@ startGame:
     LDX cursor_y                    ; the tile row under the cursor
     ; JSR FindResource              ; Find a resource in an area sets the carry
     ; BCC failedEnd                 ; 
-    JSR SubCostFromMoney            ; Subtract the cost from money
+
     RTS
     
     ;; check if a deposit has been selected default value #$FF as index (need variable)
@@ -896,8 +892,10 @@ startGame:
     ;; Memory table
     ; Byte 0 tile index linked deposit
     ; Byte 1 tile index corner 1 
-    ; Byte 2 tile index corner 2 
-    ; Byte 4 resource type 
+    ; Byte 2 tile index corner 1 
+    ; Byte 3 tile index corner 2 
+    ; Byte 4 tile index corner 2 
+    ; Byte 5 resource type 
     failedEnd:
         LDA #SFX_FAILED_INPUT
         JMP play_sfx
@@ -915,9 +913,9 @@ startGame:
     ; 
 
     ;; Memory table
-    ; Byte 0 deposit tile index
+    ; Byte 0 deposit index
     ; Byte 1 tile index (current position)
-    ; Byte 2 tile index (destination position)
+    ; Byte 2 resource index (destination position)
     end:
         RTS                         ; Return
 .endproc
