@@ -17,6 +17,7 @@
 .export ResetCursorPos
 .export TileYToOamY, TileXToPixelX
 .export ResetCursorAdons
+.export GetCornerPos
 
 .exportzp cursor_x
 .exportzp cursor_y
