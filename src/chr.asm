@@ -85,40 +85,35 @@ PaletteData:
     ; .byte $00,$00,$E0,$F8,$F8,$F8,$F8,$F8,$FF,$1F,$07,$C3,$B3,$F3,$F3,$F3 ; Rocks meta tile
     ; .byte $60,$98,$B8,$30,$00,$00,$00,$00,$67,$03,$33,$37,$4F,$FF,$FF,$FF ; Rocks meta tile
 
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    
-    .res 16*15, $00 ; padding: 15 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
-    
-    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00   ; space tile/empty HUD tile
-    
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    
-    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$04,$68,$68,$10,$2C,$2C,$40   ; procent tile
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+    .res 16*21, $00 ; padding: 15 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
 
-    .res 16, $00    ; padding
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00   ; space tile/empty HUD tile, ASCII DONT MOVE!!!
     
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+    .res 16 *4, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+
+    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$04,$68,$68,$10,$2C,$2C,$40   ; procent tile, ASCII DONT MOVE!!!
+
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+    .res 16, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$22,$22,$04,$08,$08,$00,$08   ; placeholder tile HUD
 
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+    .res 16 *5, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
 
-    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$3C,$3C,$00,$00,$00   ; popup option indicator
+    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$3C,$3C,$00,$00,$00   ; popup option indicator, ASCII DONT MOVE!!!
 
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+    .res 16 *2, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
 
-    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$3E,$63,$63,$63,$63,$3E,$1C   ; 0
+    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$3E,$63,$63,$63,$63,$3E,$1C   ; 0, ASCII DONT MOVE!!!
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$0C,$1C,$3C,$2C,$0C,$0C,$0C,$0C   ; 1
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$3E,$66,$66,$0C,$18,$3E,$3E   ; 2
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$3E,$26,$0C,$0C,$26,$3E,$1C   ; 3
@@ -166,12 +161,12 @@ PaletteData:
     .byte $81,$00,$A5,$A5,$A5,$A5,$A5,$81,$7E,$FF,$5A,$5A,$5A,$5A,$5A,$7E ; HUD remove tile
     .byte $C3,$BD,$66,$66,$66,$66,$BD,$C3,$3C,$42,$99,$99,$99,$99,$42,$3C ; HUD coin tile
     .byte $FF,$EB,$E5,$93,$C7,$AF,$DF,$FF,$1C,$36,$5B,$EF,$BF,$DE,$7C,$38 ; HUD bread tile
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
 
-    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$10,$28,$28,$38,$44,$44,$44   ; A
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+    .res 16 *4, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$10,$28,$28,$38,$44,$44,$44   ; A , ASCII DONT MOVE!!!
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$38,$44,$44,$58,$44,$44,$78   ; B
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$3c,$40,$40,$40,$40,$40,$3c   ; C
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$70,$48,$44,$44,$44,$44,$78   ; D

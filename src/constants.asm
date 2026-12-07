@@ -262,36 +262,14 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     
     FACTORY_TILE
 
-    TILE_ID_1B = $1B       ; pinned: EMPTY_HUD_TILE must be $20 (ASCII space)
-    TILE_ID_1C
-    TILE_ID_1D
-    TILE_ID_1E
-    TILE_ID_1F
+    EMPTY_HUD_TILE = $20 ; also part of the font DONT MOVE!!!
 
-    EMPTY_HUD_TILE      ; also part of the font DONT MOVE!!!
-
-    TILE_ID_21
-    TILE_ID_22
-    TILE_ID_23
-    TILE_ID_24
-
-    FONT_TILE_PROCENT
-    
-    TILE_ID_26
+    FONT_TILE_PROCENT = $25
 
     ;; item tiles
-    PLACEHOLDER_TILE
-    
-    TILE_ID_28
-    TILE_ID_29
-    TILE_ID_2A
-    TILE_ID_2B
-    TILE_ID_2C
+    PLACEHOLDER_TILE = $27
 
-    OPTION_INDICATOR_TILE   ; also part of the font DONT MOVE!!!
-    
-    TILE_ID_2E
-    TILE_ID_2F
+    OPTION_INDICATOR_TILE = $2D ; also part of the font DONT MOVE!!!
 
     ;; number tiles
     NUMBER_TILE_0 = $30               ; ASCII '0'
@@ -305,9 +283,9 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     NUMBER_TILE_8
     NUMBER_TILE_9
 
-    FONT_TILE_COLON
+    FONT_TILE_COLON = $3A                 ; ASCII ':'
 
-    LOGO_TILE_0
+    LOGO_TILE_0 = $3B
     LOGO_TILE_1
     LOGO_TILE_2
     LOGO_TILE_3
@@ -342,10 +320,6 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     HUD_REMOVE_TILE
     HUD_COIN_TILE
     HUD_FOOD_TILE
-    TILE_ID_5D
-    TILE_ID_5E
-    TILE_ID_5F
-    TILE_ID_60
 
     ;; font tiles
     FONT_TILE_A = $61                 ; ASCII 'a'
@@ -375,7 +349,7 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     FONT_TILE_Y
     FONT_TILE_Z
     
-    BREAD_TILE
+    BREAD_TILE 
     SAND_TILE
     COIN_TILE
     WHEAT_TILE
@@ -385,7 +359,7 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     DUVEL_TILE
     
     ;; border tiles
-    TOP_LEFT_CORNER
+    TOP_LEFT_CORNER = $83
     TOP_RIGHT_CORNER
     BOTTOM_LEFT_CORNER
     BOTTOM_RIGHT_CORNER
