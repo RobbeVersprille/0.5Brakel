@@ -992,8 +992,8 @@ skipNMI:
     PLA                         ; restore X
     TAX                         ; ...
     PLA                         ; restore A
-    
     RTI                         ; Return from NMI-interrupt
+
 .endproc
 
 irq:                               ; IRQ INTERUPT
