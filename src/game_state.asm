@@ -109,6 +109,9 @@ initialiseGame:
 
     JSR ShowHud
 
+    LDA #0
+    JSR famistudio_music_play
+
     RTS
 .endproc
 
