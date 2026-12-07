@@ -251,8 +251,8 @@ endMoveInWorld:
     ; if IS_BUILDING_FLAG mode check which item is selected 
     ; if IS_BUILDING_FLAG check cursor Rotation
     LDA flags                         ; Save new state
-    AND #PAUSED_FLAG    ; test the flag we just stored
-    BNE skipBuild
+    AND #PAUSED_FLAG                  ; test the flag we just stored
+    BNE skipBuild                     ; currently paused so skip the cursor building sprite
 
     LDA flags                       ; Load flags
     AND #IS_BUILDING_FLAG           ; Check if building
