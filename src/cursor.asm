@@ -207,7 +207,7 @@ endMoveInWorld:
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsRefinery:        ; Set Sprite as refinery
-            LDA #REFINERY_TILE
+            LDA #REFINERY_TILE_RIGHT
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsCollection:      ; Set Sprite as collection
