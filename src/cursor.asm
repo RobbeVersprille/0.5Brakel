@@ -15,6 +15,8 @@
 .export MoveCursorInWorld
 .export MoveCursorInPauzeMenu
 .export ResetCursorPos
+.export TileYToOamY, TileXToPixelX
+.export ResetCursorAdons
 
 .exportzp cursor_x
 .exportzp cursor_y
@@ -207,42 +209,7 @@ endMoveInWorld:
     LDA #CURSOR_START_POS_X         ; Load the default value for the cursor X Index
     STA cursor_x                    ; Reset cursor_x to center ich of screen
     
-    LDX #(OAM_CURSOR + OAM_SLOT_SIZE)
-    LDA #$FF
-    
-    STA oam_copy, x 
-    INX
-    INX
-    INX
-    INX
-    
-    STA oam_copy, x 
-    INX
-    INX
-    INX
-    INX
-    
-    STA oam_copy, x 
-    INX
-    INX
-    INX
-    INX
-    
-    STA oam_copy, x 
-    INX
-    INX
-    INX
-    INX
-    
-    STA oam_copy, x 
-    INX
-    INX
-    INX
-    INX
-    
-    STA oam_copy, x 
-
-    RTS
+    JMP ResetCursorAdons
 .endproc
 
 ;; expects the X register to be at byte 1 of the oam_copy index for cursor
@@ -316,7 +283,7 @@ endMoveInWorld:
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsDeleting:            ; Set Sprite as area select
-            LDA #PLACEHOLDER_TILE
+            LDA #AREA_SELECT_CURSOR_TILE
             STA oam_copy, X
             JMP UpdateCursorAddons  ; Update the extra sprites for cursor selection
 
@@ -328,64 +295,89 @@ endMoveInWorld:
         RTS                         ; Return
 .endproc
 
-.proc UpdateCursorAddons            ; sprites 1-3 = the other corners of the selection. Ends with X one past the tile byte, like the other paths.
+.proc UpdateCursorAddons            ; entered with JMP, X = byte 1; ends with X = byte 2
     TXA
     PHA
 
-    LDA corner1_y
+    LDA oam_copy + OAM_CORNER1
     CMP #$FF
-    BNE show
+    BNE show                        ; corner 1 placed
 
-    ;; no corner selected: hide sprites 1, 2 and 3 (A = $FF)
-    LDX #(OAM_CURSOR + OAM_SLOT_SIZE * 1)
-    STA oam_copy, X
-    LDX #(OAM_CURSOR + OAM_SLOT_SIZE * 2)
-    STA oam_copy, X
-    LDX #(OAM_CURSOR + OAM_SLOT_SIZE * 3)
-    STA oam_copy, X
+    JSR ResetCursorAdons            ; nothing placed: hide sprites 1-6
+    LDA #CURSOR_PALETTE
+    STA oam_copy + OAM_CURSOR + 2   ; plain cursor, clears old flips
     JMP done
 
 show:
-    ;; sprite 1: corner 1, opposite = cursor
-    LDA corner1_x
+    LDY #0
+    JSR GetCornerPos                ; A = corner 1 tile x, X = corner 1 tile y
     STA temp+0
-    LDA corner1_y
-    STA temp+1
+    STX temp+1
     LDA cursor_x
     STA temp+2
     LDA cursor_y
     STA temp+3
-    LDX #(OAM_CURSOR + OAM_SLOT_SIZE * 1)
+
+    LDX #OAM_CORNER1                ; sprite 1: corner 1, opposite = cursor
     JSR WriteCornerSprite
 
-    ;; sprite 2: (cursor_x, corner1_y), opposite = (corner1_x, cursor_y)
-    LDA cursor_x
-    STA temp+0
-    LDA corner1_y
-    STA temp+1
-    LDA corner1_x
-    STA temp+2
-    LDA cursor_y
-    STA temp+3
+    JSR SwapTempY                   ; sprite 2: (c1x, cury), opposite = (curx, c1y)
     LDX #(OAM_CURSOR + OAM_SLOT_SIZE * 2)
     JSR WriteCornerSprite
 
-    ;; sprite 3: (corner1_x, cursor_y), opposite = (cursor_x, corner1_y)
-    LDA corner1_x
-    STA temp+0
-    LDA cursor_y
-    STA temp+1
-    LDA cursor_x
-    STA temp+2
-    LDA corner1_y
-    STA temp+3
+    JSR SwapTempX                   ; sprite 3: (curx, c1y), opposite = (c1x, cury)
+    JSR SwapTempY
     LDX #(OAM_CURSOR + OAM_SLOT_SIZE * 3)
+    JSR WriteCornerSprite
+
+    JSR SwapTempY                   ; sprite 0 (cursor): (curx, cury), opposite = corner 1
+    LDX #OAM_CURSOR
     JSR WriteCornerSprite
 
 done:
     PLA
     TAX
-    INX                             ; same final X as the other paths
+    INX
+    RTS
+.endproc
+
+.proc SwapTempX                     ; swaps temp+0 and temp+2
+    LDA temp+0
+    LDX temp+2
+    STX temp+0
+    STA temp+2
+    RTS
+.endproc
+
+.proc SwapTempY                     ; swaps temp+1 and temp+3
+    LDA temp+1
+    LDX temp+3
+    STX temp+1
+    STA temp+3
+    RTS
+.endproc
+
+;; IN: Y = corner index (0-3)
+;; OUT: X = tile Y
+;;      A = tile X
+
+.proc GetCornerPos
+    TYA
+    ASL
+    ASL
+    TAX
+
+    LDA oam_copy + OAM_CORNER1, X
+    JSR PixelYToTileY
+    PHA
+
+    LDA oam_copy + OAM_CORNER1 + 3, X
+    JSR PixelXToTileX
+
+    TAY             ; save tile X
+    PLA
+    TAX             ; X = tile Y
+    TYA             ; A = tile X
     RTS
 .endproc
 
@@ -429,6 +421,20 @@ write:
     RTS
 .endproc
 
+.proc ResetCursorAdons
+    LDX #OAM_CORNER1                ; sprite 1
+    LDA #$FF
+hideLoop:
+    STA oam_copy, X                 ; y = $FF hides sprites 1-5
+    INX
+    INX
+    INX
+    INX
+    CPX #(OAM_CORNER1 + OAM_SLOT_SIZE * 6)
+    BNE hideLoop
+    RTS
+.endproc
+
 ;; Converts a tile column to a pixel x position 
 ;; IN:  A = tile x 
 ;; OUT: A = pixel x
@@ -437,6 +443,17 @@ write:
     ASL                             ; * 2
     ASL                             ; * 4
     ASL                             ; * 8 (tile size = 8 pixels)
+    RTS
+.endproc
+
+;; Converts a pixel column to a tile x position 
+;; IN:  A = pixel x 
+;; OUT: A = tile x
+;; registers used: A
+.proc PixelXToTileX
+    LSR                             ; / 2
+    LSR                             ; / 4
+    LSR                             ; / 8 (tile size = 8 pixels)
     RTS
 .endproc
 
@@ -453,5 +470,18 @@ write:
     BCS end                         ; no borrow: value is valid
     LDA #$00                        ; row 0 -> scanline 1
 end:
+    RTS
+.endproc
+
+;; Converts an Pixel Y value to a tile row
+;; IN:  A = Pixel Y (pixel y - 1)
+;; OUT: A = tile y (0-29)
+;; registers used: A
+.proc PixelYToTileY
+    CLC
+    ADC #$01                        ; compensate for OAM Y offset
+    LSR                             ; / 2
+    LSR                             ; / 4
+    LSR                             ; / 8
     RTS
 .endproc

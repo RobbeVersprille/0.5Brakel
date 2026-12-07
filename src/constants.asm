@@ -84,6 +84,8 @@ PPU_QUEUE_ENTRY_SIZE = 3              ; bytes per entry
 
 OAM_SLOT_SIZE = 4                                ; bytes per sprite: y, tile, attributes, x
 OAM_CURSOR = $00                                 ; sprite 0: the cursor (lowest index = drawn in front of the others)
+OAM_CORNER1 = OAM_CURSOR + OAM_SLOT_SIZE * 1    ; sprite 1 holds the first corner
+
 
 OAM_ITEMS_START = $9C                            ; sprite 37: first item (lowest index = drawn in front of the others)
 ; => first 7 positions reserved for the cursor, following 32 positions reserved for the workers (might be wrong, but this is how I remember it)
@@ -123,7 +125,6 @@ FACTORY_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wra
 ;; ==============================================
 
 MAX_REFINERIES = 32 ; Maximum number of refineries allowed
-
 
 ;; ==============================================
 ;;  RESET CONSTANTS

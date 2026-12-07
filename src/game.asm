@@ -56,9 +56,13 @@
 .import UpdateCursorInHud
 .import UpdateCursorInPausedMenu
 
+.import TileYToOamY, TileXToPixelX, GetCorner1
+
+
 .import MoveCursorInWorld
 .import MoveCursorInPauzeMenu
 .import ResetCursorPos
+.import ResetCursorAdons
 
 .importzp cursor_x
 .importzp cursor_y
@@ -67,10 +71,7 @@
 .import temp
 
 .export nmi_flag
-
-;TEMP 
-.export corner1_x
-.export corner1_y   
+ 
 
 .setcpu "6502"
 
@@ -96,10 +97,6 @@
 
 
 .segment "BSS"
-    corner1_x:      .res 1  ; Holds the x tile index of the first corner tile  
-    corner1_y:      .res 1  ; Holds the y tile index of the first corner tile   
-    corner2_x:      .res 1  ; Holds the x tile index of the second corner tile
-    corner2_y:      .res 1  ; Holds the y tile index of the second corner tile
     deltingtile_x:  .res 1  ; Holds the x tile index of the current tile to delete
     deltingtile_y:  .res 1  ; Holds the y tile index of the current tile to delete
 .segment "CODE"
@@ -164,11 +161,6 @@ reset:                             ; Reset label
     ;;
     
     JSR ResetGame
-
-
-;;TEMP
-    JSR InitAreaSelectVars ; Initialise the area select vars
-        
     
 
 wait_vblank:                       ; Wait for the PPU to start
@@ -418,11 +410,6 @@ attributeLoop:
     STA flags                       ; Store the new flag
     JSR ResetCursorPos              ; Reset the cursor to the grid
     
-    LDA selected_building_mode      ; Load the selected build mode
-    CMP #DESTROY_STATE              ; Check for area select
-    BNE endHandleHud                ; Skip to end when not in that state
-    
-    JSR InitAreaSelectVars          ; Re init the vars for this
     JMP endHandleHud                ; Skip To end
 
     AddDebugAmount:                 ; Add the debug amount of coins to money 
@@ -454,6 +441,7 @@ attributeLoop:
     SBC #0                          ; byte 2: cost has no byte here, so subtract 0 plus the borrow
     BCC failedBuild                 ; carry clear -> money < cost so we cant afford
 
+
     JSR Build                       ; Handel the specific build logic of the selected item 
 
     CheckRotate:
@@ -465,8 +453,8 @@ attributeLoop:
     JMP endhandleBuild
     
     failedBuild:
-        LDA #SFX_FAILED_INPUT
-        JMP play_sfx
+        LDA #SFX_FAILED_INPUT       ; Select failed effect
+        JMP play_sfx                ; play selected effect
 
     endhandleBuild:
         RTS                         ; Return
@@ -505,19 +493,63 @@ attributeLoop:
 .endproc
 
 .proc HandleDelete
-
-    HasDeleted:
-        ; check index = to corner 2
-        ; if equal disable the deleting flag else skip the disable
-    ;BEQ done
+    LDA selected_building_mode      ; Load the selected building
+    CMP #DESTROY_STATE              ; Check if this item is selected 
+    BNE done                        ; Not In destroy state so skip the build/rotate logic
     
-    ;LDA flags                   ; load game flags in A
-    ;AND #(TITLE_SCREEN ^ $FF)   ; disable TITLE_SCREEN flag
-    ;STA flags                   ; store new flags in game flags
-;
-    done:
+    LDA flags
+    AND #IS_BUILDING_FLAG           ; only on the grid, not while browsing the HUD
+    BEQ done
+
+    LDA flags
+    AND #DELETING_FLAG
+    BNE delete
+
+    JSR HandleAreaSelection
+    BCC done
+
+    ; Both corners placed: enable deleting
+    LDA flags
+    ORA #DELETING_FLAG
+    STA flags
+delete:
+
+    ;; Temp emidiet disable
+    LDA flags
+    AND #(DELETING_FLAG ^ $FF)
+    AND #(IS_BUILDING_FLAG ^ $FF)
+    STA flags
+    JSR ResetCursorAdons
+done:
     RTS
 .endproc
+
+
+.proc HandleAreaSelection
+    LDA #A_BUTTON
+    JSR CheckButtonPressed
+    BCC notPressed
+
+    LDA oam_copy + OAM_CORNER1
+    CMP #$FF
+    BNE confirm
+
+    LDA cursor_y
+    JSR TileYToOamY
+    STA oam_copy + OAM_CORNER1
+    LDA cursor_x
+    JSR TileXToPixelX
+    STA oam_copy + OAM_CORNER1 + 3
+    JSR UpdateCursor                ; draw the corners right away
+notPressed:
+    CLC
+    RTS
+
+confirm:                            ; corner 2 = the cursor, nothing to store
+    SEC
+    RTS
+.endproc
+
 
 ;; check if the game needs to start
 .proc HandleStartGame
@@ -844,66 +876,7 @@ startGame:
         RTS                         ; Return
 .endproc
 
-.proc InitAreaSelectVars  
-    LDA #$FF
-    STA corner1_x
-    STA corner1_y
-    STA corner2_x
-    STA corner2_y
-    RTS
-.endproc
 
-.proc HandleAreaSelection
-    LDA #A_BUTTON                   ; Load the bitmask for A button
-    JSR CheckButtonPressed          ; Check if the button was pressed
-    BCC end                         ; Carry clear so no new press jump to end
-
-    LDA corner1_y                   ; Load the corner 1 Y pos
-    CMP #$FF                        ; Check if it is set (not = #$FF)
-    BNE selectCorner2               ; Not equal so corner 1 has been selected start selecting other corner
-
-    LDA cursor_x                    ; the tile column under the cursor
-    STA corner1_x                   ; Store the current x coord
-    LDA cursor_y                    ; the tile row under the cursor
-    STA corner1_y                   ; Store the current y coord
-    RTS                             ; Return
-
-    selectCorner2:
-
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    ; JSR FindResource              ; Find a resource in an area sets the carry
-    ; BCC failedEnd                 ; 
-
-    RTS
-    
-    ;; check if a deposit has been selected default value #$FF as index (need variable)
-    ;; No:
-    ; Find diposit
-    ; if hit load index into variable
-    ; end
-    ;; Yes:
-    ; Selet corners
-    ; same way as deposit using a tile index
-    ; if first != #$FF select the second corner and check for resources
-    ; else select first and end
-
-    ;; done selecting corner 2
-    ; find resource (return type)
-
-    ;; Memory table
-    ; Byte 0 tile index linked deposit
-    ; Byte 1 tile index corner 1 
-    ; Byte 2 tile index corner 1 
-    ; Byte 3 tile index corner 2 
-    ; Byte 4 tile index corner 2 
-    ; Byte 5 resource type 
-    failedEnd:
-        LDA #SFX_FAILED_INPUT
-        JMP play_sfx
-    end:
-        RTS                         ; return 
-.endproc
 
 .proc HandleWorkerAssignment
     LDA #A_BUTTON
