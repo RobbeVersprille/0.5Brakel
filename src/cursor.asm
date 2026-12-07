@@ -178,11 +178,11 @@ endMoveInWorld:
         CMP #CONVEYOR_STATE       
         BEQ SetSpriteAsConveyor
 
-        CMP #FACTORY_STATE
-        BEQ SetSpriteAsFactory
-
         CMP #REFINERY_STATE
         BEQ SetSpriteAsRefinery
+
+        CMP #FACTORY_STATE
+        BEQ SetSpriteAsFactory
 
         CMP #COLLECTION_STATE
         BEQ SetSpriteAsCollection
@@ -203,7 +203,7 @@ endMoveInWorld:
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsFactory:         ; Set Sprite as factory
-            LDA #FACTORY_TILE       ; TODO SET Factory and rotation sprite instead of this
+            LDA #HUD_FACTORY_TILE       ; TODO SET Factory and rotation sprite instead of this
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsRefinery:        ; Set Sprite as refinery

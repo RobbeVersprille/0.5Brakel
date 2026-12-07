@@ -93,10 +93,7 @@ PaletteData:
     ; .byte $00,$8E,$00,$00,$AE,$10,$08,$84,$8E,$00,$8E,$8E,$20,$BE,$BE,$BE   ; bottom-left factory
     ; .byte $42,$01,$00,$40,$4E,$4E,$0E,$0E,$FE,$FF,$FF,$BF,$BF,$B1,$F1,$F1   ; bittom-right factory
 
-    .byte $18,$3C,$7E,$FF,$FF,$E7,$E7,$FF,$18,$3C,$7E,$FF,$FF,$E7,$E7,$FF ; Factory
-    
-    .byte $18,$18,$4E,$39,$08,$14,$14,$12,$00,$00,$77,$77,$00,$00,$00,$36   ; worker tile
-    
+    .res 16, $00    ; padding
     .res 16, $00    ; padding
     .res 16, $00    ; padding
     .res 16, $00    ; padding
@@ -165,16 +162,16 @@ PaletteData:
     .byte $20,$e0,$c0,$00,$00,$80,$40,$20,$41,$00,$00,$00,$00,$00,$80,$40
     .byte $e0,$40,$40,$40,$40,$40,$40,$40,$00,$80,$80,$80,$80,$80,$80,$80
     
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
+    .byte $FF,$FF,$FD,$FC,$FC,$FD,$FF,$FF,$FF,$84,$B6,$B7,$B7,$B6,$84,$FF ; HUD Deposit point tile
+    .byte $FF,$CC,$66,$33,$33,$66,$CC,$FF,$FF,$33,$99,$CC,$CC,$99,$33,$FF ; HUD conveyor tile
+    .byte $FF,$FE,$66,$5B,$5B,$66,$FE,$FF,$81,$7F,$DB,$FE,$FE,$DB,$7F,$81 ; HUD refinery tile
+    .byte $CF,$C7,$E7,$FF,$FF,$81,$81,$FF,$30,$38,$18,$0C,$FF,$FF,$FF,$FF ; HUD Factory tile
+    .byte $FF,$21,$AD,$ED,$ED,$AD,$21,$FF,$FF,$FF,$7F,$3F,$3F,$7F,$FF,$FF ; HUD Selling point tile
+    .byte $24,$7E,$FF,$7E,$7E,$FF,$7E,$24,$DB,$81,$00,$81,$81,$00,$81,$DB ; HUD area tile
+    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$18,$18,$4E,$39,$08,$1C,$24,$22 ; HUD worker tile
+    .byte $81,$00,$A5,$A5,$A5,$A5,$A5,$81,$7E,$FF,$5A,$5A,$5A,$5A,$5A,$7E ; HUD remove tile
+    .byte $C3,$BD,$66,$66,$66,$66,$BD,$C3,$3C,$42,$99,$99,$99,$99,$42,$3C ; HUD coin tile
+    .byte $FF,$EB,$E5,$93,$C7,$AF,$DF,$FF,$1C,$36,$5B,$EF,$BF,$DE,$7C,$38 ; HUD bread tile
     .res 16, $00    ; padding
     .res 16, $00    ; padding
     .res 16, $00    ; padding
@@ -233,6 +230,8 @@ PaletteData:
 .byte $FF,$33,$66,$CC,$CC,$66,$33,$FF,$FF,$CC,$99,$33,$33,$99,$CC,$FF ; conveyor tile $03 left  A <
 .byte $99,$BD,$E7,$C3,$99,$BD,$E7,$C3,$E7,$C3,$99,$BD,$E7,$C3,$99,$BD ; conveyor tile $04 up    A ^
 
+.byte $18,$18,$4E,$39,$08,$1C,$24,$22,$18,$18,$4E,$39,$08,$1C,$24,$22 ; worker tile A
+
 ;.byte $FF,$DB,$99,$FF,$FF,$99,$DB,$FF,$FF,$E7,$E7,$99,$99,$E7,$E7,$FF   ; refinery frame 1
 .byte $81,$FE,$5A,$7F,$7F,$5A,$FE,$81,$81,$7F,$E7,$DA,$DA,$E7,$7F,$81 ; refinery A >
 
@@ -272,6 +271,8 @@ StaticTiles                           ; Expand StaticTiles macro here for CHR0
 .byte $99,$C3,$E7,$BD,$99,$C3,$E7,$BD,$E7,$BD,$99,$C3,$E7,$BD,$99,$C3 ; conveyor tile $02 down  B v
 .byte $FF,$66,$CC,$99,$99,$CC,$66,$FF,$FF,$99,$33,$66,$66,$33,$99,$FF ; conveyor tile $03 left  B <
 .byte $BD,$E7,$C3,$99,$BD,$E7,$C3,$99,$C3,$99,$BD,$E7,$C3,$99,$BD,$E7 ; conveyor tile $04 up    B ^
+
+.byte $18,$18,$08,$1C,$2A,$1C,$14,$14,$18,$18,$08,$1C,$2A,$1C,$14,$14 ; worker tile B
 
 .byte $81,$7E,$6F,$FB,$DF,$77,$7E,$81,$81,$FF,$D2,$5E,$7A,$CA,$FF,$81 ; refinery B >
 

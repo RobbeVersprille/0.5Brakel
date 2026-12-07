@@ -4,10 +4,10 @@
 .enum
     DEPOSIT_STATE           ; Deposit
     CONVEYOR_STATE          ; Conveyor
-    AREA_SELECT_STATE       ; Area Select
-    FACTORY_STATE           ; Factory     
     REFINERY_STATE          ; Refinery      
+    FACTORY_STATE           ; Factory     
     COLLECTION_STATE        ; Collection     
+    AREA_SELECT_STATE       ; Area Select
     WORKER_STATE            ; Worker 
     DESTROY_STATE           ; Destroy
     DEBUG_COIN_STATE        ; Debug (Add coins)
@@ -144,10 +144,10 @@ HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
 
     DEPOSIT_ITEM
     CONVEYER_ITEM
-    AREASELECT_ITEM
-    FACTORY_ITEM
     REFINERY_ITEM
+    FACTORY_ITEM
     COLLECTION_ITEM
+    AREASELECT_ITEM
     WORKER_ITEM
     DESTROY_ITEM
     
@@ -251,6 +251,8 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     CONVEYER_LEFT
     CONVEYER_UP
 
+    WORKER_TILE
+
     REFINERY_TILE   
 
     ;hey you! yes, you. Wanna see something funny?
@@ -280,8 +282,6 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     CURSOR_TILE
     
     FACTORY_TILE
-    
-    WORKER_TILE
 
     TILE_ID_1B
     TILE_ID_1C
@@ -353,16 +353,16 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     LOGO_TILE_22
     LOGO_TILE_23
 
-    TILE_ID_53
-    TILE_ID_54
-    TILE_ID_55
-    TILE_ID_56
-    TILE_ID_57
-    TILE_ID_58
-    TILE_ID_59
-    TILE_ID_5A
-    TILE_ID_5B
-    TILE_ID_5C
+    HUD_DEPOSIT_TILE
+    HUD_CONVEYOR_TILE
+    HUD_REFINERY_TILE
+    HUD_FACTORY_TILE
+    HUD_SELLING_POINT_TILE
+    HUD_AREA_TILE
+    HUD_WORKER_TILE
+    HUD_REMOVE_TILE
+    HUD_COIN_TILE
+    HUD_FOOD_TILE
     TILE_ID_5D
     TILE_ID_5E
     TILE_ID_5F
