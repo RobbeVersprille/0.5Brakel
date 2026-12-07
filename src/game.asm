@@ -874,8 +874,8 @@ startGame:
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
-    ; JSR FindResource                ; Find a resource in an area sets the carry
-    ; BCC failedEnd
+    ; JSR FindResource              ; Find a resource in an area sets the carry
+    ; BCC failedEnd                 ; 
     JSR SubCostFromMoney            ; Subtract the cost from money
     RTS
     
