@@ -1,8 +1,11 @@
 .include "constants.asm"
 .import TransferOamData, oam_copy ; importing OAM
 .import QueueTileWrite
+.import SpawnItem
+
 .export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery
 .exportzp refinery_dir
+
 ;macros
 DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
 .segment "ZEROPAGE"          ; Zero page variables
@@ -155,41 +158,3 @@ queueFull:
 
     RTS                               ; return
 .endproc
-
-; .proc DrawRefinery
-;     LDA #REFINERY_TILE
-;     LDA refinery_y, X                 
-;     LSR A                            ; divide by 2
-;     LSR A                            ; divide by 4
-;     LSR A                            ; divide by 8
-;     CLC                              ; clear carry
-;     ADC #$20                         ; Add the nametable 0 base address ($2000)
-;     STA refinery_draw_hi             ; Save the high byte
-
-;     LDA refinery_y, X                 
-;     AND #%00000111                   ; Keep the row inside this block of 8 rows (0-7)
-;     ASL A                            ; multiply by 2
-;     ASL A                            ; multiply by 4
-;     ASL A                            ; multiply by 8
-;     ASL A                            ; multiply by 16
-;     ASL A                            ; multiply by 32 
-;     ORA refinery_x, X                 ; Add the column (0-31)
-;     STA refinery_draw_lo              ; Save the low byte
-
-;     STA refinery_dir
-;     BEQ drawTile
-
-;     drawTile:
-;     LDA #REFINERY_TILE                   ; Load refinery tile ID
-;     STA PPU_DATA                        ; Write tile to PPU
-
-;     LDA refinery_draw_lo                 ; Load current low address
-;     CLC                                 ; Clear carry
-;     ADC #$20                            ; Move down one nametable row
-;     STA refinery_draw_lo                 ; Store updated low address
-;     LDA refinery_draw_hi                 ; Load current high address
-;     ADC #$00                            ; Add carry if necessary
-;     STA refinery_draw_hi                 ; Store updated high address
-
-;     RTS
-; .endproc

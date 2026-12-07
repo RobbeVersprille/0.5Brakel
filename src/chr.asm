@@ -238,12 +238,12 @@ StaticTiles                           ; Expand StaticTiles macro here for CHR0
 ; factory tiles
 ;FACTORY TILES
 ;0 DEG
-.byte $84,$FF,$40,$7F,$7F,$41,$DD,$95,$84,$7F,$C0,$FF,$FF,$C1,$5D,$9D
+.byte $84,$FF,$40,$7F,$7F,$41,$DD,$9D,$84,$7F,$C0,$FF,$FF,$C1,$5D,$95
 .byte $21,$FE,$02,$BA,$BA,$BB,$82,$8A,$21,$FE,$02,$AA,$A2,$BB,$82,$BA
 .byte $9D,$DD,$41,$79,$79,$58,$D8,$98,$95,$5D,$C1,$F9,$F9,$D8,$58,$98
 .byte $8A,$BA,$83,$FA,$FA,$1A,$1A,$1B,$BA,$BA,$83,$FA,$FA,$1A,$1A,$1B
-.byte $99,$FE,$66,$5B,$5B,$66,$FE,$81,$99,$7F,$DB,$FE,$FE,$DB,$7F,$81
-.byte $99,$FE,$66,$5B,$5B,$66,$FE,$81,$99,$7F,$DB,$FE,$FE,$DB,$7F,$81
+.byte $99,$FF,$6E,$7A,$5E,$76,$FF,$81,$99,$7E,$D3,$DF,$FB,$CB,$7E,$81
+.byte $99,$FE,$EE,$7B,$5F,$F6,$FE,$81,$99,$7F,$53,$DE,$FA,$4B,$7F,$81
 
 ;90 DEG
 .byte $84,$7F,$40,$5D,$5C,$DC,$40,$5F,$84,$7F,$40,$55,$45,$DD,$40,$5F
@@ -287,12 +287,12 @@ StaticTiles                           ; Expand StaticTiles macro here for CHR1
 
 ;;FACTORY TILES
 ;;0 degrees
-.byte $84,$FF,$40,$7F,$7F,$41,$DD,$95,$84,$7F,$C0,$FF,$FF,$C1,$5D,$9D
+.byte $84,$7F,$40,$FF,$FF,$41,$5D,$95,$84,$FF,$C0,$7F,$7F,$C1,$DD,$9D
 .byte $21,$FE,$02,$BA,$BA,$BB,$82,$8A,$21,$FE,$02,$AA,$A2,$BB,$82,$BA
-.byte $9D,$DD,$41,$79,$79,$58,$D8,$98,$95,$5D,$C1,$F9,$F9,$D8,$58,$98
+.byte $9D,$5D,$41,$F9,$F9,$58,$58,$98,$95,$DD,$C1,$79,$79,$D8,$D8,$98
 .byte $8A,$BA,$83,$FA,$FA,$1A,$1A,$1B,$BA,$BA,$83,$FA,$FA,$1A,$1A,$1B
-.byte $99,$FE,$66,$5B,$5B,$66,$FE,$81,$99,$7F,$DB,$FE,$FE,$DB,$7F,$81
-.byte $99,$FE,$66,$5B,$5B,$66,$FE,$81,$99,$7F,$DB,$FE,$FE,$DB,$7F,$81
+.byte $99,$7E,$66,$DB,$DB,$66,$7E,$81,$99,$FF,$DB,$7E,$7E,$DB,$FF,$81
+.byte $99,$FE,$67,$5B,$5B,$67,$FE,$81,$99,$7F,$DA,$FE,$FE,$DA,$7F,$81
 
 ;;90 degrees
 .byte $84,$7F,$40,$5D,$5C,$DC,$40,$5F,$84,$7F,$40,$55,$45,$DD,$40,$5F ; T0

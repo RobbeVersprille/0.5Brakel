@@ -393,10 +393,10 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 ; Does not touch the PPU. Changes A and X.
 ;---------------------------------------------------------------------
 .proc FindFactory
-    STA factory_find_x              
-    STX factory_find_y
-    LDX #$00                          ; X = offset of the entry that is being checked
-    searchLoop:
+    ; STA factory_find_x              
+    ; STX factory_find_y
+    ; LDX #$00                          ; X = offset of the entry that is being checked
+;    searchLoop:
 ;     CPX conveyor_list_end             ; checked every entry in use?
 ;     BEQ notFound                      ; yes: it is not in the list
 ;     LDA conveyor_list + CONVEYOR_ENTRY_X,X ; x of this entry
@@ -405,15 +405,15 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 ;     LDA conveyor_list + CONVEYOR_ENTRY_Y,X ; y of this entry
 ;     CMP conveyor_find_y               ; same row?
 ;     BEQ found                         ; yes: found it
-    nextEntry:
+;    nextEntry:
 ;     INX                               ; skip the 3 bytes of this entry
 ;     INX                               ; ...
 ;     INX                               ; ...
 ;     JMP searchLoop                    ; check the next entry
-    found:
+;    found:
 ;     SEC                               ; carry set = there is a conveyor, X = its offset
 ;     RTS                               ; return to caller
-    notFound:
+;    notFound:
 ;     CLC                               ; carry clear = no conveyor here
 ;     RTS                               ; return to caller
 
