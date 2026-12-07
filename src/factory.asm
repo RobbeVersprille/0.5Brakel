@@ -19,7 +19,7 @@
 .import oam_copy ; importing OAM
 .import QueueTileWrite, QueueHasRoom ; PPU write queue (ppuqueue.asm): the NMI sends what we queue
 
-.export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput
+.export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory
 .export factory_state       ;
 .export FactoryDraw
 
@@ -40,6 +40,8 @@ factory_dir: .res 1                          ; Direction of the factory
 
 factory_find_x: .res 1
 factory_find_y: .res 1
+
+placed_factories: .res 1                       ; Reserve 1 byte for the number of placed factories
 
 .segment "BSS"
 
@@ -89,6 +91,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STA factory_dir
     STA factory_find_x
     STA factory_find_y
+    STA placed_factories, X                ; Reset number of placed factories
     
     factoryInitLoop:                        ; Loop through all factory slots
     STA factory_wheat, X                ; Reset wheat inventory
@@ -239,71 +242,71 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 
     drawRotation0:              ; Draw factory at 0 degrees
         JSR newRow
-        LDA #FACTORY_LEFT_INPUT_180_TILE
+        LDA #FACTORY_0_TOP0_TILE
         JSR queueTile
-        LDA #REFINERY_TILE
-        JSR queueTile
-        JSR newRow
-        LDA #FACTORY_MIDDLE_INPUT_180_TILE
-        JSR queueTile
-        LDA #FACTORY_OUTPUT_180_TILE
+        LDA #FACTORY_0_TOP1_TILE
         JSR queueTile
         JSR newRow
-        LDA #FACTORY_RIGHT_INPUT_180_TILE
+        LDA #FACTORY_0_TOP2_TILE
         JSR queueTile
-        LDA #REFINERY_TILE
+        LDA #FACTORY_0_BOTTOM0_TILE
+        JSR queueTile
+        JSR newRow
+        LDA #FACTORY_0_BOTTOM1_TILE
+        JSR queueTile
+        LDA #FACTORY_0_BOTTOM2_TILE
         JSR queueTile
         RTS
 
     drawRotation90:             ; Draw factory at 90 degrees
         JSR newRow
-        LDA #FACTORY_OUTPUT_0_TILE
+        LDA #FACTORY_90_TOP0_TILE
         JSR queueTile
-        LDA #FACTORY_LEFT_INPUT_0_TILE
+        LDA #FACTORY_90_TOP1_TILE
         JSR queueTile
-        LDA #FACTORY_RIGHT_INPUT_0_TILE2
+        LDA #FACTORY_90_TOP2_TILE
         JSR queueTile
         JSR newRow
-        LDA #FACTORY_MIDDLE_INPUT_0_TILE
+        LDA #FACTORY_90_BOTTOM0_TILE
         JSR queueTile
-        LDA #FACTORY_RIGHT_INPUT_0_TILE
+        LDA #FACTORY_90_BOTTOM1_TILE
         JSR queueTile
-        LDA #FACTORY_RIGHT_INPUT_0_TILE3
+        LDA #FACTORY_90_BOTTOM2_TILE
         JSR queueTile
         RTS
 
     drawRotation180:            ; Draw factory at 180 degrees
         JSR newRow
-        LDA #REFINERY_TILE
+        LDA #FACTORY_180_TOP0_TILE
         JSR queueTile
-        LDA #FACTORY_RIGHT_INPUT_0_TILE
-        JSR queueTile
-        JSR newRow
-        LDA #FACTORY_OUTPUT_0_TILE
-        JSR queueTile
-        LDA #FACTORY_MIDDLE_INPUT_0_TILE
+        LDA #FACTORY_180_TOP1_TILE
         JSR queueTile
         JSR newRow
-        LDA #REFINERY_TILE
+        LDA #FACTORY_180_TOP2_TILE
         JSR queueTile
-        LDA #FACTORY_LEFT_INPUT_0_TILE
+        LDA #FACTORY_180_BOTTOM0_TILE
+        JSR queueTile
+        JSR newRow
+        LDA #FACTORY_180_BOTTOM1_TILE
+        JSR queueTile
+        LDA #FACTORY_180_BOTTOM2_TILE
         JSR queueTile
         RTS
 
     drawRotation270:            ; Draw factory at 270 degrees
         JSR newRow
-        LDA #FACTORY_RIGHT_INPUT_270_TILE
+        LDA #FACTORY_270_TOP0_TILE
         JSR queueTile
-        LDA #FACTORY_MIDDLE_INPUT_270_TILE
+        LDA #FACTORY_270_TOP1_TILE
         JSR queueTile
-        LDA #FACTORY_LEFT_INPUT_270_TILE
+        LDA #FACTORY_270_TOP2_TILE
         JSR queueTile
         JSR newRow
-        LDA #REFINERY_TILE
+        LDA #FACTORY_270_BOTTOM0_TILE
         JSR queueTile
-        LDA #FACTORY_OUTPUT_270_TILE
+        LDA #FACTORY_270_BOTTOM1_TILE
         JSR queueTile
-        LDA #REFINERY_TILE
+        LDA #FACTORY_270_BOTTOM2_TILE
         JSR queueTile
         RTS
 
@@ -369,6 +372,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STA factory_y, X            ; save the factory's Y position
     LDA #IS_PLACED
     STA factory_state, X        ; save the factory's state (placed)
+    INC placed_factories        ; increment the number of placed factories
     TXA                         ; QueueTileWrite changes X, so keep the slot on the stack
     PHA                         ; ...
     JSR FactoryDraw             ; X = slot; queues the tiles using the x/y/state just set

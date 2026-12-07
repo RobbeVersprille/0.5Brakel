@@ -95,14 +95,6 @@ PaletteData:
     ; .byte $00,$00,$E0,$F8,$F8,$F8,$F8,$F8,$FF,$1F,$07,$C3,$B3,$F3,$F3,$F3 ; Rocks meta tile
     ; .byte $60,$98,$B8,$30,$00,$00,$00,$00,$67,$03,$33,$37,$4F,$FF,$FF,$FF ; Rocks meta tile
 
-    ;.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF ; Factory
-
-    ; ;non animated 2x2 meta tile of factory
-    ; .byte $00,$31,$00,$00,$B5,$42,$21,$10,$31,$00,$31,$31,$84,$F7,$F7,$F7   ; top-left factory
-    ; .byte $08,$00,$00,$02,$72,$72,$70,$70,$FF,$FF,$FF,$FD,$FD,$8D,$8F,$8F   ; top-right factory 
-    ; .byte $00,$8E,$00,$00,$AE,$10,$08,$84,$8E,$00,$8E,$8E,$20,$BE,$BE,$BE   ; bottom-left factory
-    ; .byte $42,$01,$00,$40,$4E,$4E,$0E,$0E,$FE,$FF,$FF,$BF,$BF,$B1,$F1,$F1   ; bittom-right factory
-
     .byte $18,$3C,$7E,$FF,$FF,$E7,$E7,$FF,$18,$3C,$7E,$FF,$FF,$E7,$E7,$FF ; Factory
     
     .byte $18,$18,$4E,$39,$08,$14,$14,$12,$00,$00,$77,$77,$00,$00,$00,$36   ; worker tile
@@ -116,33 +108,31 @@ PaletteData:
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$22,$22,$04,$08,$08,$00,$08   ; placeholder tile HUD
     
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$3C,$3C,$00,$00,$00   ; popup option indicator
-    
+
+    ; $1C-$1F: 4 free tiles so that the empty HUD tile is at $20 (ASCII space)
     .res 16, $00    ; padding
     .res 16, $00    ; padding
     .res 16, $00    ; padding
     .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
 
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00   ; empty tile HUD
-    
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
 
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
-    ; .res 16, $00    ; padding
+    ; $21-$2F: 15 free tiles so that the digits start at $30 (ASCII '0')
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
+    .res 16, $00    ; padding
 
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$3E,$63,$63,$63,$63,$3E,$1C   ; 0
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$0C,$1C,$3C,$2C,$0C,$0C,$0C,$0C   ; 1
@@ -181,7 +171,8 @@ PaletteData:
     .byte $44,$27,$27,$26,$45,$44,$84,$04,$88,$48,$48,$48,$8a,$89,$08,$08
     .byte $20,$e0,$c0,$00,$00,$80,$40,$20,$41,$00,$00,$00,$00,$00,$80,$40
     .byte $e0,$40,$40,$40,$40,$40,$40,$40,$00,$80,$80,$80,$80,$80,$80,$80
-    
+
+    ; $53-$60: 14 free tiles so that the font starts at $61 (ASCII 'a')
     .res 16, $00    ; padding
     .res 16, $00    ; padding
     .res 16, $00    ; padding
@@ -234,36 +225,47 @@ PaletteData:
 .byte $FF,$33,$66,$CC,$CC,$66,$33,$FF,$FF,$CC,$99,$33,$33,$99,$CC,$FF ; conveyor tile $03 left  A <
 .byte $99,$BD,$E7,$C3,$99,$BD,$E7,$C3,$E7,$C3,$99,$BD,$E7,$C3,$99,$BD ; conveyor tile $04 up    A ^
 
-;.byte $FF,$DB,$99,$FF,$FF,$99,$DB,$FF,$FF,$E7,$E7,$99,$99,$E7,$E7,$FF   ; refinery frame 1
 .byte $81,$FE,$5A,$7F,$7F,$5A,$FE,$81,$81,$7F,$E7,$DA,$DA,$E7,$7F,$81 ; refinery A >
-
-
-;FACTORY TILES
-
-.byte $84,$7F,$40,$5D,$5C,$DC,$40,$5F,$84,$7F,$40,$55,$45,$DD,$40,$5F
-.byte $5F,$58,$DB,$5A,$5B,$58,$7E,$C3,$5F,$58,$DB,$5B,$5B,$58,$7E,$BD
-.byte $21,$FF,$00,$DF,$5F,$58,$18,$F8,$21,$FF,$00,$DF,$DF,$D8,$18,$F8
-.byte $F8,$00,$C0,$DF,$DF,$18,$7E,$C3,$F8,$00,$C0,$5F,$DF,$18,$7E,$BD
-.byte $99,$7E,$5A,$FE,$FE,$5A,$7E,$BD,$E7,$7E,$66,$DA,$DA,$66,$7E,$C3
-.byte $E7,$7E,$5A,$FE,$FE,$5A,$7E,$C3,$99,$7E,$66,$DA,$DA,$66,$7E,$BD 
-
-.byte $99,$7E,$24,$7E,$DF,$5A,$7A,$FF,$E7,$7E,$24,$5A,$FB,$7E,$5E,$DB
-.byte $5E,$5A,$7A,$7E,$5E,$24,$7E,$99,$7A,$7E,$5E,$5A,$7A,$24,$7E,$E7
-.byte $18,$18,$18,$18,$18,$18,$7E,$99,$18,$18,$18,$18,$18,$18,$7E,$E7
-.byte $00,$00,$00,$00,$00,$00,$7E,$99,$00,$00,$00,$00,$00,$00,$7E,$E7
- 
-.byte $91,$FA,$9E,$FB,$FB,$CE,$FA,$91,$91,$FB,$67,$FA,$FA,$37,$FB,$91
-.byte $80,$5F,$79,$DF,$DF,$6C,$5F,$80,$80,$DF,$E6,$5F,$5F,$F3,$DF,$80
-.byte $80,$40,$40,$FF,$FF,$40,$40,$80,$80,$C0,$C0,$7F,$7F,$C0,$C0,$80
-.byte $80,$40,$40,$C0,$C0,$40,$40,$80,$80,$C0,$C0,$40,$40,$C0,$C0,$80 
-
-
-.byte $FF,$5E,$5A,$FB,$7E,$24,$7E,$99,$DB,$7A,$7E,$DF,$5A,$24,$7E,$E7
-.byte $99,$7E,$24,$7A,$7E,$5E,$5A,$7A,$E7,$7E,$24,$5E,$5A,$7A,$7E,$5E
-.byte $99,$7E,$18,$18,$18,$18,$18,$18,$E7,$7E,$18,$18,$18,$18,$18,$18
-.byte $99,$7E,$00,$00,$00,$00,$00,$00,$E7,$7E,$00,$00,$00,$00,$00,$00
+.byte $C3,$7E,$5A,$7E,$7E,$5A,$7E,$99,$BD,$7E,$66,$5A,$5A,$66,$7E,$E7 ; Refinery A v
+.byte $81,$7F,$6E,$FA,$DE,$76,$7F,$81,$81,$FE,$D3,$5F,$7B,$CB,$FE,$81 ; Refinery A <
+.byte $99,$7E,$5A,$7E,$7E,$5A,$7E,$C3,$E7,$7E,$66,$5A,$5A,$66,$7E,$BD ; Refinery A ^
 
 StaticTiles                           ; Expand StaticTiles macro here for CHR0
+
+; factory tiles
+;FACTORY TILES
+;0 DEG
+.byte $84,$FF,$40,$7F,$7F,$41,$DD,$95,$84,$7F,$C0,$FF,$FF,$C1,$5D,$9D
+.byte $21,$FE,$02,$BA,$BA,$BB,$82,$8A,$21,$FE,$02,$AA,$A2,$BB,$82,$BA
+.byte $9D,$DD,$41,$79,$79,$58,$D8,$98,$95,$5D,$C1,$F9,$F9,$D8,$58,$98
+.byte $8A,$BA,$83,$FA,$FA,$1A,$1A,$1B,$BA,$BA,$83,$FA,$FA,$1A,$1A,$1B
+.byte $99,$FE,$66,$5B,$5B,$66,$FE,$81,$99,$7F,$DB,$FE,$FE,$DB,$7F,$81
+; .byte $51,$41,$DD,$5D,$5D,$40,$7F,$84,$5D,$41,$DD,$45,$55,$40,$7F,$84
+.byte $99,$FE,$66,$5B,$5B,$66,$FE,$81,$99,$7F,$DB,$FE,$FE,$DB,$7F,$81
+
+;90 DEG
+.byte $84,$7F,$40,$5D,$5C,$DC,$40,$5F,$84,$7F,$40,$55,$45,$DD,$40,$5F
+.byte $21,$FF,$00,$DF,$5F,$58,$18,$F8,$21,$FF,$00,$DF,$DF,$D8,$18,$F8
+.byte $99,$7E,$5A,$FE,$FE,$5A,$7E,$BD,$E7,$7E,$66,$DA,$DA,$66,$7E,$C3
+.byte $5F,$58,$DB,$5A,$5B,$58,$7E,$C3,$5F,$58,$DB,$5B,$5B,$58,$7E,$BD
+.byte $F8,$00,$C0,$DF,$DF,$18,$7E,$C3,$F8,$00,$C0,$5F,$DF,$18,$7E,$BD
+.byte $E7,$7E,$5A,$FE,$FE,$5A,$7E,$C3,$99,$7E,$66,$DA,$DA,$66,$7E,$BD
+
+;180 DEG 
+.byte $81,$7F,$66,$DA,$DA,$66,$7F,$99,$81,$FE,$DB,$7F,$7F,$DB,$FE,$99
+.byte $81,$7F,$66,$DA,$DA,$66,$7F,$99,$81,$FE,$DB,$7F,$7F,$DB,$FE,$99
+.byte $D8,$58,$58,$5F,$5F,$C1,$5D,$51,$D8,$58,$58,$5F,$5F,$C1,$5D,$5D
+.byte $19,$1B,$1A,$9E,$9E,$82,$BB,$B9,$19,$1A,$1B,$9F,$9F,$83,$BA,$A9
+.byte $51,$41,$DD,$5D,$5D,$40,$7F,$84,$5D,$41,$DD,$45,$55,$40,$7F,$84
+.byte $A9,$BB,$82,$FE,$FE,$02,$FF,$21,$B9,$BA,$83,$FF,$FF,$03,$FE,$21
+
+;270 DEG
+.byte $C3,$7E,$66,$5B,$5B,$66,$7E,$99,$BD,$7E,$5A,$7F,$7F,$5A,$7E,$E7
+.byte $C3,$7E,$18,$FB,$FB,$03,$00,$1F,$BD,$7E,$18,$FB,$FA,$03,$00,$1F
+.byte $C3,$7E,$1A,$DA,$5A,$DB,$1A,$FA,$BD,$7E,$1A,$DA,$DA,$DB,$1A,$FA
+.byte $C3,$7E,$66,$5B,$5B,$66,$7E,$99,$BD,$7E,$5A,$7F,$7F,$5A,$7E,$E7
+.byte $1F,$18,$1A,$FA,$FB,$00,$FF,$84,$1F,$18,$1B,$FB,$FB,$00,$FF,$84
+.byte $FA,$02,$3B,$3A,$BA,$02,$FE,$21,$FA,$02,$BB,$A2,$AA,$02,$FE,$21
 
 .segment "CHR1"                       ; pattern table 1 = frame B
 
@@ -275,53 +277,42 @@ StaticTiles                           ; Expand StaticTiles macro here for CHR0
 .byte $BD,$E7,$C3,$99,$BD,$E7,$C3,$99,$C3,$99,$BD,$E7,$C3,$99,$BD,$E7 ; conveyor tile $04 up    B ^
 
 .byte $81,$7E,$6F,$FB,$DF,$77,$7E,$81,$81,$FF,$D2,$5E,$7A,$CA,$FF,$81 ; refinery B >
+.byte $99,$7E,$6E,$7A,$5E,$76,$7E,$BD,$E7,$7E,$52,$5E,$7A,$4A,$7E,$C3 ; Refinery B v
+.byte $81,$7E,$DA,$FF,$FF,$DA,$7E,$81,$81,$FF,$67,$5A,$5A,$67,$FF,$81 ; Refinery B <
+.byte $BD,$7E,$6E,$7A,$5E,$76,$7E,$99,$C3,$7E,$52,$5E,$7A,$4A,$7E,$E7 ; Refinery B ^
 
-;FACTORY TILES
-;0 degrees
-; .byte $80,$DF,$F9,$5F,$5F,$F3,$DF,$80,$80,$5F,$66,$DF,$DF,$6C,$5F,$80   ; output
-; .byte $01,$FB,$9F,$FA,$FA,$37,$FB,$01,$01,$FA,$66,$FB,$FB,$CE,$FA,$01   ; input middle
-; .byte $01,$7B,$6B,$7A,$5A,$6B,$7B,$01,$01,$7A,$5A,$4B,$6B,$5A,$7A,$01   ; input left
-; .byte $01,$03,$03,$02,$02,$03,$03,$01,$01,$02,$02,$03,$03,$02,$02,$01   ; input right
-; .byte $89,$5F,$73,$DF,$DF,$79,$5F,$89,$89,$DF,$EC,$5F,$5F,$E6,$DF,$89
-; .byte $01,$FA,$36,$FB,$FB,$9E,$FA,$01,$01,$FB,$CF,$FA,$FA,$67,$FB,$01
-; .byte $01,$02,$02,$FF,$FF,$02,$02,$01,$01,$03,$03,$FE,$FE,$03,$03,$01
-; .byte $01,$02,$02,$03,$03,$02,$02,$01,$01,$03,$03,$02,$02,$03,$03,$01 
+StaticTiles                           ; Expand StaticTiles macro here for CHR1
+
+;;FACTORY TILES
+;;0 degrees
+.byte $84,$FF,$40,$7F,$7F,$41,$DD,$95,$84,$7F,$C0,$FF,$FF,$C1,$5D,$9D
+.byte $21,$FE,$02,$BA,$BA,$BB,$82,$8A,$21,$FE,$02,$AA,$A2,$BB,$82,$BA
+.byte $9D,$DD,$41,$79,$79,$58,$D8,$98,$95,$5D,$C1,$F9,$F9,$D8,$58,$98
+.byte $8A,$BA,$83,$FA,$FA,$1A,$1A,$1B,$BA,$BA,$83,$FA,$FA,$1A,$1A,$1B
+.byte $99,$FE,$66,$5B,$5B,$66,$FE,$81,$99,$7F,$DB,$FE,$FE,$DB,$7F,$81
+; .byte $51,$41,$DD,$5D,$5D,$40,$7F,$84,$5D,$41,$DD,$45,$55,$40,$7F,$84
+.byte $99,$FE,$66,$5B,$5B,$66,$FE,$81,$99,$7F,$DB,$FE,$FE,$DB,$7F,$81
+
+;;90 degrees
 .byte $84,$7F,$40,$5D,$5C,$DC,$40,$5F,$84,$7F,$40,$55,$45,$DD,$40,$5F ; T0
-.byte $5F,$58,$DB,$5B,$5B,$58,$7E,$99,$5F,$58,$DB,$5A,$5B,$58,$7E,$E7 ; B0
 .byte $21,$FF,$00,$DF,$5F,$58,$18,$F8,$21,$FF,$00,$DF,$DF,$D8,$18,$F8 ; T1
-.byte $F8,$00,$C0,$DF,$DF,$18,$7E,$99,$F8,$00,$C0,$5F,$DF,$18,$7E,$E7 ; B1
 .byte $BD,$7E,$6E,$FA,$DE,$76,$7E,$E7,$C3,$7E,$52,$DE,$FA,$4A,$7E,$99 ; TOP 2
+.byte $5F,$58,$DB,$5B,$5B,$58,$7E,$99,$5F,$58,$DB,$5A,$5B,$58,$7E,$E7 ; B0
+.byte $F8,$00,$C0,$DF,$DF,$18,$7E,$99,$F8,$00,$C0,$5F,$DF,$18,$7E,$E7 ; B1
 .byte $C3,$7E,$6E,$FA,$DE,$76,$7E,$99,$BD,$7E,$52,$DE,$FA,$4A,$7E,$E7 ; BOTTOM 2
 
+;;180 degrees
+.byte $81,$7F,$66,$DA,$DA,$66,$7F,$99,$81,$FE,$DB,$7F,$7F,$DB,$FE,$99
+.byte $81,$7F,$66,$DA,$DA,$66,$7F,$99,$81,$FE,$DB,$7F,$7F,$DB,$FE,$99
+.byte $D8,$58,$58,$5F,$5F,$C1,$5D,$51,$D8,$58,$58,$5F,$5F,$C1,$5D,$5D
+.byte $19,$1B,$1A,$9E,$9E,$82,$BB,$B9,$19,$1A,$1B,$9F,$9F,$83,$BA,$A9
+.byte $51,$41,$DD,$5D,$5D,$40,$7F,$84,$5D,$41,$DD,$45,$55,$40,$7F,$84
+.byte $A9,$BB,$82,$FE,$FE,$02,$FF,$21,$B9,$BA,$83,$FF,$FF,$03,$FE,$21
 
-
-; ;90 degrees
-; .byte $99,$7E,$00,$0C,$1C,$28,$3C,$14,$E7,$7E,$00,$0C,$14,$38,$3C,$1C   ; output
-; .byte $38,$3C,$1C,$28,$30,$00,$7E,$E7,$28,$3C,$14,$38,$30,$00,$7E,$99   ; middle input
-; .byte $00,$7E,$6E,$5A,$7E,$00,$7E,$E7,$00,$7E,$52,$66,$7E,$00,$7E,$99   ; left input
-; .byte $00,$00,$00,$00,$00,$00,$7E,$E7,$00,$00,$00,$00,$00,$00,$7E,$99   ; right input
-.byte $99,$7E,$24,$7E,$DF,$5A,$7A,$FF,$E7,$7E,$24,$5A,$FB,$7E,$5E,$DB
-.byte $5E,$5A,$7A,$7E,$5E,$24,$7E,$99,$7A,$7E,$5E,$5A,$7A,$24,$7E,$E7
-.byte $18,$18,$18,$18,$18,$18,$7E,$99,$18,$18,$18,$18,$18,$18,$7E,$E7
-.byte $00,$00,$00,$00,$00,$00,$7E,$99,$00,$00,$00,$00,$00,$00,$7E,$E7
-
-; ;180 degrees
-; .byte $01,$FB,$9F,$FA,$FA,$CF,$FB,$01,$01,$FA,$66,$FB,$FB,$36,$FA,$01   ; output
-; .byte $80,$DF,$F9,$5F,$5F,$EC,$DF,$80,$80,$5F,$66,$DF,$DF,$73,$5F,$80   ; input middle
-; .byte $80,$DE,$D6,$5A,$5E,$D6,$DE,$80,$80,$5E,$5A,$D6,$D2,$5A,$5E,$80   ; input left
-; .byte $80,$C0,$C0,$40,$40,$C0,$C0,$80,$80,$40,$40,$C0,$C0,$40,$40,$80   ; input right
-.byte $91,$FA,$9E,$FB,$FB,$CE,$FA,$91,$91,$FB,$67,$FA,$FA,$37,$FB,$91
-.byte $80,$5F,$79,$DF,$DF,$6C,$5F,$80,$80,$DF,$E6,$5F,$5F,$F3,$DF,$80
-.byte $80,$40,$40,$FF,$FF,$40,$40,$80,$80,$C0,$C0,$7F,$7F,$C0,$C0,$80
-.byte $80,$40,$40,$C0,$C0,$40,$40,$80,$80,$C0,$C0,$40,$40,$C0,$C0,$80 
-; ;270 degrees
-; .byte $7E,$5E,$5A,$7A,$7E,$24,$7E,$E7,$5A,$7A,$7E,$5E,$5A,$24,$7E,$99   ; output
-; .byte $E7,$7E,$24,$7A,$7E,$5E,$5A,$7A,$99,$7E,$24,$5E,$5A,$7A,$7E,$5E   ; input middle
-; .byte $E7,$7E,$00,$7E,$5A,$76,$7E,$00,$99,$7E,$00,$7E,$66,$4A,$7E,$00   ; input left
-; .byte $E7,$7E,$00,$00,$00,$00,$00,$00,$99,$7E,$00,$00,$00,$00,$00,$00   ; input right
-.byte $FF,$5E,$5A,$FB,$7E,$24,$7E,$99,$DB,$7A,$7E,$DF,$5A,$24,$7E,$E7
-.byte $99,$7E,$24,$7A,$7E,$5E,$5A,$7A,$E7,$7E,$24,$5E,$5A,$7A,$7E,$5E
-.byte $99,$7E,$18,$18,$18,$18,$18,$18,$E7,$7E,$18,$18,$18,$18,$18,$18
-.byte $99,$7E,$00,$00,$00,$00,$00,$00,$E7,$7E,$00,$00,$00,$00,$00,$00 
- 
-StaticTiles                           ; Expand StaticTiles macro here for CHR1
+;;270 degrees
+.byte $C3,$7E,$66,$5B,$5B,$66,$7E,$99,$BD,$7E,$5A,$7F,$7F,$5A,$7E,$E7
+.byte $C3,$7E,$18,$FB,$FB,$03,$00,$1F,$BD,$7E,$18,$FB,$FA,$03,$00,$1F
+.byte $C3,$7E,$1A,$DA,$5A,$DB,$1A,$FA,$BD,$7E,$1A,$DA,$DA,$DB,$1A,$FA
+.byte $C3,$7E,$66,$5B,$5B,$66,$7E,$99,$BD,$7E,$5A,$7F,$7F,$5A,$7E,$E7
+.byte $1F,$18,$1A,$FA,$FB,$00,$FF,$84,$1F,$18,$1B,$FB,$FB,$00,$FF,$84
+.byte $FA,$02,$3B,$3A,$BA,$02,$FE,$21,$FA,$02,$BB,$A2,$AA,$02,$FE,$21

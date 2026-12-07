@@ -195,41 +195,10 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     CONVEYER_LEFT
     CONVEYER_UP
 
-    REFINERY_TILE   
-
-    ;hey you! yes, you. Wanna see something funny?
-    ;have fun
-    ;0 DEG
-    FACTORY_0_TOP0_TILE
-    FACTORY_0_TOP1_TILE
-    FACTORY_0_TOP2_TILE
-    FACTORY_0_BOTTOM0_TILE
-    FACTORY_0_BOTTOM1_TILE
-    FACTORY_0_BOTTOM2_TILE
-
-    ;90 DEG
-    FACTORY_90_TOP0_TILE
-    FACTORY_90_TOP1_TILE
-    FACTORY_90_TOP2_TILE
-    FACTORY_90_BOTTOM0_TILE
-    FACTORY_90_BOTTOM1_TILE
-    FACTORY_90_BOTTOM2_TILE
-
-    ;180 DEG
-    FACTORY_180_TOP0_TILE
-    FACTORY_180_TOP1_TILE
-    FACTORY_180_TOP2_TILE
-    FACTORY_180_BOTTOM0_TILE
-    FACTORY_180_BOTTOM1_TILE
-    FACTORY_180_BOTTOM2_TILE
-
-    ;270 DEG
-    FACTORY_270_TOP0_TILE
-    FACTORY_270_TOP1_TILE
-    FACTORY_270_TOP2_TILE
-    FACTORY_270_BOTTOM0_TILE
-    FACTORY_270_BOTTOM1_TILE
-    FACTORY_270_BOTTOM2_TILE
+    REFINERY_TILE_RIGHT   
+    REFINERY_TILE_DOWN
+    REFINERY_TILE_LEFT
+    REFINERY_TILE_UP
 
     CURSOR_TILE
 
@@ -259,35 +228,16 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
 
     OPTION_INDICATOR_TILE
 
-    TILE_ID_19
-    TILE_ID_1A
-    TILE_ID_1B
-    TILE_ID_1C
-    ; TILE_ID_1D
-
-    ; TILE_ID_1E
-    ; TILE_ID_1F
-
-    EMPTY_HUD_TILE
-
-    ; TILE_ID_21
-    ; TILE_ID_22
-    ; TILE_ID_23
-    ; TILE_ID_24
-    ; TILE_ID_25
-    ; TILE_ID_26
-    ; TILE_ID_27
-    ; TILE_ID_28
-    ; TILE_ID_29
-    ; TILE_ID_2A
-    ; TILE_ID_2B
-    ; TILE_ID_2C
-    ; TILE_ID_2D
-    ; TILE_ID_2E
-    ; TILE_ID_2F
+    ;; TEXT TILES: the text code uses the ASCII value of a character as the tile index,
+    ;; so these tiles MUST stay at these exact positions (space = $20, '0' = $30,
+    ;; ':' = $3A, 'a' = $61). chr.asm has padding tiles to fill the gaps. If you add
+    ;; tiles, put them before $20 (there are free slots) or after FONT_TILE_Z.
+    ;; $1C-$1F: free (padding in chr.asm)
+    EMPTY_HUD_TILE = $20              ; ASCII ' '
+    ;; $21-$2F: free (padding in chr.asm)
 
     ;; number tiles
-    NUMBER_TILE_0
+    NUMBER_TILE_0 = $30               ; ASCII '0'
     NUMBER_TILE_1
     NUMEBR_TILE_2
     NUMBER_TILE_3
@@ -325,23 +275,10 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     LOGO_TILE_22
     LOGO_TILE_23
 
-    TILE_ID_53
-    TILE_ID_54
-    TILE_ID_55
-    TILE_ID_56
-    TILE_ID_57
-    TILE_ID_58
-    TILE_ID_59
-    TILE_ID_5A
-    TILE_ID_5B
-    TILE_ID_5C
-    TILE_ID_5D
-    TILE_ID_5E
-    TILE_ID_5F
-    TILE_ID_60
+    ;; $53-$60: free (padding in chr.asm)
 
     ;; font tiles
-    FONT_TILE_A
+    FONT_TILE_A = $61                 ; ASCII 'a'
     FONT_TILE_B
     FONT_TILE_C
     FONT_TILE_D
@@ -367,4 +304,39 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     FONT_TILE_X
     FONT_TILE_Y
     FONT_TILE_Z
+
+    ;; factory tiles (24): animated, so they live after the StaticTiles in chr.asm
+    ;hey you! yes, you. Wanna see something funny?
+    ;have fun
+    ;0 DEG
+    FACTORY_0_TOP0_TILE
+    FACTORY_0_TOP1_TILE
+    FACTORY_0_TOP2_TILE
+    FACTORY_0_BOTTOM0_TILE
+    FACTORY_0_BOTTOM1_TILE
+    FACTORY_0_BOTTOM2_TILE
+
+    ;90 DEG
+    FACTORY_90_TOP0_TILE
+    FACTORY_90_TOP1_TILE
+    FACTORY_90_TOP2_TILE
+    FACTORY_90_BOTTOM0_TILE
+    FACTORY_90_BOTTOM1_TILE
+    FACTORY_90_BOTTOM2_TILE
+
+    ;180 DEG
+    FACTORY_180_TOP0_TILE
+    FACTORY_180_TOP1_TILE
+    FACTORY_180_TOP2_TILE
+    FACTORY_180_BOTTOM0_TILE
+    FACTORY_180_BOTTOM1_TILE
+    FACTORY_180_BOTTOM2_TILE
+
+    ;270 DEG
+    FACTORY_270_TOP0_TILE
+    FACTORY_270_TOP1_TILE
+    FACTORY_270_TOP2_TILE
+    FACTORY_270_BOTTOM0_TILE
+    FACTORY_270_BOTTOM1_TILE
+    FACTORY_270_BOTTOM2_TILE
 .endenum
