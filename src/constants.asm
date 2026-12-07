@@ -4,7 +4,6 @@
 .enum
     DEPOSIT_STATE           ; Deposit
     CONVEYOR_STATE          ; Conveyor
-    AREA_SELECT_STATE       ; Area Select
     FACTORY_STATE           ; Factory     
     REFINERY_STATE          ; Refinery      
     COLLECTION_STATE        ; Collection     
@@ -19,6 +18,7 @@
     IS_BUILDING_FLAG     = %00001000 ; bit 3 = is building flag
     ROTATE_FLAG          = %00010000 ; bit 4 = rotate selected item
     TITLE_SCREEN         = %00100000 ; bit 5 = title screen is playing
+    DELETING_FLAG        = %01000000 ; bit 6 = deleting of shit is happening
 
 ;; ----------------------------------------------
 ;; CURSOR CONSTANTS
@@ -123,6 +123,13 @@ FACTORY_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wra
 ;; ==============================================
 
 MAX_REFINERIES = 32 ; Maximum number of refineries allowed
+
+;; ==============================================
+;;  Area Select CONSTANTS
+;; ==============================================
+
+MAX_AREAS = 6           ; Maximum number of refineries allowed
+AREA_MEMORY_SIZE = 6    ; Size of area in memory
 
 ;; ==============================================
 ;;  RESET CONSTANTS
