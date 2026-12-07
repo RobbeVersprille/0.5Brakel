@@ -48,7 +48,7 @@ NumberVariablesEnd:
 @Mloop:
     STA NumberVariables, X                      ; init variable byte at index X
     INX                                         ; increment index
-    CPX NumberVariablesEnd - NumberVariables    ; compare index to amount of bytes to initialise
+    CPX #(NumberVariablesEnd - NumberVariables) ; compare index to amount of bytes to initialise
     BNE @Mloop                                  ; keep looping if index is still less than total bytes needed to initialise
 
     RTS
