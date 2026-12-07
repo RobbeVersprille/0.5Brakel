@@ -310,7 +310,7 @@ endMoveInWorld:
         SetSpriteAsFactory:         ; Set Sprite as factory
             LDA #HUD_FACTORY_TILE       ; TODO SET Factory and rotation sprite instead of this
             STA oam_copy, X
-            JMP UpdateCursorAddons
+            JMP endBuildModes
         SetSpriteAsRefinery:        ; Set Sprite as refinery
             LDA #REFINERY_TILE_RIGHT
             STA oam_copy, X
