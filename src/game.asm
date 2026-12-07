@@ -745,12 +745,13 @@ startGame:
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     ;JSR FindRefinery              ; Is there already a refinery here
-    
+    JSR FindConveyor                ; is there already a factory on this tile?
+
     BCS done
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
-    ;JSR PlaceRefinery              ; TODO: FIX THIS FUNCTION
+    JSR PlaceRefinery              ; TODO: FIX THIS FUNCTION
     JSR SubCostFromMoney            ; Subtract the cost from money
 
     done:

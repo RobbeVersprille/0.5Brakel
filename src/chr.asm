@@ -95,6 +95,8 @@ PaletteData:
     .res 16, $00    ; padding
     .res 16, $00    ; padding
     
+    .res 16*15, $00 ; padding: 15 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
+    
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00   ; space tile/empty HUD tile
     
     .res 16, $00    ; padding
@@ -241,7 +243,6 @@ StaticTiles                           ; Expand StaticTiles macro here for CHR0
 .byte $9D,$DD,$41,$79,$79,$58,$D8,$98,$95,$5D,$C1,$F9,$F9,$D8,$58,$98
 .byte $8A,$BA,$83,$FA,$FA,$1A,$1A,$1B,$BA,$BA,$83,$FA,$FA,$1A,$1A,$1B
 .byte $99,$FE,$66,$5B,$5B,$66,$FE,$81,$99,$7F,$DB,$FE,$FE,$DB,$7F,$81
-; .byte $51,$41,$DD,$5D,$5D,$40,$7F,$84,$5D,$41,$DD,$45,$55,$40,$7F,$84
 .byte $99,$FE,$66,$5B,$5B,$66,$FE,$81,$99,$7F,$DB,$FE,$FE,$DB,$7F,$81
 
 ;90 DEG
@@ -291,7 +292,6 @@ StaticTiles                           ; Expand StaticTiles macro here for CHR1
 .byte $9D,$DD,$41,$79,$79,$58,$D8,$98,$95,$5D,$C1,$F9,$F9,$D8,$58,$98
 .byte $8A,$BA,$83,$FA,$FA,$1A,$1A,$1B,$BA,$BA,$83,$FA,$FA,$1A,$1A,$1B
 .byte $99,$FE,$66,$5B,$5B,$66,$FE,$81,$99,$7F,$DB,$FE,$FE,$DB,$7F,$81
-; .byte $51,$41,$DD,$5D,$5D,$40,$7F,$84,$5D,$41,$DD,$45,$55,$40,$7F,$84
 .byte $99,$FE,$66,$5B,$5B,$66,$FE,$81,$99,$7F,$DB,$FE,$FE,$DB,$7F,$81
 
 ;;90 degrees

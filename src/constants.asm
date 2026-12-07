@@ -262,7 +262,7 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     
     WORKER_TILE
 
-    TILE_ID_1B
+    TILE_ID_1B = $1B       ; pinned: EMPTY_HUD_TILE must be $20 (ASCII space)
     TILE_ID_1C
     TILE_ID_1D
     TILE_ID_1E
