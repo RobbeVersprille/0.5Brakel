@@ -615,11 +615,13 @@ startGame:
         JSR play_sfx                ; Uses A to know witch SFX to play
         JMP endPaused               ; Jump to the and of the toggle logic
 
-    backToStartLogic:
+    backToStartLogic: 
         JSR DisableRendering
         LDA nmi_flag
         ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
         STA nmi_flag
+        PLA                       ; Remove last return adress
+        PLA                       ; remove second part of last return address
         JMP ResetGame
     endPaused:                    ; and of pause menu
         RTS
