@@ -63,6 +63,7 @@
 .import MoveCursorInPauzeMenu
 .import ResetCursorPos
 .import ResetCursorAdons
+.import GetCornerPos
 
 .importzp cursor_x
 .importzp cursor_y
@@ -97,8 +98,8 @@
 
 
 .segment "BSS"
-    deltingtile_x:  .res 1  ; Holds the x tile index of the current tile to delete
-    deltingtile_y:  .res 1  ; Holds the y tile index of the current tile to delete
+    del_x:  .res 1          ; tile the scan continues from next frame
+    del_y:  .res 1          ; tile the scan continues from next frame 
 .segment "CODE"
 ;;code from the book
 ; FamiStudio config.
@@ -513,17 +514,114 @@ attributeLoop:
     ORA #DELETING_FLAG
     STA flags
 delete:
-
-    ;; Temp emidiet disable
-    LDA flags
-    AND #(DELETING_FLAG ^ $FF)
-    AND #(IS_BUILDING_FLAG ^ $FF)
-    STA flags
-    JSR ResetCursorAdons
+    JMP DeleteStep                  ; one item per frame
 done:
     RTS
 .endproc
 
+.proc DeleteStep
+    JSR LoadDeleteBounds            ; bounds again every frame (temp does not survive frames)
+
+nextTile:
+    LDA temp+3                      ; max y
+    CMP del_y
+    BCC finished                    ; del_y > max y: whole area done
+
+    LDA del_x
+    LDX del_y
+    JSR FindConveyor
+    BCS hitConveyor
+
+    LDA del_x
+    LDX del_y
+    JSR FindFactory
+    BCS hitFactory
+
+    LDA del_x
+    LDX del_y
+    JSR FindRefinery
+    BCS hitRefinery
+
+    JSR AdvanceDeleteTile
+    JMP nextTile
+
+hitConveyor:
+    LDA del_x
+    LDX del_y
+    JSR RemoveConveyor              ; carry clear = removed
+    BCS retry                       ; PPU queue full: same tile again next frame
+    JMP removed
+
+hitFactory:
+    ; TODO: remove factory
+    JMP removed
+
+hitRefinery:
+    ; TODO: remove refinery
+removed:
+    JSR AdvanceDeleteTile
+retry:
+    RTS                             ; max 1 item per frame
+
+finished:
+    LDA flags
+    AND #(DELETING_FLAG ^ $FF)
+    AND #(IS_BUILDING_FLAG ^ $FF)
+    AND #(BUILD_MENU_FLAG ^ $FF)
+    STA flags
+    JSR ResetCursorAdons
+.endproc
+
+.proc InitDeleteArea
+    JSR LoadDeleteBounds
+    LDA temp+0
+    STA del_x                       ; start top-left
+    LDA temp+2
+    STA del_y
+    RTS
+.endproc
+
+;; Reads the selection rectangle from the corner sprites.
+;; OUT: temp+0 = min x, temp+1 = max x, temp+2 = min y, temp+3 = max y
+;; registers used: A, X, Y
+.proc LoadDeleteBounds
+    LDY #1                          ; sprite 2: (c1x, c2y)
+    JSR GetCornerPos                ; A = tile x, X = tile y
+    STA temp+0
+    STA temp+1
+    STX temp+2
+    STX temp+3
+
+    LDY #2                          ; sprite 3: (c2x, c1y), the other diagonal
+    JSR GetCornerPos
+    CMP temp+0
+    BCS newMaxX                     ; x >= first x: it is the right side
+    STA temp+0                      ; otherwise it is the left side
+    JMP doY
+newMaxX:
+    STA temp+1
+
+doY:
+    CPX temp+2
+    BCS newMaxY                     ; y >= first y: it is the bottom side
+    STX temp+2                      ; otherwise it is the top side
+    RTS
+newMaxY:
+    STX temp+3
+    RTS
+.endproc
+
+.proc AdvanceDeleteTile             ; uses the bounds that LoadDeleteBounds put in temp
+    INC del_x
+    LDA temp+1                      ; max x
+    CMP del_x
+    BCS done                        ; max x >= del_x: still in this row
+    LDA temp+0                      ; min x
+    STA del_x                       ; back to the left edge
+    INC del_y                       ; next row
+done:
+    RTS
+.endproc
 
 .proc HandleAreaSelection
     LDA #A_BUTTON
