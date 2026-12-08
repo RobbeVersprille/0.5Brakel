@@ -570,6 +570,7 @@ finished:
     AND #(BUILD_MENU_FLAG ^ $FF)
     STA flags
     JSR ResetCursorAdons
+    JMP InitDeleteArea
 .endproc
 
 .proc InitDeleteArea
