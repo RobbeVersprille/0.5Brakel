@@ -16,10 +16,12 @@
 .import PlaceFactory                   ; write one factory tile (PPU address in A / X)      ONLY USE IN NMI
 .import RotateFactory                  ; turn the direction that PlaceFactory uses
 .import DestroyFactory                 ; remove one factory tile (PPU address in A / X)     ONLY USE IN NMI
+.import FindFactory                    ; is there a factory on this tile? (A = x, X = y)  CPU only, use it in the input
 
 .import InitRefinery
 .import PlaceRefinery
 .import RotateRefinery
+.importzp refinery_dir
 .import FindRefinery
 
 .import PaletteData ; import the pallete data from chr.asm
@@ -772,12 +774,13 @@ done:
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     ;JSR FindRefinery              ; Is there already a refinery here
-    
+    JSR FindConveyor                ; is there already a factory on this tile?
+
     BCS done
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
-    ;JSR PlaceRefinery              ; TODO: FIX THIS FUNCTION
+    JSR PlaceRefinery              ; TODO: FIX THIS FUNCTION
     JSR SubCostFromMoney            ; Subtract the cost from money
 
     LDA #HUD_UPDATE_MONEY
