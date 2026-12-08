@@ -19,6 +19,8 @@
 .import oam_copy ; importing OAM
 .import QueueTileWrite, QueueHasRoom ; PPU write queue (ppuqueue.asm): the NMI sends what we queue
 
+.import SpawnItem
+
 .export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory
 .export factory_state       ;
 .export FactoryDraw
@@ -180,12 +182,9 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     RTS                             ; Return from subroutine
 .endproc
 
-.proc UseMaterials
-    LDA factory_plank, X         ; Load the plank count for the current factory
+.proc UseMaterials ; TODO: get this out of a subroutine 
     DEC factory_plank, X         ; Decrement the plank count
-    LDA factory_sand, X          ; Load the sand count for the current factory
     DEC factory_sand, X          ; Decrement the sand count
-    LDA factory_wheat, X         ; Load the wheat count for the current factory
     DEC factory_wheat, X         ; Decrement the wheat count
     RTS                     ; Return from subroutine
 .endproc
@@ -393,32 +392,54 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 ; Does not touch the PPU. Changes A and X.
 ;---------------------------------------------------------------------
 .proc FindFactory
-    ; STA factory_find_x              
-    ; STX factory_find_y
-    ; LDX #$00                          ; X = offset of the entry that is being checked
-;    searchLoop:
-;     CPX conveyor_list_end             ; checked every entry in use?
-;     BEQ notFound                      ; yes: it is not in the list
-;     LDA conveyor_list + CONVEYOR_ENTRY_X,X ; x of this entry
-;     CMP conveyor_find_x               ; same column?
-;     BNE nextEntry                     ; no: next entry
-;     LDA conveyor_list + CONVEYOR_ENTRY_Y,X ; y of this entry
-;     CMP conveyor_find_y               ; same row?
-;     BEQ found                         ; yes: found it
-;    nextEntry:
-;     INX                               ; skip the 3 bytes of this entry
-;     INX                               ; ...
-;     INX                               ; ...
-;     JMP searchLoop                    ; check the next entry
-;    found:
-;     SEC                               ; carry set = there is a conveyor, X = its offset
-;     RTS                               ; return to caller
-;    notFound:
-;     CLC                               ; carry clear = no conveyor here
-;     RTS                               ; return to caller
+    STA factory_find_x                ; remember the column we look for
+    STX factory_find_y                ; remember the row we look for
+    LDX #$00                          ; X = slot that is being checked
+    searchLoop:
+        LDA factory_state, X              ; state of this slot
+        BPL nextSlot                      ; bit 7 (IS_PLACED) clear = free slot, skip it
+        AND #%00000001                    ; bit 0 of the rotation: 0 = 2 wide 3 tall, 1 = 3 wide 2 tall
+        BNE checkWide                     ; 90 / 270 degrees
 
+        ; 0 / 180 degrees: 2 wide, 3 tall
+        LDA factory_find_x                ; the column we look for
+        SEC                               ; set carry before subtracting
+        SBC factory_x, X                  ; A = how many tiles right of the factory's left edge
+        BCC nextSlot                      ; negative: it is left of the factory
+        CMP #$02                          ; inside the width of 2?
+        BCS nextSlot                      ; no: it is right of the factory
+        LDA factory_find_y                ; the row we look for
+        SEC                               ; set carry before subtracting
+        SBC factory_y, X                  ; A = how many tiles below the factory's top edge
+        BCC nextSlot                      ; negative: it is above the factory
+        CMP #$03                          ; inside the height of 3?
+        BCS nextSlot                      ; no: it is below the factory
+        BCC found                         ; carry is clear here: inside, found it
 
-    RTS
+    checkWide:                            ; 90 / 270 degrees: 3 wide, 2 tall
+        LDA factory_find_x                ; the column we look for
+        SEC                               ; set carry before subtracting
+        SBC factory_x, X                  ; A = how many tiles right of the factory's left edge
+        BCC nextSlot                      ; negative: it is left of the factory
+        CMP #$03                          ; inside the width of 3?
+        BCS nextSlot                      ; no: it is right of the factory
+        LDA factory_find_y                ; the row we look for
+        SEC                               ; set carry before subtracting
+        SBC factory_y, X                  ; A = how many tiles below the factory's top edge
+        BCC nextSlot                      ; negative: it is above the factory
+        CMP #$02                          ; inside the height of 2?
+        BCS nextSlot                      ; no: it is below the factory
+
+    found:
+        SEC                               ; carry set = there is a factory, X = its slot
+        RTS                               ; return to caller
+    nextSlot:
+        INX                               ; next slot
+        CPX #MAX_FACTORIES                ; checked every slot?
+        BNE searchLoop                    ; no: check the next one
+        CLC                               ; carry clear = no factory here
+        RTS                               ; return to caller
+
 .endproc
 
 .proc RemoveFactory        ; Remove factory
@@ -439,8 +460,6 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 .proc TakeFactoryInput        ; Take input from conveyor belt and add to factory inventory
     STA factory_input_item          ; Save the incoming item ID to the factory input item variable
     LDX factory_index               ; Load the current factory index
-
-    LDA factory_input_item          ; Load the incoming item ID
 
     ;ADD TO INVENTORY
     CMP #ITEM_PLANK                  ; Check if the item is plank

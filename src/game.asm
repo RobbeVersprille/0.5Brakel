@@ -712,6 +712,8 @@ startGame:
     LDX cursor_y                    ; the tile row under the cursor
     JSR FindConveyor                ; is there already a conveyor on this tile?
     BCS done                        ; yes: can not build here
+    JSR FindFactory                 ; is there already a factory on this tile?
+    BCS done                        ; yes: can not build here
 
     ; TODO: also refuse when a factory or refinery is on this tile
 

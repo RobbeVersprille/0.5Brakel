@@ -10,12 +10,21 @@
 DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
 .segment "ZEROPAGE"          ; Zero page variables
 
+;lookup tables for the x and y step per direction (right, down, left, up)
+;used for the output tile position of the refinery
+RefineryOutDx:
+    .byte $01, $00, $FF, $00          ; x step per direction (right, down, left, up)
+RefineryOutDy:
+    .byte $00, $01, $00, $FF          ; y step per direction
+
 refinery_index: .res 1                    ; Reserve 1 byte for refinery index
 refinery_tile_x: .res 1                 ; x position of the refinery tile
 refinery_tile_y: .res 1                 ; y position of the refinery tile
 refinery_dir: .res 1                      ; the direction of the refinery
 refinery_find_x: .res 1
 refinery_find_y: .res 1
+
+incoming_item: .res 1
 
 .segment "BSS"              ; BSS variables
 
@@ -139,8 +148,10 @@ found:                                ; X = the free slot
     STA refinery_x, X                 ; save the refinery's X position
     LDA refinery_tile_y
     STA refinery_y, X                 ; save the refinery's Y position
-    LDA #IS_PLACED
-    STA refinery_state, X             ; the slot is in use now
+    LDA refinery_dir                  ; the direction it is placed with
+    AND #DIRECTION_MASK               ; keep bits 0-1
+    ORA #IS_PLACED                    ; + bit 7: the slot is in use
+    STA refinery_state, X             ; save state (placed + direction)
     CLC                               ; carry clear = placed
     RTS                               ; return to caller
 queueFull:
@@ -157,4 +168,92 @@ queueFull:
     STA refinery_dir                  ; save new direction
 
     RTS                               ; return
+.endproc
+
+;----------------------------------------------------------------------
+; RefineryTakeInput - Add the incoming item to the refinery's inventory
+; IN: A = incoming item ID, X = refinery index (you can get this from FindRefinery)
+; OUT: carry clear = item added, carry set = item not added (invalid item)
+; Does not touch the PPU. Changes A and X.
+;----------------------------------------------------------------------
+.proc RefineryTakeInput
+    STA incoming_item
+    LDX refinery_index
+
+    ;check the incoming item and add it to the refinery's inventory
+    CMP #ITEM_WHEAT
+    BEQ addWheat
+
+    CMP #ITEM_WOOD
+    BEQ addWood
+
+    CMP #ITEM_STONE
+    BEQ addStone
+
+    ;item can't be used in refinery.
+    JSR DeleteSprite ; If the item is not wheat, wood, or stone, delete it
+    SEC ; carry set = item not added (invalid item)
+    RTS
+
+    addWheat:
+        INC refinery_wheat, X
+        JSR DeleteSprite ; Delete the wheat item after adding it to the refinery
+        LDY #ITEM_FOOD ; Load the item ID for food
+        JSR CreateOutputItem ; Spawn the wheat item in the refinery
+        CLC
+        RTS
+
+    addWood:
+        INC refinery_wood, X
+        JSR DeleteSprite ; Delete the wood item after adding it to the refinery
+        LDY #ITEM_PLANK ; Load the item ID for planks
+        JSR CreateOutputItem ; Spawn the wood item in the refinery
+        CLC
+        RTS
+
+    addStone:
+        INC refinery_stone, X
+        JSR DeleteSprite ; Delete the stone item after adding it to the refinery
+        LDY #ITEM_SAND ; Load the item ID for sand
+        JSR CreateOutputItem ; Spawn the Sand item in the 
+        CLC
+        RTS
+
+.endproc
+
+.proc DeleteSprite
+    LDA #$00
+    STA oam_copy, Y ; Delete the sprite from OAM
+    RTS
+.endproc
+
+
+.proc CreateOutputItem
+    
+    STY refinery_out_item             ; keep the item id (Y is needed as table index)
+    LDA refinery_state, X             ; state of this refinery
+    AND #DIRECTION_MASK               ; bits 0-1 = its direction
+    TAY                               ; Y = index in the step tables
+
+    LDA refinery_x, X                 ; x of the refinery
+    CLC                               ; clear carry before adding
+    ADC RefineryOutDx, Y              ; one tile further in its direction ($FF = -1)
+    STA refinery_out_x                ; x of the tile in front of it
+    LDA refinery_y, X                 ; y of the refinery
+    CLC                               ; clear carry before adding
+    ADC RefineryOutDy, Y              ; one tile further in its direction
+    STA refinery_out_y                ; y of the tile in front of it
+
+    LDA refinery_out_x                ; is there a conveyor on that tile?
+    LDX refinery_out_y                ; ...
+    JSR FindConveyor                  ; carry set = yes
+    BCC noConveyor                    ; no: nothing to spawn on
+
+    LDY refinery_out_item             ; the item id
+    JSR SpawnItem                     ; carry clear = spawned, carry set = refused
+    RTS                               ; return to caller
+    noConveyor:
+        SEC                               ; carry set = refused
+        RTS                               ; return to caller
+
 .endproc
