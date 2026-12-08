@@ -15,7 +15,7 @@
 .import PlaceFactory                   ; write one factory tile (PPU address in A / X)      ONLY USE IN NMI
 .import RotateFactory                  ; turn the direction that PlaceFactory uses
 .import DestroyFactory                 ; remove one factory tile (PPU address in A / X)     ONLY USE IN NMI
-.import FindFactory                     ; is there a factory on this tile? (A = x, X = y)  CPU only, use it in the input
+.import FindFactory                    ; is there a factory on this tile? (A = x, X = y)  CPU only, use it in the input
 
 .import InitRefinery
 .import PlaceRefinery
