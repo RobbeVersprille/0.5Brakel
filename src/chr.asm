@@ -13,13 +13,13 @@ CONVEYOR_LIGHT    = $10                    ; light grey
 CONVEYOR_BLACK    = $0F                    ; black
 
 ;TODO RENAME THESE VARIABLES
-CURSOR_COLOR2     = $30
-CURSOR_COLOR3     = $28
-CURSOR_COLOR4     = $3C
+CURSOR_COLOR2     = $30                     ; White: Foam / Cursor
+CURSOR_COLOR3     = $28                     ; Yellow: Beer
+CURSOR_COLOR4     = $3C                     ; Cyan/Blue: Glass
 
-GHOST_COLOR2      = $21
-GHOST_COLOR3      = $11
-GHOST_COLOR4      = $02
+GHOST_COLOR2      = $21                     ; Light blue
+GHOST_COLOR3      = $11                     ; Blue
+GHOST_COLOR4      = $02                     ; Dark blue
 
 .segment "CODE"                       ; palette lives in PRG-ROM
 
