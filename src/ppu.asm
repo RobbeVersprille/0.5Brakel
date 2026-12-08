@@ -15,6 +15,14 @@
 ;;  enables rendering for background and sprites => MUST BE CALLED DURING VBLANK
 ;;  registers used: A
 
+;; DisableNMI
+;;  disables nmi
+;;  registers used: A
+
+;; EnableNMI
+;;  enable nmi
+;;  registers used: A
+
 ;; =========================================================
 
 .include "constants.asm"

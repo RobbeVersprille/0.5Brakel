@@ -822,12 +822,13 @@ done:
     TYA                         ; save Y
     PHA                         ; ...
 
+    ;; check if this nmi should be skipped
     LDA nmi_flag
     AND #SKIP_NMI
-    BEQ checkEnableRendering
+    BEQ checkEnableRendering    ; if not, check if rendering should be enabled
 
     DisableFlags SKIP_NMI, nmi_flag
-    JMP skipNMI
+    JMP skipNMI ; skip this nmi
 
 checkEnableRendering:
     ;; check if rendering needs to be enabled
@@ -843,14 +844,17 @@ checkEnableRendering:
 
     JMP lateUpdate
 
+    ;; check if a big update needs to be done
 bigUpdate:
     LDA big_update_flags    ; load big update flags in A
     BEQ earlyUpdate         ; if flags are all 0, no big update necessary
 
+    ;; disable nmi and rendering for big update
     JSR DisableNMI
     JSR DisableRendering
 
     @checkStartGame:
+        ;; check if game should start
         LDA big_update_flags
         AND #START_GAME
         BEQ @checkResetGame
@@ -859,6 +863,7 @@ bigUpdate:
         JSR StartGame
 
     @checkResetGame:
+        ;; check if game should reset
         LDA big_update_flags
         AND #RESET_GAME
         BEQ @checkUpdatePopup
@@ -867,6 +872,7 @@ bigUpdate:
         JSR ResetGame
         
     @checkUpdatePopup:
+        ;; check if popup should update
         LDA big_update_flags
         AND #UPDATE_POPUP
         BEQ endBigUpdate
@@ -875,6 +881,7 @@ bigUpdate:
         JSR UpdatePopupScreen
 
 endBigUpdate:
+    ;; next nmi should be skipped to make sure its a proper nmi
     SetFlags (ENABLE_RENDERING | SKIP_NMI), nmi_flag
 
     JSR EnableNMI
@@ -922,12 +929,6 @@ skipNMI:
     PLA                         ; restore A
     
     RTI                         ; Return from NMI-interrupt
-.endproc
-
-.proc BigUpdateNMI
-.endproc
-
-.proc SmallUpdateNMI
 .endproc
 
 irq:                               ; IRA INTERUPT
