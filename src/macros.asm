@@ -50,3 +50,15 @@
         BNE @loop   ; keep looping while index is smaller
     .endscope
 .endmacro
+
+.macro SetFlags to_enable, flags
+    LDA flags
+    ORA #to_enable
+    STA flags
+.endmacro
+
+.macro DisableFlags to_disable, flags
+    LDA flags
+    AND #(to_disable ^ $FF)
+    STA flags
+.endmacro

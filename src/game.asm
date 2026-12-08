@@ -1,5 +1,6 @@
 ; Tom's Favourite NES Game
 .include "constants.asm"
+.include "macros.asm"
 
 .export LoadPalette
 
@@ -32,7 +33,8 @@
 .import UpdateScroll
 
 .import ResetGame, StartGame
-.import DisableRendering, EnableRendering, ppu_mask_copy
+.import DisableRendering, EnableRendering, ppu_mask_copy, reset_flags
+.import DisableNMI, EnableNMI, ppu_ctrl_copy
 
 ;; ------------------
 ;; | BUTTON IMPORTS |
@@ -85,6 +87,11 @@
         WAIT_RENDER_FRAME   = %00001000 ; flag that tells the main loop to wait a frame before enabling rendering
         SKIP_NMI            = %00010000 ; skip nmi
 
+    big_update_flags: .res 1
+        START_GAME      = %00000001
+        RESET_GAME    = %00000010
+        UPDATE_POPUP    = %00000100
+
 .segment "CODE"
 ;;code from the book
 ; FamiStudio config.
@@ -124,6 +131,7 @@ reset:                             ; Reset label
 
     INX             ; X = 0 (FF + 1 = 0 )
     STX PPU_CTRL    ; Disable NMI
+    STX ppu_ctrl_copy
     STX PPU_MASK    ; Disable rendering
     STX $4010       ; Disable DMC IRQ
     STX $4015       ; Disable APU channels
@@ -135,6 +143,7 @@ reset:                             ; Reset label
     LDA #$00
     STA sfx_channel
     STA nmi_flag                ; no NMI has happened yet
+    STA big_update_flags
 
     JSR ResetGame
 
@@ -166,6 +175,7 @@ reset_scroll:
 enable_rendering:
     LDA #%10000000	; Enable NMI
 	STA PPU_CTRL
+    STA ppu_mask_copy
 	LDA #%00011110	; Enable Sprites
     STA ppu_mask_copy
 	STA PPU_MASK
@@ -197,18 +207,33 @@ checkWaitFrame:
     JMP earlyUpdate
 
 checkEnableRendering:
-    ;; check if rendering needs to be enabled
-    LDA nmi_flag
-    AND #ENABLE_RENDERING   ; check if ENABLE_RENDERING flag is set
-    BEQ earlyUpdate         ; if not, go to first update
 
-    ;; disable enable frame flag
+    JMP earlyUpdate
+
+checkStartFinish:
+    LDA reset_flags
+    AND #START_FINISH
+    BEQ checkResetFinish
+
+    LDA reset_flags
+    AND #(START_FINISH ^ $FF)
+    STA reset_flags
+
+    JMP setEnableRenderingFlag
+
+checkResetFinish:
+    LDA reset_flags
+    AND #RESET_FINISH
+    BEQ earlyUpdate
+    
+    LDA reset_flags
+    AND #(RESET_FINISH ^ $FF)
+    STA reset_flags
+
+setEnableRenderingFlag:
     LDA nmi_flag
-    AND #(ENABLE_RENDERING ^ $FF)
+    ORA #ENABLE_RENDERING
     STA nmi_flag
-
-    ;; enable rendering
-    JSR EnableRendering
 
 earlyUpdate:
     
@@ -485,15 +510,12 @@ handlePress:
     RTS
 
 startGame:
-    JSR DisableRendering    ; disable rendering
+    ; JSR DisableRendering    ; disable rendering
     
-    ;; enable rendering next frame
-    LDA nmi_flag                                ; load nmi flags in A
-    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME) ; or in the desired flags
-    STA nmi_flag                                ; store new flags in nmi flags
+    LDA big_update_flags
+    ORA #START_GAME
+    STA big_update_flags
 
-    JSR StartGame   ; initialise everything for starting the game
-    
     ;; disable title screen flag
     LDA flags                   ; load game flags in A
     AND #(TITLE_SCREEN ^ $FF)   ; disable TITLE_SCREEN flag
@@ -509,10 +531,10 @@ startGame:
     BCC endPaused           ; Carry clear so no new press
 
     ;; disable rendering for 1 frame
-    JSR DisableRendering
-    LDA nmi_flag
-    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
-    STA nmi_flag
+    ;JSR DisableRendering
+    LDA big_update_flags
+    ORA #UPDATE_POPUP
+    STA big_update_flags
 
     ; Toggle paused flag
     LDA flags        ; Load flags
@@ -800,11 +822,66 @@ done:
     TYA                         ; save Y
     PHA                         ; ...
 
-    JSR TransferOamData
-
     LDA nmi_flag
     AND #SKIP_NMI
-    BNE skipNMI
+    BEQ checkEnableRendering
+
+    DisableFlags SKIP_NMI, nmi_flag
+    JMP skipNMI
+
+checkEnableRendering:
+    ;; check if rendering needs to be enabled
+    LDA nmi_flag
+    AND #ENABLE_RENDERING       ; check if ENABLE_RENDERING flag is set
+    BEQ bigUpdate   ; if not, go to first update
+
+    ;; disable enable frame flag
+    DisableFlags ENABLE_RENDERING, nmi_flag
+
+    ;; enable rendering
+    JSR EnableRendering
+
+    JMP lateUpdate
+
+bigUpdate:
+    LDA big_update_flags    ; load big update flags in A
+    BEQ earlyUpdate         ; if flags are all 0, no big update necessary
+
+    JSR DisableNMI
+    JSR DisableRendering
+
+    @checkStartGame:
+        LDA big_update_flags
+        AND #START_GAME
+        BEQ @checkResetGame
+
+        DisableFlags START_GAME, big_update_flags
+        JSR StartGame
+
+    @checkResetGame:
+        LDA big_update_flags
+        AND #RESET_GAME
+        BEQ @checkUpdatePopup
+
+        DisableFlags RESET_GAME, big_update_flags
+        JSR ResetGame
+        
+    @checkUpdatePopup:
+        LDA big_update_flags
+        AND #UPDATE_POPUP
+        BEQ endBigUpdate
+
+        DisableFlags UPDATE_POPUP, big_update_flags
+        JSR UpdatePopupScreen
+
+endBigUpdate:
+    SetFlags (ENABLE_RENDERING | SKIP_NMI), nmi_flag
+
+    JSR EnableNMI
+    JMP skipNMI
+
+earlyUpdate:
+    JSR TransferOamData
 
 handleUpdate:
     LDA flags
@@ -826,8 +903,8 @@ SkipHudUpdate:
     
     JSR DrawConveyor            ; palette writes, returns PPUCTRL bit 4 in A
     ORA #%10000000              ; PPUCTRL bit 7: keep NMI enabled (OR in your other PPUCTRL bits)
+    STA ppu_ctrl_copy
     STA PPU_CTRL                ; must come after the palette writes
-
 
     ;; all updates that needs to be done at the end
 lateUpdate:
@@ -845,6 +922,12 @@ skipNMI:
     PLA                         ; restore A
     
     RTI                         ; Return from NMI-interrupt
+.endproc
+
+.proc BigUpdateNMI
+.endproc
+
+.proc SmallUpdateNMI
 .endproc
 
 irq:                               ; IRA INTERUPT

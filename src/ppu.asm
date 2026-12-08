@@ -19,10 +19,12 @@
 
 .include "constants.asm"
 
-.export DisableRendering, EnableRendering, ppu_mask_copy
+.export DisableRendering, EnableRendering, DisableNMI, EnableNMI
+.export ppu_mask_copy, ppu_ctrl_copy
 
 .segment "BSS"
 ppu_mask_copy: .res 1
+ppu_ctrl_copy: .res 1   ; MAKE SURE BIT 6 IS NEVER SET (master/slave) THIS DAMAGES THE PPU
 
 .segment "CODE"
 
@@ -44,6 +46,28 @@ ppu_mask_copy: .res 1
     ORA #%00011000
     STA ppu_mask_copy
     STA PPU_MASK
+
+    RTS
+.endproc
+
+;; disables nmi
+;; registers used: A
+.proc DisableNMI
+    LDA ppu_ctrl_copy
+    AND #%00111111
+    STA ppu_ctrl_copy
+    STA PPU_CTRL
+
+    RTS
+.endproc
+
+;; enable nmi
+;; registers used: A
+.proc EnableNMI
+    LDA ppu_ctrl_copy
+    ORA #%10000000
+    STA ppu_ctrl_copy
+    STA PPU_CTRL
 
     RTS
 .endproc

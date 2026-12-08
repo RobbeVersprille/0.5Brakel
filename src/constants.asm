@@ -128,6 +128,11 @@ MAX_REFINERIES = 32 ; Maximum number of refineries allowed
 RESET_COLOR_PALETTE_CLEAR = %01010101
 START_COLOR_PALETTE_CLEAR = %01010101
 
+RESET_WAIT      = %00000001
+START_WAIT      = %00000010
+RESET_FINISH    = %00000100
+START_FINISH    = %00001000
+
 ;; ==============================================
 ;;  HUD CONSTANTS
 ;; ==============================================
