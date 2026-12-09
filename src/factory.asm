@@ -364,6 +364,12 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     LDA factory_check_tile_x
     LDX factory_check_tile_y
     JSR FindFactory                 ; is there a factory on this tile? (carry is the answer)
+    BCS done 
+
+    ;check if the factory won't override the HUD
+    LDA factory_check_tile_y
+    CMP #HUD_POS_Y
+
 done:
     RTS
 .endproc
