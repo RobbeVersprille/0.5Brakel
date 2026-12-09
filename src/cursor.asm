@@ -53,10 +53,6 @@
     RTS                             ; Return
 .endproc
 
-.proc SetCursorInPausedMenu
-
-.endproc
-
 .proc UpdateCursor                  ; Updates the cursor x an y pos in the oam copy for its position on the grid
     LDX #START_ADDRESS_CURSOR_OAM   ; Load the start index in oam_copy
     LDA cursor_y                    ; y index of cursor location
