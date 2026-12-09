@@ -974,6 +974,7 @@ startGame:
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceFactory                ; add it to the list, the NMI draws it
+    BCS done
     JSR SubCostFromMoney            ; Subtract the cost from money
     done:
         RTS                         ; return to Main
