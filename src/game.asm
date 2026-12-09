@@ -21,7 +21,7 @@
 .import PlaceRefinery
 .import RotateRefinery
 .importzp refinery_dir
-.import FindRefinery
+.import FindRefinery, FillOAM, UpdateWorkers
 
 .import PaletteData ; import the pallete data from chr.asm
 .import InitOamData, TransferOamData, oam_copy ; importing the OAMDMA logic
@@ -239,6 +239,7 @@ updateGameplay:
     JSR HandleBuild                ; Handels Build Logic
     JSR HandleHUD                  ; Handels the Update/logic of HUD
 
+    JSR UpdateWorkers
     ; TODO: implement these  
     ; JSR PlaceWorker
     ; JSR SelectArea
