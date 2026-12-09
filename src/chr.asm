@@ -15,7 +15,7 @@ CONVEYOR_BLACK    = $0F                    ; black
 ;TODO RENAME THESE VARIABLES
 CURSOR_COLOR2     = $30
 CURSOR_COLOR3     = $28
-CURSOR_COLOR4     = $10
+CURSOR_COLOR4     = $3C
 
 GHOST_COLOR2      = $21
 GHOST_COLOR3      = $11
@@ -85,43 +85,41 @@ PaletteData:
     ; .byte $00,$00,$E0,$F8,$F8,$F8,$F8,$F8,$FF,$1F,$07,$C3,$B3,$F3,$F3,$F3 ; Rocks meta tile
     ; .byte $60,$98,$B8,$30,$00,$00,$00,$00,$67,$03,$33,$37,$4F,$FF,$FF,$FF ; Rocks meta tile
 
-    .byte $18,$3C,$7E,$FF,$FF,$E7,$E7,$FF,$18,$3C,$7E,$FF,$FF,$E7,$E7,$FF ; Factory
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+    .res 16*17, $00 ; padding: 17 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+
     
-    .byte $18,$18,$4E,$39,$08,$14,$14,$12,$00,$00,$77,$77,$00,$00,$00,$36   ; worker tile
-    
+    .byte $DB,$81,$00,$81,$81,$00,$81,$DB,$00,$00,$00,$00,$00,$00,$00,$00   ; Area select tile as cursor
+    .byte $C0,$80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00   ; Corner top left
     .res 16, $00    ; padding
     .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    
-    .res 16*15, $00 ; padding: 15 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
     
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00   ; space tile/empty HUD tile
     
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+    .res 16 *4, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+
     
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$04,$68,$68,$10,$2C,$2C,$40   ; procent tile
-
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
     .res 16, $00    ; padding
-    
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$22,$22,$04,$08,$08,$00,$08   ; placeholder tile HUD
 
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+    .res 16 *5, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
 
-    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$3C,$3C,$00,$00,$00   ; popup option indicator
+    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$3C,$3C,$00,$00,$00   ; popup option indicator, ASCII DONT MOVE!!!
 
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+    .res 16 *2, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
 
-    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$3E,$63,$63,$63,$63,$3E,$1C   ; 0
+    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$3E,$63,$63,$63,$63,$3E,$1C   ; 0, ASCII DONT MOVE!!!
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$0C,$1C,$3C,$2C,$0C,$0C,$0C,$0C   ; 1
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$3E,$66,$66,$0C,$18,$3E,$3E   ; 2
     .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1C,$3E,$26,$0C,$0C,$26,$3E,$1C   ; 3
@@ -158,24 +156,23 @@ PaletteData:
     .byte $44,$27,$27,$26,$45,$44,$84,$04,$88,$48,$48,$48,$8a,$89,$08,$08
     .byte $20,$e0,$c0,$00,$00,$80,$40,$20,$41,$00,$00,$00,$00,$00,$80,$40
     .byte $e0,$40,$40,$40,$40,$40,$40,$40,$00,$80,$80,$80,$80,$80,$80,$80
+    
+    .byte $FF,$FF,$FD,$FC,$FC,$FD,$FF,$FF,$FF,$84,$B6,$B7,$B7,$B6,$84,$FF ; HUD Deposit point tile
+    .byte $FF,$CC,$66,$33,$33,$66,$CC,$FF,$FF,$33,$99,$CC,$CC,$99,$33,$FF ; HUD conveyor tile
+    .byte $FF,$FE,$66,$5B,$5B,$66,$FE,$FF,$81,$7F,$DB,$FE,$FE,$DB,$7F,$81 ; HUD refinery tile
+    .byte $CF,$C7,$E7,$FF,$FF,$81,$81,$FF,$30,$38,$18,$0C,$FF,$FF,$FF,$FF ; HUD Factory tile
+    .byte $FF,$21,$AD,$ED,$ED,$AD,$21,$FF,$FF,$FF,$7F,$3F,$3F,$7F,$FF,$FF ; HUD Selling point tile
+    .byte $24,$7E,$FF,$7E,$7E,$FF,$7E,$24,$DB,$81,$00,$81,$81,$00,$81,$DB ; HUD area tile
+    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$18,$18,$4E,$39,$08,$1C,$24,$22 ; HUD worker tile
+    .byte $81,$00,$A5,$A5,$A5,$A5,$A5,$81,$7E,$FF,$5A,$5A,$5A,$5A,$5A,$7E ; HUD remove tile
+    .byte $C3,$BD,$66,$66,$66,$66,$BD,$C3,$3C,$42,$99,$99,$99,$99,$42,$3C ; HUD coin tile
+    .byte $FF,$EB,$E5,$93,$C7,$AF,$DF,$FF,$1C,$36,$5B,$EF,$BF,$DE,$7C,$38 ; HUD bread tile
 
-    ; $53-$60: 14 free tiles so that the font starts at $61 (ASCII 'a')
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
+    .res 16 *4, $00    ; padding
+    ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
 
-    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$10,$28,$28,$38,$44,$44,$44   ; A
+    .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$10,$28,$28,$38,$44,$44,$44   ; A , ASCII DONT MOVE!!!
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$38,$44,$44,$58,$44,$44,$78   ; B
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$3c,$40,$40,$40,$40,$40,$3c   ; C
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$70,$48,$44,$44,$44,$44,$78   ; D
@@ -228,6 +225,8 @@ PaletteData:
 .byte $FF,$33,$66,$CC,$CC,$66,$33,$FF,$FF,$CC,$99,$33,$33,$99,$CC,$FF ; conveyor tile $03 left  A <
 .byte $99,$BD,$E7,$C3,$99,$BD,$E7,$C3,$E7,$C3,$99,$BD,$E7,$C3,$99,$BD ; conveyor tile $04 up    A ^
 
+.byte $18,$18,$4E,$39,$08,$1C,$24,$22,$18,$18,$4E,$39,$08,$1C,$24,$22 ; worker tile A
+
 .byte $81,$FE,$5A,$7F,$7F,$5A,$FE,$81,$81,$7F,$E7,$DA,$DA,$E7,$7F,$81 ; refinery A >
 .byte $C3,$7E,$5A,$7E,$7E,$5A,$7E,$99,$BD,$7E,$66,$5A,$5A,$66,$7E,$E7 ; Refinery A v
 .byte $81,$7F,$6E,$FA,$DE,$76,$7F,$81,$81,$FE,$D3,$5F,$7B,$CB,$FE,$81 ; Refinery A <
@@ -277,6 +276,8 @@ StaticTiles                           ; Expand StaticTiles macro here for CHR0
 .byte $99,$C3,$E7,$BD,$99,$C3,$E7,$BD,$E7,$BD,$99,$C3,$E7,$BD,$99,$C3 ; conveyor tile $02 down  B v
 .byte $FF,$66,$CC,$99,$99,$CC,$66,$FF,$FF,$99,$33,$66,$66,$33,$99,$FF ; conveyor tile $03 left  B <
 .byte $BD,$E7,$C3,$99,$BD,$E7,$C3,$99,$C3,$99,$BD,$E7,$C3,$99,$BD,$E7 ; conveyor tile $04 up    B ^
+
+.byte $18,$18,$08,$1C,$2A,$1C,$14,$14,$18,$18,$08,$1C,$2A,$1C,$14,$14 ; worker tile B
 
 .byte $81,$7E,$6F,$FB,$DF,$77,$7E,$81,$81,$FF,$D2,$5E,$7A,$CA,$FF,$81 ; refinery B >
 .byte $99,$7E,$6E,$7A,$5E,$76,$7E,$BD,$E7,$7E,$52,$5E,$7A,$4A,$7E,$C3 ; Refinery B v

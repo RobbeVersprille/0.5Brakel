@@ -4,20 +4,21 @@
 .enum
     DEPOSIT_STATE           ; Deposit
     CONVEYOR_STATE          ; Conveyor
-    AREA_SELECT_STATE       ; Area Select
-    FACTORY_STATE           ; Factory     
     REFINERY_STATE          ; Refinery      
+    FACTORY_STATE           ; Factory     
     COLLECTION_STATE        ; Collection     
     WORKER_STATE            ; Worker 
     DESTROY_STATE           ; Destroy
     DEBUG_COIN_STATE        ; Debug (Add coins)
 .endenum
 
-    PAUSED_FLAG         = %00000001 ; bit 0 = paused
-    BUILD_MENU_FLAG     = %00000010 ; bit 1 = build mode
-    IS_BUILDING_FLAG    = %00000100 ; bit 2 = is building flag
-    ROTATE_FLAG         = %00001000 ; bit 3 = rotate selected item
-    TITLE_SCREEN        = %00010000 ; bit 4 = title screen is playing
+    PAUSED_FLAG          = %00000001 ; bit 0 = paused
+    PAUSE_MENU_SELECTION = %00000010 ; bit 1 = Selected pause menu (0 = continue, 1 = quit)
+    BUILD_MENU_FLAG      = %00000100 ; bit 2 = build mode
+    IS_BUILDING_FLAG     = %00001000 ; bit 3 = is building flag
+    ROTATE_FLAG          = %00010000 ; bit 4 = rotate selected item
+    TITLE_SCREEN         = %00100000 ; bit 5 = title screen is playing
+    DELETING_FLAG        = %01000000 ; bit 6 = deleting of shit is happening
 
 ;; ----------------------------------------------
 ;; CURSOR CONSTANTS
@@ -83,10 +84,14 @@ PPU_QUEUE_ENTRY_SIZE = 3              ; bytes per entry
 
 OAM_SLOT_SIZE = 4                                ; bytes per sprite: y, tile, attributes, x
 OAM_CURSOR = $00                                 ; sprite 0: the cursor (lowest index = drawn in front of the others)
+OAM_CORNER1 = OAM_CURSOR + OAM_SLOT_SIZE * 1    ; sprite 1 holds the first corner
+
 
 OAM_ITEMS_START = $9C                            ; sprite 37: first item (lowest index = drawn in front of the others)
 ; => first 7 positions reserved for the cursor, following 32 positions reserved for the workers (might be wrong, but this is how I remember it)
 
+OAM_FLIP_H = %01000000          ; attribute bit 6: flip horizontally
+OAM_FLIP_V = %10000000          ; attribute bit 7: flip vertically
 ;; ==============================================
 ;;  ITEM IDENTIFIERS (shared by conveyors/refineries/factories)
 ;; ==============================================
@@ -144,10 +149,10 @@ HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
 
     DEPOSIT_ITEM
     CONVEYER_ITEM
-    AREASELECT_ITEM
-    FACTORY_ITEM
     REFINERY_ITEM
+    FACTORY_ITEM
     COLLECTION_ITEM
+    AREASELECT_ITEM
     WORKER_ITEM
     DESTROY_ITEM
     
@@ -158,6 +163,16 @@ HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
 ;; ==============================================
 ;;  POPUP SCREEN CONSTANTS
 ;; ==============================================
+
+POPUP_YPOS_OFFSET = 3
+
+POPUP_WIDTH  = 16
+POPUP_HEIGHT = 8
+
+POPUP_POS_X = (SCREEN_WIDTH - POPUP_WIDTH) / 2
+POPUP_POS_Y = ((SCREEN_HEIGHT - POPUP_HEIGHT) / 2) - POPUP_YPOS_OFFSET
+
+POPUP_NAMETABLE_OFFSET = NAMETABLE_0 + (POPUP_POS_Y * SCREEN_WIDTH) + POPUP_POS_X
 
 ;; enum for pause screen states
 .enum
@@ -218,6 +233,7 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     SFX_BUTTON_PRESSED
     SFX_BUTTON_UNPRESSED
     SFX_DEATH
+    SFX_FAILED_INPUT
 .endenum
 ;; ==============================================
 ;;  PALETTE ENUM
@@ -251,47 +267,28 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     CONVEYER_LEFT
     CONVEYER_UP
 
+    WORKER_TILE
+
     REFINERY_TILE_RIGHT   
     REFINERY_TILE_DOWN
     REFINERY_TILE_LEFT
     REFINERY_TILE_UP
 
     CURSOR_TILE
-    
-    FACTORY_TILE
-    
-    WORKER_TILE
 
-    TILE_ID_1B = $1B       ; pinned: EMPTY_HUD_TILE must be $20 (ASCII space)
-    TILE_ID_1C
-    TILE_ID_1D
-    TILE_ID_1E
-    TILE_ID_1F
+    AREA_SELECT_CURSOR_TILE = $1C
+    AREA_CORNER_TOP
+    TILE_ID_19
+    TILE_ID_20
 
-    EMPTY_HUD_TILE      ; also part of the font DONT MOVE!!!
+    EMPTY_HUD_TILE = $20 ; also part of the font DONT MOVE!!! pinned: EMPTY_HUD_TILE must be $20 (ASCII space)
 
-    TILE_ID_21
-    TILE_ID_22
-    TILE_ID_23
-    TILE_ID_24
-
-    FONT_TILE_PROCENT
-    
-    TILE_ID_26
+    FONT_TILE_PROCENT = $25
 
     ;; item tiles
-    PLACEHOLDER_TILE
-    
-    TILE_ID_28
-    TILE_ID_29
-    TILE_ID_2A
-    TILE_ID_2B
-    TILE_ID_2C
+    PLACEHOLDER_TILE = $27
 
-    OPTION_INDICATOR_TILE   ; also part of the font DONT MOVE!!!
-    
-    TILE_ID_2E
-    TILE_ID_2F
+    OPTION_INDICATOR_TILE = $2D ; also part of the font DONT MOVE!!!
 
     ;; number tiles
     NUMBER_TILE_0 = $30               ; ASCII '0'
@@ -305,9 +302,9 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     NUMBER_TILE_8
     NUMBER_TILE_9
 
-    FONT_TILE_COLON
+    FONT_TILE_COLON = $3A                 ; ASCII ':'
 
-    LOGO_TILE_0
+    LOGO_TILE_0 = $3B
     LOGO_TILE_1
     LOGO_TILE_2
     LOGO_TILE_3
@@ -332,7 +329,16 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     LOGO_TILE_22
     LOGO_TILE_23
 
-    ;; $53-$60: free (padding in chr.asm)
+    HUD_DEPOSIT_TILE
+    HUD_CONVEYOR_TILE
+    HUD_REFINERY_TILE
+    HUD_FACTORY_TILE
+    HUD_SELLING_POINT_TILE
+    HUD_AREA_TILE
+    HUD_WORKER_TILE
+    HUD_REMOVE_TILE
+    HUD_COIN_TILE
+    HUD_FOOD_TILE
 
     ;; font tiles
     FONT_TILE_A = $61                 ; ASCII 'a'
@@ -362,7 +368,7 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     FONT_TILE_Y
     FONT_TILE_Z
     
-    BREAD_TILE
+    BREAD_TILE 
     SAND_TILE
     COIN_TILE
     WHEAT_TILE
@@ -372,7 +378,7 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     DUVEL_TILE
     
     ;; border tiles
-    TOP_LEFT_CORNER
+    TOP_LEFT_CORNER = $83
     TOP_RIGHT_CORNER
     BOTTOM_LEFT_CORNER
     BOTTOM_RIGHT_CORNER
