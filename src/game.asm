@@ -510,7 +510,7 @@ attributeLoop:
 
     JSR HandleAreaSelection         ; Handle the selection of the deletion area
     BCC done                        ; Carry clear so not the second corner set no deletion yet
-
+    JSR InitDeleteArea
     LDA flags                       ; Load the flags
     ORA #DELETING_FLAG              ; Delete flag enablen
     STA flags                       ; Store the flags
@@ -595,14 +595,14 @@ finished:
 ;; OUT: temp+0 = min x, temp+1 = max x, temp+2 = min y, temp+3 = max y
 ;; registers used: A, X, Y
 .proc LoadDeleteBounds
-    LDY #1                          ; sprite 2: (corner1 x, corner2 y)
+    LDY #1                          ; sprite 1: (corner1 x, corner1 y)
     JSR GetCornerPos                ; A = tile x, X = tile y
     STA temp+0                      ; Store x
     STA temp+1                      ; Store x
     STX temp+2                      ; Store y
     STX temp+3                      ; Store y
 
-    LDY #2                          ; sprite 3: (corner2 x, corner1y), the other diagonal
+    LDY #2                          ; sprite 2: (corner2 x, corner2y), the other diagonal
     JSR GetCornerPos                ; A = tile x, X = tile y
     CMP temp+0                      ; check if x > old x
     BCS newMaxX                     ; x >= first x: it is the right side
@@ -620,6 +620,8 @@ newMaxY:
     STX temp+3                      ; store the max y
     RTS                             ; return
 .endproc
+
+
 
 .proc AdvanceDeleteTile             ; uses the bounds that LoadDeleteBounds put in temp
     INC del_x                       ; Increment the tile to delete x pos

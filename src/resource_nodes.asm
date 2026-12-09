@@ -1,13 +1,13 @@
 .import RandomByte
 
+.include "constants.asm"
 
 .segment "BSS"
     ;; Memory for resource
     ; Byte 0: pos x (top left)
     ; Byte 1: pos y (top left)
     ; Byte 2: resource type
-    ResourceNodeTable .res RESOURCE_NODE_MEMORY_SIZE*RESOURCE_NODES_ALLOWED
-
+    ResourceNodeTable: .res (RESOURCE_NODE_MEMORY_SIZE*RESOURCE_NODES_ALLOWED)
 .segment "CODE"
 
 .proc InitResourceNodes
@@ -44,4 +44,12 @@
         BNE @loop
 
     RTS
+.endproc
+
+.proc GetYPos
+rts
+.endproc
+
+.proc GetXPos
+rts
 .endproc
