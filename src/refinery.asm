@@ -3,6 +3,8 @@
 .import QueueTileWrite
 .import SpawnItem
 
+.import FindConveyor
+
 .export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery, RemoveRefinery, RefineryTakeInput
 .exportzp refinery_dir
 
@@ -24,6 +26,9 @@ refinery_tile_y: .res 1                 ; y position of the refinery tile
 refinery_dir: .res 1                      ; the direction of the refinery
 refinery_find_x: .res 1
 refinery_find_y: .res 1
+refinery_out_x: .res 1
+refinery_out_y: .res 1
+refinery_out_item: .res 1
 
 incoming_item: .res 1
 
@@ -278,7 +283,7 @@ queueFull:
         checkStone:
             LDA incoming_item
             CMP #ITEM_STONE
-            BNE check_Wheat
+            BNE checkWheat
             DEC refinery_stone 
             RTS
         

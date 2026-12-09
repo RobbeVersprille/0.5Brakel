@@ -461,15 +461,15 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     LDX #$00    ; width
     LDA #$00    ; height
 
-    tileLoop:
-        LDY #EMPTY_TILE                   ; Y = the tile to write: the empty tile
-        JSR PositionToAddress             ; A = low byte, X = high byte of its PPU address
-        JSR QueueTileWrite                ; the NMI will write it
-        BCS noFactory                     ; queue full: nothing was changed
+    ; tileLoop:
+    ;     LDY #EMPTY_TILE                   ; Y = the tile to write: the empty tile
+    ;     JSR PositionToAddress             ; A = low byte, X = high byte of its PPU address
+    ;     JSR QueueTileWrite                ; the NMI will write it
+    ;     BCS noFactory                     ; queue full: nothing was changed
 
-        INX
-        CPX factory_width, Y
-        BCC tileLoop
+    ;     INX
+    ;     CPX factory_width, Y
+    ;     BCC tileLoop
 
     noFactory:
         SEC ; carry set = no factory found
