@@ -26,6 +26,8 @@
 .import InitText, InitNumbers, InitPopupScreen, InitHud, InitTitleScreen, InitCursor
 .import InitMoney
 
+.import InitPseudoRandom
+
 .import famistudio_music_play
 
 .import ShowHud, ShowTitleScreen, SetupTitleScreen, LoadPalette
@@ -78,6 +80,8 @@ initialiseReset:
 
 .endproc
 
+
+
 ;; resets everything so the gameplay can start
 ;; registesr used: A, X, Y
 .proc StartGame
@@ -91,6 +95,8 @@ initialiseGame:
     JSR InitOamData
     JSR InitPpuQueue            ; empty queue for the PPU writes of the main loop
     JSR LoadPalette
+
+    JSR InitPseudoRandom        ; Set the random seed based on the frames spend on the start menu
 
     ;; initialise the rest of the game
     JSR InitCursor

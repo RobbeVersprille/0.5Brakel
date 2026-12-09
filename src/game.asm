@@ -72,6 +72,7 @@
 
 .importzp selected_building_mode, flags
 .import temp
+.import r_seed
 
 .export nmi_flag
  
@@ -1068,6 +1069,7 @@ handleUpdate:
 
     ;; updates that only need to happen during the title screen
 updateTitleScreen:
+    INC r_seed
     JSR UpdateTitleScreen
     JMP lateUpdate
 
