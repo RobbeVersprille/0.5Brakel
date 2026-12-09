@@ -24,14 +24,14 @@ WORKER_ATTRIBUTE    = $02
 WORKER_SPRITE       = WORKER_TILE
 
 SIZE_OF_WORKER = 4
-SIZE_OF_WORKER_LIST = MAX_WORKERS * SIZE_OF_WORKER
 
-worker_list_end:    .res 1  ; byte offset of next free worker slot
-worker_list:        .res SIZE_OF_WORKER_LIST
+workers_size:       .res 1              ; amount of workers currently stored
+workers_x:          .res MAX_WORKERS    ; every workers x position
+workers_y:          .res MAX_WORKERS    ; every workers y position
+workers_deposit:    .res MAX_WORKERS    ; every workers deposit index
+workers_brain:      .res MAX_WORKERS    ; every workers brain flags + resource index
 
-render_offset:  .res 1
-
-worker_to_handle:           ; start of the worker to handle
+current_worker:             ; start of the current worker to handle
 current_worker_x:           .res 1  ; x pos of worker to handle
 current_worker_y:           .res 1  ; y pos of worker to handle
 current_worker_deposit:     .res 1  ; index of deposit
@@ -41,6 +41,7 @@ current_worker_brain:       .res 1  ; worker flags and index of resource
     FLIP_SPRITE     = %01000000 ; must be bit 6 as this corresponds to flip horizontally in OAM
     UPDATE_WORKER   = %10000000
 
+render_offset:  .res 1
 destination_x:  .res 1
 destination_y:  .res 1
 
@@ -52,8 +53,8 @@ resources: .word $18E0
 ;; initialises all variables in worker
 ;; registers used: A, X
 .proc InitWorkers
-    LDA #$00                ; load init value in A
-    STA worker_list_end     ; set size of list to 0
+    LDA #$00                        ; load init value in A
+    STA workers_size                ; set amount of workers to 0
     STA current_worker_x            ; initialise worker x
     STA current_worker_y            ; initialise worker y
     STA current_worker_deposit      ; initialise worker deposit index
@@ -62,10 +63,14 @@ resources: .word $18E0
 
     TAX ; load 0 as index in X
 @loop:
-    STA worker_list, X          ; initialise byte at index X in list
-    INX                         ; increment byte index
-    CPX #SIZE_OF_WORKER_LIST    ; check if end is reached
-    BNE @loop                   ; if not, continue looping
+    STA workers_x, X        ; store in worker x position
+    STA workers_y, X        ; store in worker y position
+    STA workers_deposit, X  ; store in worker deposit index
+    STA workers_brain, X    ; store in worker brain flags and resource index
+
+    INX                 ; increment byte index
+    CPX #MAX_WORKERS    ; check if end is reached
+    BNE @loop           ; if not, continue looping
 
     LDA #$00
     STA current_worker_x
@@ -110,24 +115,26 @@ resources: .word $18E0
 ;; @param current_worker_y: y position to load
 ;; @param current_worker_deposit: index of the deposit in the deposit list
 ;; @param current_worker_brain: index of the resource to get
-;; registers used: A, X, Y
+;; registers used: A, X
 .proc AddWorker
-    LDA worker_list_end
-    CMP #SIZE_OF_WORKER_LIST
-    BEQ end
+    LDX workers_size    ; load amount of worker workers stored in X (use as index later)
+    CPX #MAX_WORKERS    ; compare to max amount of workers that can be stored
+    BEQ end             ; if they are equal, dont add worker and to to end
 
-    LDX #$00     ; load amount of bytes to copy in X
+copyWorker:
+    LDA current_worker_x    ; load x position of worker to add
+    STA workers_x, X        ; store it in workers_x at the end
 
-@loop:
-    LDA worker_to_handle, X ; load byte at offset X from worker to handle
-    LDY worker_list_end     ; load index of first free byte in worker list in Y
+    LDA current_worker_y    ; load y position of worker to add
+    STA workers_y, X        ; store it in workers_y at the end
 
-    STA worker_list, Y      ; store it in worker list at the end
+    LDA current_worker_deposit  ; load deposit index of worker to add
+    STA workers_deposit, X      ; store it in workers_deposit at the end
     
-    INC worker_list_end     ; increment the end of the list
-    INX                     ; decrement amount of bytes to copy
-    CPX #SIZE_OF_WORKER     ; check if there are still bytes to copy
-    BNE @loop               ; if amount is still less, keep copying
+    LDA current_worker_brain    ; load brain of worker to add
+    STA workers_brain, X        ; store it in workers_brain at the end
+
+    INC workers_size    ; increment amount of workers stored
 
 end:
     RTS
@@ -139,38 +146,36 @@ end:
 .proc RemoveWorker
     TAY ; transfer to y to use as index
 
-    LDX worker_list_end ; get end byte of list
+    LDX workers_size    ; get end byte of list
     DEX                 ; decrement to get last used byte in list
 
-    ;; copy brain component
-    LDA worker_list, X
-    STA worker_list + 3, Y
-    DEX
-
-    ;; copy deposit component
-    LDA worker_list, X
-    STA worker_list + 2, Y
-    DEX
+    ;; now copy the components of the last worker to the worker to remove
+swapComponents:
+    ;; copy x component
+    LDA workers_x, X
+    STA workers_x, Y
 
     ;; copy y component
-    LDA worker_list, X
-    STA worker_list + 1, Y
-    DEX
+    LDA workers_y, X
+    STA workers_y, Y
 
-    ;; copy x component
-    LDA worker_list, X
-    STA worker_list, Y
+    ;; copy deposit component
+    LDA workers_deposit, X
+    STA workers_deposit, Y
 
-    ;; reduce the end of the worker list
-    LDA worker_list_end
-    SEC
-    SBC #$04
-    STA worker_list_end
+    ;; copy brain component
+    LDA workers_brain, X
+    STA workers_brain, Y
+
+    ;; decrement amount of workers stored
+    DEC workers_size
 
     ;; check if render offset is still valid
+    LDA workers_size
     CMP render_offset
     BNE end
 
+    ;; reset render offset to 0
     LDA #$00
     STA render_offset
 
@@ -178,30 +183,20 @@ end:
     RTS
 .endproc
 
-;; removes a worker at an index
-;; @param A: index of the worker to remove
-;; registers used: A, X, Y
-.proc RemoveWorkerAtIndex
-    ;; *4 to get byte index of first component of worker
-    ASL
-    ASL
-    JMP RemoveWorker
-.endproc
-
 ;; removes all workers that have a link to
 ;; @param A: index of deposit
 ;; registers used A, X, Y
 .proc RemoveWorkersAtDeposit
-    STA current_worker_deposit      ; keep track of deposit index in current_worker_deposit
-    LDX #$00                ; load deposit byte in X
+    STA current_worker_deposit  ; keep track of deposit index in current_worker_deposit
+    LDX #$00                    ; load index of worker
 
 loop:
-    CPX worker_list_end     ; check if list is long enough
-    BEQ end                 ; if not, go to the end
+    CPX workers_size    ; compare worker index to amount of workers
+    BEQ end             ; if they are equal, stop removing and go to end
 
-    LDA worker_list + 2, X  ; load worker deposit in A
-    CMP current_worker_deposit      ; compare to the deposit that will be removed
-    BNE loopTail            ; if not, check next worker
+    LDA workers_deposit, X      ; load worker deposit in A
+    CMP current_worker_deposit  ; compare to the deposit that will be removed
+    BNE loopTail                ; if not, check next worker
 
     STX temp            ; keep track of byte index in temp variable
     TXA                 ; transfer byte index into A for function parameter
@@ -215,9 +210,6 @@ loop:
 loopTail:
     ;; increment X by 4
     INX
-    INX
-    INX
-    INX
 
     ;; keep looping, valid check is done at the beginning of loop
     JMP loop
@@ -230,14 +222,13 @@ end:
     LDX #$00    ; load worker index to use as index
 
 updateWorker:
+    CPX workers_size
+    BEQ updateOAM
+
     JSR UpdateSingleWorker
 
     INX
-    INX
-    INX
-    INX
-    CPX worker_list_end
-    BNE updateWorker
+    JMP updateWorker
 
 updateOAM:
     JMP FillOAM
@@ -247,7 +238,7 @@ end:
 .endproc
 
 .proc UpdateSingleWorker
-    LDA worker_list + 3, X  ; load worker brain in Y
+    LDA workers_brain, X    ; load worker brain in Y
     STA current_worker_brain
     TAY
     AND #UPDATE_WORKER
@@ -257,7 +248,7 @@ end:
         TYA
         ORA #UPDATE_WORKER      ; disable update worker flag for next frame
         TAY
-        STA worker_list + 3, X
+        STA workers_brain, X
 
         JMP end
 
@@ -269,11 +260,11 @@ end:
 
 SetupUpdate:
     ;; setup worker components
-    LDA worker_list, X
+    LDA workers_x, X
     STA current_worker_x
-    LDA worker_list + 1, X
+    LDA workers_y, X
     STA current_worker_y
-    LDA worker_list + 2, X
+    LDA workers_deposit, X
     STA current_worker_deposit
 
     TYA                     ; load worker brain from Y into A
@@ -345,13 +336,13 @@ moveWorkerY:
 
 updateComponents:
     LDA current_worker_x
-    STA worker_list, X
+    STA workers_x, X
     LDA current_worker_y
-    STA worker_list + 1, X
+    STA workers_y, X
     LDA current_worker_deposit
-    STA worker_list + 2, X
+    STA workers_deposit, X
     LDA current_worker_brain
-    STA worker_list + 3, X
+    STA workers_brain, X
 
 end:
     RTS
@@ -362,42 +353,29 @@ end:
     TAY                     ; save in Y for later
     INC render_offset       ; increment for next frame
 
-    LDA worker_list_end     ; load amount of bytes to load in A
-    LSR                     ; /2
-    LSR                     ; /2
-    STA temp                ; keep that in an extra register
-    CMP render_offset       ; compare to the render offset of next frame
-    BNE setupLoop           ; if they are not equal just start with the sprite loading
+    LDA workers_size    ; load amount of workers in A
+    STA temp            ; keep that in an extra register for decrementing the loop later
+    CMP render_offset   ; compare to the render offset of next frame
+    BNE setupLoop       ; if they are not equal just start with the sprite loading
 
     ;; next render offset became too large so loop back to 0
     LDA #$00
     STA render_offset
 
 setupLoop:
-    TYA ; transfer render offset of this frame
-
-    ;; multiply render offset to get byte offset in worker list
-    ASL ; *2
-    ASL ; *4
-
-    TAY ; transfer to y to use as index
-
     LDX #OAM_WORKERS_START  ; load start index of oam copy
 
 loop:
-    LDA worker_list, Y  ; load x component in A
+    LDA workers_x, Y    ; load x component in A
     STA oam_copy + 3, X ; store x component in x byte of oam
     
-    INY                 ; increment worker list byte index
-    LDA worker_list, Y  ; load y component in A
+    LDA workers_y, Y  ; load y component in A
     STA oam_copy, X     ; store y component in y byte of oam
 
-    INY
     LDA #WORKER_SPRITE  ; load sprite of the worker in A
     STA oam_copy + 1, X ; store sprite in tile index byte of oam
 
-    INY
-    LDA worker_list, Y      ; load worker brain in A
+    LDA workers_brain, Y    ; load worker brain in A
     AND #FLIP_SPRITE        ; only keep the flip sprite bit (same bit as flip horizontal in OAM)
     ORA #WORKER_ATTRIBUTE   ; or with worker attribute to potentially set the flip horizontal flag
     STA oam_copy + 2, X     ; store attributes in attribute byte of oam
@@ -408,10 +386,10 @@ loop:
     INX
     INX
 
-    INY ; increment worker list byte index
+    INY ; increment worker index
 
-    CPY worker_list_end ; check if workers is at the end
-    BNE checkLoop      ; if not, check if there are still workers to load
+    CPY workers_size    ; check if workers is at the end
+    BNE checkLoop       ; if not, check if there are still workers to load
 
     LDY #$00    ; reset the worker byte index
 
