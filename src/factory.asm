@@ -189,9 +189,12 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     RTS                     ; Return from subroutine
 .endproc
 
-.proc PositionToAddress     ; Tile position -> PPU nametable 0 address (what QueueTileWrite wants)
-                            ; IN: A = tile x (0-31), Y = tile y (0-29)
-                            ; OUT: A = address low byte, X = address high byte. Changes A, X.
+;------------------------------------------------------------------------
+; Tile position -> PPU nametable 0 address (what QueueTileWrite wants)
+; IN: A = tile x (0-31), Y = tile y (0-29)
+; OUT: A = address low byte, X = address high byte. Changes A, X.
+;------------------------------------------------------------------------
+.proc PositionToAddress     
     STA position_column             ; keep the column (A is needed for the row maths)
     TYA                             ; A = row
     LSR A                           ; / 2
@@ -387,7 +390,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 ;---------------------------------------------------------------------
 ; FindFactory - does the factory intersect with the building?
 ; IN:  A = x (tile column), X = y (tile row)
-; OUT: carry set = yes, X = offset of its entry in conveyor_list
+; OUT: carry set = yes, X = offset of its entry in the list of factories
 ;      carry clear = no
 ; Does not touch the PPU. Changes A and X.
 ;---------------------------------------------------------------------
@@ -442,9 +445,35 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 
 .endproc
 
+;----------------------------------------------------------------------
+; RemoveFactory - Remove the factory from the tile (and the PPU)
+; IN: A = x (tile column), X = y (tile row), Y = factory index (you can get this from FindFactory)
+; OUT: carry clear = removed, carry set = there was no factory there (or the PPU queue was full: nothing changed)
+;----------------------------------------------------------------------
 .proc RemoveFactory        ; Remove factory
     
-    
+    STA factory_tile_x                ; Save the x position of the factory to remove
+    STX factory_tile_y                ; Save the y position of the factory to remove
+
+    JSR FindFactory                   ; Find the factory at the given position
+    BCC noFactory                     ; no factory found, nothing to remove
+
+    LDX #$00    ; width
+    LDA #$00    ; height
+
+    tileLoop:
+        LDY #EMPTY_TILE                   ; Y = the tile to write: the empty tile
+        JSR PositionToAddress             ; A = low byte, X = high byte of its PPU address
+        JSR QueueTileWrite                ; the NMI will write it
+        BCS noFactory                     ; queue full: nothing was changed
+
+        INX
+        CPX factory_width, Y
+        BCC tileLoop
+
+    noFactory:
+        SEC ; carry set = no factory found
+        RTS ; return to caller
 
     RTS                          ; Return from subroutine
 .endproc                     ; End subroutine
