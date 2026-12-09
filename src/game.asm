@@ -37,7 +37,6 @@
 
 .import ResetGame, StartGame
 .import DisableRendering, EnableRendering, ppu_mask_copy
-
 ;; ------------------
 ;; | BUTTON IMPORTS |
 ;; ------------------
@@ -74,6 +73,7 @@
 .import temp
 
 .import r_seed
+.import PlaceResourceNodes
 
 .export nmi_flag
  
@@ -754,6 +754,8 @@ startGame:
 
         LDA #CLOSE_POPUP
         JSR SetupPopupScreen
+        JSR PlaceResourceNodes
+
 
         LDA #SFX_BUTTON_UNPRESSED   ; Load the SFX index
         JSR play_sfx                ; Uses A to know witch SFX to play
@@ -1049,6 +1051,7 @@ startGame:
         JSR HideCost
         RTS
 .endproc
+
 
 
 ; INTERRUPTROUTINES

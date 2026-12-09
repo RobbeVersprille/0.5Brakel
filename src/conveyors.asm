@@ -87,6 +87,7 @@
 .import oam_copy                      ; sprite buffer from oam.asm (sent to the PPU by TransferOamData)
 .import QueueTileWrite                ; queues a PPU write for the NMI, from ppuqueue.asm
 
+.export PositionToAddress
 .export PlaceConveyor                 ; make visible to other files
 .export RotateConveyor                ; make visible to other files
 .export RemoveConveyor                ; make visible to other files

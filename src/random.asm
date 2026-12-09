@@ -27,7 +27,7 @@ r_seed: .res 1
     ASL A           ; Shift the seed 
     BCC no_eor      ; Last bit got transferd to the carry if it is set do an EOR
 
-    EOR #$CF        ; EOR with value of  $CF
+    EOR #$CF        ; EOR with value of $CF
 
 no_eor:              
     STA r_seed      ; Store the generated number as a new seed
