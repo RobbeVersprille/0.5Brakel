@@ -510,6 +510,8 @@ attributeLoop:
     JSR HandleAreaSelection         ; Handle the selection of the deletion area
     BCC done                        ; Carry clear so not the second corner set no deletion yet
 
+    JSR InitDeleteArea
+
     LDA flags                       ; Load the flags
     ORA #DELETING_FLAG              ; Delete flag enablen
     STA flags                       ; Store the flags
@@ -553,7 +555,6 @@ hitConveyor:
     JMP removed                     ; go to removed
 
 hitFactory:
-    ; TODO: remove factory
     LDA del_x                       ; Load the X pos of delete tile
     LDX del_y                       ; Load the Y pos of the delete tile
     JSR RemoveFactory                ; carry clear = removed

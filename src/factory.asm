@@ -548,7 +548,7 @@ refused:
     JSR FindFactory                   ; is there a factory on this tile? X = its slot
     BCC refused                       ; no: nothing to remove
 
-    LDA #FACTORY_QUEUE_ENTRIES        ; the whole factory must fit in the PPU queue, or nothing is removed
+    LDA #FACTORY_QUEUE_ENTRIES  ; the whole factory must fit in the PPU queue, or nothing is removed
     JSR QueueHasRoom                  ; changes A only, X is still the slot
     BCS refused                       ; no room: nothing was changed
 
