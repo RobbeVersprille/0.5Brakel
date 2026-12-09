@@ -86,7 +86,7 @@ PaletteData:
     ; .byte $60,$98,$B8,$30,$00,$00,$00,$00,$67,$03,$33,$37,$4F,$FF,$FF,$FF ; Rocks meta tile
 
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
-    .res 16*17, $00 ; padding: 17 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
+    .res 16*13, $00 ; padding: 17 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
 
     
@@ -232,6 +232,11 @@ PaletteData:
 .byte $81,$7F,$6E,$FA,$DE,$76,$7F,$81,$81,$FE,$D3,$5F,$7B,$CB,$FE,$81 ; Refinery A <
 .byte $99,$7E,$5A,$7E,$7E,$5A,$7E,$C3,$E7,$7E,$66,$5A,$5A,$66,$7E,$BD ; Refinery A ^
 
+.byte $81,$FE,$5A,$7F,$7F,$5A,$FE,$81,$81,$7F,$E7,$DA,$DA,$E7,$7F,$81 ; selling point A >
+.byte $C3,$7E,$5A,$7E,$7E,$5A,$7E,$99,$BD,$7E,$66,$5A,$5A,$66,$7E,$E7 ; selling point A v
+.byte $81,$7F,$6E,$FA,$DE,$76,$7F,$81,$81,$FE,$D3,$5F,$7B,$CB,$FE,$81 ; selling point A <
+.byte $99,$7E,$5A,$7E,$7E,$5A,$7E,$C3,$E7,$7E,$66,$5A,$5A,$66,$7E,$BD ; selling point A ^
+
 StaticTiles                           ; Expand StaticTiles macro here for CHR0
 
 ; factory tiles
@@ -283,6 +288,11 @@ StaticTiles                           ; Expand StaticTiles macro here for CHR0
 .byte $99,$7E,$6E,$7A,$5E,$76,$7E,$BD,$E7,$7E,$52,$5E,$7A,$4A,$7E,$C3 ; Refinery B v
 .byte $81,$7E,$DA,$FF,$FF,$DA,$7E,$81,$81,$FF,$67,$5A,$5A,$67,$FF,$81 ; Refinery B <
 .byte $BD,$7E,$6E,$7A,$5E,$76,$7E,$99,$C3,$7E,$52,$5E,$7A,$4A,$7E,$E7 ; Refinery B ^
+
+.byte $81,$FE,$5A,$7F,$7F,$5A,$FE,$81,$81,$7F,$E7,$DA,$DA,$E7,$7F,$81 ; selling point A >
+.byte $C3,$7E,$5A,$7E,$7E,$5A,$7E,$99,$BD,$7E,$66,$5A,$5A,$66,$7E,$E7 ; selling point A v
+.byte $81,$7F,$6E,$FA,$DE,$76,$7F,$81,$81,$FE,$D3,$5F,$7B,$CB,$FE,$81 ; selling point A <
+.byte $99,$7E,$5A,$7E,$7E,$5A,$7E,$C3,$E7,$7E,$66,$5A,$5A,$66,$7E,$BD ; selling point A ^
 
 StaticTiles                           ; Expand StaticTiles macro here for CHR1
 

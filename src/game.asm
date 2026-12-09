@@ -25,6 +25,13 @@
 .importzp refinery_dir
 .import FindRefinery
 
+.import InitSellingPoint
+.import PlaceSellingPoint
+.import RotateSellingPoint
+.import FindSellingPoint
+.import RemoveSellingPoint
+.importzp selling_point_dir
+
 .import PaletteData ; import the pallete data from chr.asm
 .import InitOamData, TransferOamData, oam_copy ; importing the OAMDMA logic
 .import InitMoney, InitNumbers, AddMoney, SubMoney, SubCostFromMoney
@@ -542,6 +549,11 @@ nextTile:
     JSR FindRefinery                ; Check if tile is refinery
     BCS hitRefinery                 ; Refinery found go delete it
 
+    LDA del_x
+    LDX del_y
+    JSR FindSellingPoint
+    BCS hitSellingPoint
+
     JSR AdvanceDeleteTile           ; Go to next tile
     JMP nextTile                    ; Jump back to top because nothing got deleted
 
@@ -565,7 +577,14 @@ hitRefinery:
     LDX del_y                       ; Load the Y pos of the delete tile
     JSR RemoveRefinery                ; carry clear = removed
     BCS retry                       ; PPU queue full: same tile again next frame
-    ; TODO: remove refinery
+    JMP removed
+
+hitSellingPoint:
+    LDA del_x
+    LDX del_y
+    JSR RemoveSellingPoint
+    BCS retry
+
 removed:
     JSR AdvanceDeleteTile           ; Somethng got removed advance to the next tile
 retry:
@@ -911,6 +930,7 @@ startGame:
         JSR RotateRefinery
         JMP EndRotate
     RotCollection:                ; Rotate logic for collection
+        JSR RotateSellingPoint 
         JMP EndRotate
 
     EndRotate:
@@ -945,6 +965,11 @@ startGame:
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
+    JSR FindSellingPoint            ; is there already a selling point on this tile?
+    BCS done                        ; yes: can not build here
+
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceConveyor               ; add it to the list, the NMI draws it
     BCS done                        ; Max conveyors reached
     JSR SubCostFromMoney            ; Subtract the cost from money
@@ -969,18 +994,22 @@ startGame:
     JSR FindRefinery                ; is there already a refinery on this tile?
     BCS done                        ; yes: can not build here
 
-    ; TODO: also refuse when a factory or refinery is on this tile
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindSellingPoint            ; is there already a selling point on this tile?
+    BCS done                        ; yes: can not build here
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceFactory                ; add it to the list, the NMI draws it
+    BCS done
     JSR SubCostFromMoney            ; Subtract the cost from money
     done:
         RTS                         ; return to Main
 .endproc
 
 .proc HandleRefineryBuild           ;TODO: Make place function that works outside NMI
-        LDA cursor_x                    ; the tile column under the cursor
+    LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR FindConveyor                ; is there already a conveyor on this tile?
     BCS done                        ; yes: can not build here
@@ -997,7 +1026,13 @@ startGame:
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
+    JSR FindSellingPoint            ; is there already a selling point on this tile?
+    BCS done                        ; yes: can not build here
+
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceRefinery              ; TODO: FIX THIS FUNCTION
+    BCS done
     JSR SubCostFromMoney            ; Subtract the cost from money
 
     done:
@@ -1005,6 +1040,31 @@ startGame:
 .endproc
 
 .proc HandleCollectionBuild         ;TODO: add the build logic of Collection here 
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindConveyor                ; is there already a conveyor on this tile?
+    BCS done                        ; yes: can not build here
+
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindFactory                 ; is there already a factory on this tile?
+    BCS done                        ; yes: can not build here
+
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindRefinery                ; is there already a refinery on this tile?
+    BCS done                        ; yes: can not build here
+
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindSellingPoint            ; is there already a selling point on this tile?
+    BCS done                        ; yes: can not build here
+
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR PlaceSellingPoint           ; TODO: FIX THIS FUNCTION
+    BCS done
+    JSR SubCostFromMoney            ; Subtract the cost from money
 
     done:
         RTS                         ; Return

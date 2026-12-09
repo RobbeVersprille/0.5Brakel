@@ -127,6 +127,12 @@ FACTORY_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wra
 MAX_REFINERIES = 32 ; Maximum number of refineries allowed
 
 ;; ==============================================
+;;  SELLING POINTS CONSTANTS
+;; ==============================================
+
+MAX_SELLING_POINTS = MAX_REFINERIES + MAX_FACTORIES
+
+;; ==============================================
 ;;  RESET CONSTANTS
 ;; ==============================================
 
@@ -273,6 +279,11 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     REFINERY_TILE_DOWN
     REFINERY_TILE_LEFT
     REFINERY_TILE_UP
+
+    SELLING_POINT_TILE_RIGHT
+    SELLING_POINT_TILE_DOWN
+    SELLING_POINT_TILE_LEFT
+    SELLING_POINT_TILE_UP
 
     CURSOR_TILE
 
