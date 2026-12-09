@@ -346,7 +346,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 
 ;------------------------------------------------------------------------
 ; CheckTileAvailability - is this ONE tile free for a building?
-; IN:  factory_check_tile_x / factory_check_tile_y
+; IN:  none.
 ; OUT: carry clear = free, carry set = something is already there
 ; Changes A and X.
 ;------------------------------------------------------------------------
@@ -370,7 +370,7 @@ done:
 
 ;------------------------------------------------------------------------
 ; CheckFactoryArea - are ALL tiles of the factory free?
-; IN:  factory_tile_x / factory_tile_y = top left tile, factory_dir = rotation
+; IN:  none.
 ; OUT: carry clear = every tile is free, carry set = blocked
 ; Changes A and X.
 ;------------------------------------------------------------------------
@@ -432,14 +432,10 @@ blocked:
 
 ;------------------------------------------------------------------------
 ; PlaceFactory: place a factory with its top-left tile on a tile position.
-;
 ; IN:  A = tile x , X = tile y , the same as PlaceConveyor.
 ; OUT: carry clear = placed, X = the factory's slot
-;      carry set   = refused, nothing was changed (a tile is not free, no free
-;                    slot, or the PPU queue has no room for all 6 tiles)
+;      carry set   = refused, nothing was changed (a tile is not free, no free slot, or the PPU queue has no room for all 6 tiles)
 ; Changes A, X, Y.
-;
-; Call it from the MAIN LOOP only.
 ;------------------------------------------------------------------------
 .proc PlaceFactory
     STA factory_tile_x              ; column (a position, not a PPU address)
@@ -490,7 +486,7 @@ refused:
 ; IN:  A = x (tile column), X = y (tile row)
 ; OUT: carry set = yes, X = offset of its entry in the list of factories
 ;      carry clear = no
-; Does not touch the PPU. Changes A and X.
+; Changes A and X.
 ;---------------------------------------------------------------------
 .proc FindFactory
     STA factory_find_x                ; remember the column we look for
