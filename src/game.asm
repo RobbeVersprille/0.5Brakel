@@ -442,7 +442,6 @@ attributeLoop:
     SBC #0                          ; byte 2: cost has no byte here, so subtract 0 plus the borrow
     BCC failedBuild                 ; carry clear -> money < cost so we cant afford
 
-
     JSR Build                       ; Handel the specific build logic of the selected item 
 
     CheckRotate:
@@ -500,122 +499,127 @@ attributeLoop:
     
     LDA flags
     AND #IS_BUILDING_FLAG           ; only on the grid, not while browsing the HUD
-    BEQ done
+    BEQ done                        ; Still in Hud so not yet deleting
 
-    LDA flags
-    AND #DELETING_FLAG
-    BNE delete
+    LDA flags                       ; Load the flags
+    AND #DELETING_FLAG              ; Check the delete flag
+    BNE delete                      ; Deleting flag set so start deleting
 
-    JSR HandleAreaSelection
-    BCC done
+    JSR HandleAreaSelection         ; Handle the selection of the deletion area
+    BCC done                        ; Carry clear so not the second corner set no deletion yet
 
-    ; Both corners placed: enable deleting
-    LDA flags
-    ORA #DELETING_FLAG
-    STA flags
+    LDA flags                       ; Load the flags
+    ORA #DELETING_FLAG              ; Delete flag enablen
+    STA flags                       ; Store the flags
 delete:
-    JMP DeleteStep                  ; one item per frame
+    JMP DeleteStep                  ; Do the actual deletions of things
 done:
-    RTS
+    RTS                             ; Return
 .endproc
 
 .proc DeleteStep
     JSR LoadDeleteBounds            ; bounds again every frame (temp does not survive frames)
 
 nextTile:
-    LDA temp+3                      ; max y
-    CMP del_y
+    LDA temp+3                      ; Load the Max Y
+    CMP del_y                       ; Check if del y > max y
     BCC finished                    ; del_y > max y: whole area done
 
-    LDA del_x
-    LDX del_y
-    JSR FindConveyor
-    BCS hitConveyor
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
+    JSR FindConveyor                ; Check if tile is a conveyor
+    BCS hitConveyor                 ; Convayor found go to delete it
 
-    LDA del_x
-    LDX del_y
-    JSR FindFactory
-    BCS hitFactory
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
+    JSR FindFactory                 ; Check if tile is factory
+    BCS hitFactory                  ; Factory found go delete it
 
-    LDA del_x
-    LDX del_y
-    JSR FindRefinery
-    BCS hitRefinery
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
+    JSR FindRefinery                ; Check if tile is refinery
+    BCS hitRefinery                 ; Refinery found go delete it
 
-    JSR AdvanceDeleteTile
-    JMP nextTile
+    JSR AdvanceDeleteTile           ; Go to next tile
+    JMP nextTile                    ; Jump back to top because nothing got deleted
 
 hitConveyor:
-    LDA del_x
-    LDX del_y
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
     JSR RemoveConveyor              ; carry clear = removed
     BCS retry                       ; PPU queue full: same tile again next frame
-    JMP removed
+    JMP removed                     ; go to removed
 
 hitFactory:
     ; TODO: remove factory
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
+
     JMP removed
 
 hitRefinery:
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
+
     ; TODO: remove refinery
 removed:
-    JSR AdvanceDeleteTile
+    JSR AdvanceDeleteTile           ; Somethng got removed advance to the next tile
 retry:
-    RTS                             ; max 1 item per frame
+    RTS                             ; Return
 
 finished:
-    LDA flags
-    AND #(DELETING_FLAG ^ $FF)
-    AND #(IS_BUILDING_FLAG ^ $FF)
-    AND #(BUILD_MENU_FLAG ^ $FF)
-    STA flags
-    JSR ResetCursorAdons
-    JMP InitDeleteArea
+    LDA flags                       ; load the flags
+    AND #(DELETING_FLAG ^ $FF)      ; disable deleting flag
+    AND #(IS_BUILDING_FLAG ^ $FF)   ; Disable the is building flag
+    AND #(BUILD_MENU_FLAG ^ $FF)    ; Disable the build menu    
+    STA flags                       ; Store the new flags
+    JSR ResetCursorAdons            ; reset the OAM_COPY corner tiles
+    JMP InitDeleteArea              ; Use init as a reset
 .endproc
 
-.proc InitDeleteArea
-    JSR LoadDeleteBounds
-    LDA temp+0
-    STA del_x                       ; start top-left
-    LDA temp+2
-    STA del_y
-    RTS
+.proc InitDeleteArea                ; Set the tile to delete in the top left corner
+    JSR LoadDeleteBounds            ; Get min and max of x and y
+    LDA temp+0                      ; load min x
+    STA del_x                       ; store the min x
+    LDA temp+2                      ; load the min y
+    STA del_y                       ; Store the min y
+    RTS                             ; Return
 .endproc
 
 ;; Reads the selection rectangle from the corner sprites.
 ;; OUT: temp+0 = min x, temp+1 = max x, temp+2 = min y, temp+3 = max y
 ;; registers used: A, X, Y
 .proc LoadDeleteBounds
-    LDY #1                          ; sprite 2: (c1x, c2y)
+    LDY #1                          ; sprite 2: (corner1 x, corner2 y)
     JSR GetCornerPos                ; A = tile x, X = tile y
-    STA temp+0
-    STA temp+1
-    STX temp+2
-    STX temp+3
+    STA temp+0                      ; Store x
+    STA temp+1                      ; Store x
+    STX temp+2                      ; Store y
+    STX temp+3                      ; Store y
 
-    LDY #2                          ; sprite 3: (c2x, c1y), the other diagonal
-    JSR GetCornerPos
-    CMP temp+0
+    LDY #2                          ; sprite 3: (corner2 x, corner1y), the other diagonal
+    JSR GetCornerPos                ; A = tile x, X = tile y
+    CMP temp+0                      ; check if x > old x
     BCS newMaxX                     ; x >= first x: it is the right side
     STA temp+0                      ; otherwise it is the left side
     JMP doY
 newMaxX:
-    STA temp+1
+    STA temp+1                      ; store the max x
 
 doY:
-    CPX temp+2
+    CPX temp+2                      ; Compare the y pos
     BCS newMaxY                     ; y >= first y: it is the bottom side
     STX temp+2                      ; otherwise it is the top side
-    RTS
-newMaxY:
-    STX temp+3
-    RTS
+    RTS                             ; Return
+newMaxY:                        
+    STX temp+3                      ; store the max y
+    RTS                             ; return
 .endproc
 
 .proc AdvanceDeleteTile             ; uses the bounds that LoadDeleteBounds put in temp
-    INC del_x
+    INC del_x                       ; Increment the tile to delete x pos
     LDA temp+1                      ; max x
-    CMP del_x
+    CMP del_x                       ; compare the max with the current x to delete
     BCS done                        ; max x >= del_x: still in this row
     LDA temp+0                      ; min x
     STA del_x                       ; back to the left edge
@@ -624,29 +628,30 @@ done:
     RTS
 .endproc
 
-.proc HandleAreaSelection
-    LDA #A_BUTTON
-    JSR CheckButtonPressed
-    BCC notPressed
+;; Returns Carry flag: 0 => not done, 1 => area has been selected
+.proc HandleAreaSelection           ; Handles the selection of the area to be deleted
+    LDA #A_BUTTON                   ; Load A bitmask
+    JSR CheckButtonPressed          ; Check if a is pressed
+    BCC notPressed                  ; Carry clear => not pressed 
 
-    LDA oam_copy + OAM_CORNER1
-    CMP #$FF
-    BNE confirm
+    LDA oam_copy + OAM_CORNER1      ; Load the y pos of the first corner
+    CMP #$FF                        ; check if it is #FF
+    BNE confirm                     ; if it is not the first corner has been set so jump to confirm the area to delete
 
-    LDA cursor_y
-    JSR TileYToOamY
-    STA oam_copy + OAM_CORNER1
-    LDA cursor_x
-    JSR TileXToPixelX
-    STA oam_copy + OAM_CORNER1 + 3
-    JSR UpdateCursor                ; draw the corners right away
+    LDA cursor_y                    ; Load the cursor y pos
+    JSR TileYToOamY                 ; Convert the tile y to an adress
+    STA oam_copy + OAM_CORNER1      ; Store the y address in the oam_copy at byte 1 of corner1
+    LDA cursor_x                    ; Load the cursor x pos
+    JSR TileXToPixelX               ; Convert the tile x pos to an adress 
+    STA oam_copy + OAM_CORNER1 + 3  ; Store the x address in the oam_copy at byte 3 of corner1
+    JSR UpdateCursor                ; Update the cursor to draw the corners te right way
 notPressed:
-    CLC
-    RTS
+    CLC                             ; Clear the carry because the second corner has not been set
+    RTS                             ; Return
 
 confirm:                            ; corner 2 = the cursor, nothing to store
-    SEC
-    RTS
+    SEC                             ; Set de carry because second corner got set
+    RTS                             ; Return
 .endproc
 
 
@@ -929,6 +934,7 @@ startGame:
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceConveyor               ; add it to the list, the NMI draws it
+    BCS done                        ; Max conveyors reached
     JSR SubCostFromMoney            ; Subtract the cost from money
 
     done:
