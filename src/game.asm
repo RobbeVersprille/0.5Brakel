@@ -969,8 +969,6 @@ startGame:
     JSR FindRefinery                ; is there already a refinery on this tile?
     BCS done                        ; yes: can not build here
 
-    ; TODO: also refuse when a factory or refinery is on this tile
-
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceFactory                ; add it to the list, the NMI draws it
