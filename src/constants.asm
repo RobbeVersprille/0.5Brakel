@@ -104,10 +104,17 @@ ITEM_PLANK  = $04
 ITEM_SAND   = $05
 ITEM_FOOD   = $06
 
-
+;; ==============================================
+;;  RESOURCE NODE CONSTANTS
+;; ==============================================
 RESOURCE_NODE_MEMORY_SIZE = 3
 RESOURCE_NODES_ALLOWED = 4
 
+RESOURCE_MIN_Y = $00
+RESOURCE_MAX_Y = HUD_POS_Y
+
+RESOURCE_MIN_X = $00
+RESOURCE_MAX_X = SCREEN_WIDTH / 2
 ;; ==============================================
 ;;  CONVEYOR CONSTANTS
 ;; ==============================================

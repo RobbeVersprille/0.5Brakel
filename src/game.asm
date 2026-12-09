@@ -72,6 +72,7 @@
 
 .importzp selected_building_mode, flags
 .import temp
+
 .import r_seed
 
 .export nmi_flag

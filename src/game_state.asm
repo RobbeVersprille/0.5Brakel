@@ -34,6 +34,9 @@
 
 .importzp selected_building_mode, flags
 
+.import InitResourceNodes
+
+
 .segment "BSS"
 temp:   .res 1
 
@@ -97,7 +100,7 @@ initialiseGame:
     JSR LoadPalette
 
     JSR InitPseudoRandom        ; Set the random seed based on the frames spend on the start menu
-
+    JSR InitResourceNodes       ; Init the resource nodes
     ;; initialise the rest of the game
     JSR InitCursor
     JSR InitHud

@@ -1,6 +1,9 @@
 .import RandomByte
+.import temp
 
 .include "constants.asm"
+
+.export InitResourceNodes
 
 .segment "BSS"
     ;; Memory for resource
@@ -13,43 +16,78 @@
 .proc InitResourceNodes
     LDX #$00
 
-    @loop:
-        ; 1. Get random X
-        JSR GetXPos
-        ; Controleer X bounds
-        ; Indien ongeldig: opnieuw genereren
+@loop:  
+    ; Calc offset in storage and put it in Y register
+    TXA
+    ASL
+    STA temp + 6
+    TXA
+    CLC
+    ADC temp + 6
+    TAY 
 
-        ; 2. Get random Y
-        JSR GetYPos
-        ; Controleer Y bounds
-        ; Indien ongeldig: opnieuw genereren
+    ; Get random x pos
+    JSR GetXPos
+    STA ResourceNodeTable, Y
 
-        ; 3. Bepaal resource type
-        CPX #$03
-        BCC @fixedType
+    ; Get random y pos
+    JSR GetYPos
+    INY
+    STA ResourceNodeTable, Y
 
-        ; Random resource type
-        JSR RandomByte
-        ; Check random = valid type keep first 2 bits and check if it is != 00000011
-        JMP @storeType
+    ; Get Resource type
+    CPX #$03
+    BCC @fixedType  ; first 3 are fixed
 
-    @fixedType:
-        TXA
+    JSR GetResourceType ; Afther that the node types are random
+    JMP @storeType
 
-    @storeType:
-        ; SAVE
+@fixedType:
+    TXA 
 
-        INX
-        CPX #RESOURCE_NODES_ALLOWED
-        BNE @loop
+@storeType:
+    INY
+    STA ResourceNodeTable, Y    ; Store the resource type
+
+    INX
+    CPX #RESOURCE_NODES_ALLOWED ; check if all nodes have been initialised
+    BNE @loop
 
     RTS
 .endproc
 
-.proc GetYPos
-rts
+; Put random value between [0 and 3] in A
+.proc GetResourceType
+@retry:
+    JSR RandomByte
+    AND #%00000011
+    CMP #$03
+    BEQ @retry
+    RTS
 .endproc
 
+; Put random value between [min and max] in A
 .proc GetXPos
-rts
+@retry:
+    JSR RandomByte
+    SEC
+    SBC #1
+    CMP #RESOURCE_MIN_X
+    BCC @retry
+    CMP #RESOURCE_MAX_X
+    BCS @retry
+    RTS
+.endproc
+
+; Put random value between [min and max] in A
+.proc GetYPos
+@retry:
+    JSR RandomByte
+    SEC
+    SBC #1
+    CMP #RESOURCE_MIN_Y
+    BCC @retry
+    CMP #RESOURCE_MAX_Y
+    BCS @retry
+    RTS
 .endproc
