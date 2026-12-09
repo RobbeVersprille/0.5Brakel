@@ -86,11 +86,10 @@ PaletteData:
     ; .byte $60,$98,$B8,$30,$00,$00,$00,$00,$67,$03,$33,$37,$4F,$FF,$FF,$FF ; Rocks meta tile
 
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
-    .res 16*18, $00 ; padding: 15 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
+    .res 16*17, $00 ; padding: 17 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
 
     
-    .byte $24,$7E,$FF,$7E,$7E,$FF,$7E,$24,$DB,$81,$00,$81,$81,$00,$81,$DB   ; Area select tile in HUD
     .byte $DB,$81,$00,$81,$81,$00,$81,$DB,$00,$00,$00,$00,$00,$00,$00,$00   ; Area select tile as cursor
     .byte $C0,$80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00   ; Corner top left
     .res 16, $00    ; padding
