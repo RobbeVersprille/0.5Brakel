@@ -104,6 +104,10 @@ ITEM_PLANK  = $04
 ITEM_SAND   = $05
 ITEM_FOOD   = $06
 
+
+RESOURCE_NODE_MEMORY_SIZE = 3
+RESOURCE_NODES_ALLOWED = 4
+
 ;; ==============================================
 ;;  CONVEYOR CONSTANTS
 ;; ==============================================
