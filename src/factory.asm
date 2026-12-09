@@ -11,13 +11,16 @@
 ;                   Changes A.
 ;   TakeFactoryInput - IN: A = item ID, incoming sprites are deleted and added to inventory.
 ; 
-; TODO: REMOVE factory 
-; TODO: FIND factory
 
 .include "constants.asm"
 
 .import oam_copy ; importing OAM
 .import QueueTileWrite, QueueHasRoom ; PPU write queue (ppuqueue.asm): the NMI sends what we queue
+
+.import SpawnItem
+
+.import FindRefinery
+.import FindConveyor
 
 .export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory
 .export factory_state       ;
@@ -36,6 +39,10 @@ position_column: .res 1                      ; PositionToAddress: the column whi
 
 factory_tile_x: .res 1                       ; Reserve 1 byte for factory tile X position
 factory_tile_y: .res 1                       ; Reserve 1 byte for factory tile Y position
+
+factory_check_tile_x: .res 1                       ; Reserve 1 byte for factory tile X position
+factory_check_tile_y: .res 1                       ; Reserve 1 byte for factory tile Y position
+
 factory_dir: .res 1                          ; Direction of the factory
 
 factory_find_x: .res 1
@@ -180,19 +187,19 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     RTS                             ; Return from subroutine
 .endproc
 
-.proc UseMaterials
-    LDA factory_plank, X         ; Load the plank count for the current factory
+.proc UseMaterials ; TODO: get this out of a subroutine 
     DEC factory_plank, X         ; Decrement the plank count
-    LDA factory_sand, X          ; Load the sand count for the current factory
     DEC factory_sand, X          ; Decrement the sand count
-    LDA factory_wheat, X         ; Load the wheat count for the current factory
     DEC factory_wheat, X         ; Decrement the wheat count
     RTS                     ; Return from subroutine
 .endproc
 
-.proc PositionToAddress     ; Tile position -> PPU nametable 0 address (what QueueTileWrite wants)
-                            ; IN: A = tile x (0-31), Y = tile y (0-29)
-                            ; OUT: A = address low byte, X = address high byte. Changes A, X.
+;------------------------------------------------------------------------
+; Tile position -> PPU nametable 0 address (what QueueTileWrite wants)
+; IN: A = tile x (0-31), Y = tile y (0-29)
+; OUT: A = address low byte, X = address high byte. Changes A, X.
+;------------------------------------------------------------------------
+.proc PositionToAddress     
     STA position_column             ; keep the column (A is needed for the row maths)
     TYA                             ; A = row
     LSR A                           ; / 2
@@ -213,18 +220,19 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     RTS                             ; return to caller
 .endproc
 
-.proc FactoryDraw           ; Queue the factory's tiles (background); the NMI writes them
-                            ; IN: X = factory index. Main loop only. Changes A, X, Y.
-                            ; The caller must make sure there is room: QueueHasRoom with FACTORY_QUEUE_ENTRIES.
+;------------------------------------------------------------------------
+; FactoryDraw: Draw the factory's tiles (background) on the screen.
+; Queue the factory's tiles (background); 
+; IN: X = factory index. 
+; Changes A, X, Y.
+;------------------------------------------------------------------------
+.proc FactoryDraw           
 
     LDY factory_y, X                 ; Y = tile row of this factory
     LDA factory_x, X                 ; A = tile column of this factory
     JSR PositionToAddress            ; A = low byte, X = high byte
     STA factory_draw_lo              ; Save the low byte
     STX factory_draw_hi              ; Save the high byte
-
-    ; LDA factory_state, X         ; Get the selected factory's state
-    ; AND #ROTATION_MASK           ; Keep only the rotation bits
 
     LDA factory_dir
     AND #FACTORY_DIRECTION_MASK
@@ -333,6 +341,38 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
         RTS
 .endproc                     ; End subroutine
 
+.proc CheckTileAvailability
+    LDA factory_check_tile_x
+    LDX factory_check_tile_y
+    JSR FindConveyor             ; is there already a conveyor on this tile?
+    BCS noSpace
+
+    LDA factory_check_tile_x
+    LDX factory_check_tile_y
+    JSR FindRefinery              ; is there already a refinery on this tile?
+
+    noSpace:
+    RTS
+.endproc                     ; End subroutine
+
+.proc NextTileX
+    LDA factory_check_tile_x
+    CLC
+    ADC #$01                   ; add 1 to the column (A = factory_tile_x)
+    STA factory_check_tile_x          ; save the new column
+    JSR CheckTileAvailability    ; check if the tile is free for a factory
+    RTS
+.endproc                     ; End subroutine
+
+.proc NextTileY
+    LDA factory_check_tile_y
+    CLC
+    ADC #$01                   ; add 1 to the row (X = factory_tile_y)
+    STX factory_check_tile_y          ; save the new row
+    JSR CheckTileAvailability    ; check if the tile is free for a factory
+    RTS
+.endproc                     ; End subroutine
+
 ;------------------------------------------------------------------------
 ; PlaceFactory: place a factory with its top-left tile on a tile position.
 ;
@@ -348,6 +388,71 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STA factory_tile_x          ; column (a position, not a PPU address)
     STX factory_tile_y          ; row
 
+    STA factory_check_tile_x
+    STX factory_check_tile_y
+
+    JSR CheckTileAvailability    ; check if the tile is free for a factory
+    BCS noSpace2
+    LDA factory_dir
+    CMP #ROT_0                   ; Is the factory at 0 degrees?
+    BEQ checkVertical            ; Place normal orientation
+    CMP #ROT_180                  ; Is the factory at 180 degrees?
+    BEQ checkVertical            ; Place rotated orientation
+
+    ; 90 / 270 degrees: 3 wide, 2 tall
+    checkHorizontal:
+        JSR NextTileX
+        BCS noSpace
+
+        JSR NextTileX
+        BCS noSpace
+
+        LDA factory_check_tile_x
+        SEC
+        SBC #$02                   ; subtract 2 from the column (A = factory_tile_x
+        STA factory_check_tile_x          ; save the new column
+
+        JSR NextTileY
+        BCS noSpace
+
+        JSR NextTileX
+        BCS noSpace
+
+        JSR NextTileX
+        BCS noSpace
+        JMP findFree
+        
+    checkVertical:
+    ; check if the factory can be placed vertically (2 wide, 3 tall)
+        JSR NextTileX
+        BCS noSpace
+
+        LDA factory_check_tile_x
+        SEC
+        SBC #$01                   ; subtract 2 from the column (A = factory_tile_x
+        STA factory_check_tile_x          ; save the new column
+
+        JSR NextTileY
+        BCS noSpace
+
+        JSR NextTileX
+        BCS noSpace
+
+        LDA factory_check_tile_x
+        SEC
+        SBC #$01                   ; subtract 2 from the column (A = factory_tile_x
+        STA factory_check_tile_x          ; save the new column
+
+        JSR NextTileY
+        BCS noSpace
+
+        JSR NextTileX
+        BCS noSpace
+        JMP findFree
+
+        noSpace2:
+        SEC                         ; carry set = refused, nothing was changed
+        RTS                         ; Return from subroutine
     ; find a free slot in array of factories (depending on how many factories have been placed)
     LDX #$00                    ; start at index zero
     findFree:
@@ -381,6 +486,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     CLC                         ; clear carry
     RTS                         ; Return from subroutine
     queueFull:
+    noSpace:
     SEC                         ; carry set = refused, nothing was changed
     RTS                         ; Return from subroutine
 .endproc                     ; End subroutine
@@ -388,42 +494,90 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 ;---------------------------------------------------------------------
 ; FindFactory - does the factory intersect with the building?
 ; IN:  A = x (tile column), X = y (tile row)
-; OUT: carry set = yes, X = offset of its entry in conveyor_list
+; OUT: carry set = yes, X = offset of its entry in the list of factories
 ;      carry clear = no
 ; Does not touch the PPU. Changes A and X.
 ;---------------------------------------------------------------------
 .proc FindFactory
-    ; STA factory_find_x              
-    ; STX factory_find_y
-    ; LDX #$00                          ; X = offset of the entry that is being checked
-;    searchLoop:
-;     CPX conveyor_list_end             ; checked every entry in use?
-;     BEQ notFound                      ; yes: it is not in the list
-;     LDA conveyor_list + CONVEYOR_ENTRY_X,X ; x of this entry
-;     CMP conveyor_find_x               ; same column?
-;     BNE nextEntry                     ; no: next entry
-;     LDA conveyor_list + CONVEYOR_ENTRY_Y,X ; y of this entry
-;     CMP conveyor_find_y               ; same row?
-;     BEQ found                         ; yes: found it
-;    nextEntry:
-;     INX                               ; skip the 3 bytes of this entry
-;     INX                               ; ...
-;     INX                               ; ...
-;     JMP searchLoop                    ; check the next entry
-;    found:
-;     SEC                               ; carry set = there is a conveyor, X = its offset
-;     RTS                               ; return to caller
-;    notFound:
-;     CLC                               ; carry clear = no conveyor here
-;     RTS                               ; return to caller
+    STA factory_find_x                ; remember the column we look for
+    STX factory_find_y                ; remember the row we look for
+    LDX #$00                          ; X = slot that is being checked
+    searchLoop:
+        LDA factory_state, X              ; state of this slot
+        BPL nextSlot                      ; bit 7 (IS_PLACED) clear = free slot, skip it
+        AND #%00000001                    ; bit 0 of the rotation: 0 = 2 wide 3 tall, 1 = 3 wide 2 tall
+        BNE checkWide                     ; 90 / 270 degrees
 
+        ; 0 / 180 degrees: 2 wide, 3 tall
+        LDA factory_find_x                ; the column we look for
+        SEC                               ; set carry before subtracting
+        SBC factory_x, X                  ; A = how many tiles right of the factory's left edge
+        BCC nextSlot                      ; negative: it is left of the factory
+        CMP #$02                          ; inside the width of 2?
+        BCS nextSlot                      ; no: it is right of the factory
+        LDA factory_find_y                ; the row we look for
+        SEC                               ; set carry before subtracting
+        SBC factory_y, X                  ; A = how many tiles below the factory's top edge
+        BCC nextSlot                      ; negative: it is above the factory
+        CMP #$03                          ; inside the height of 3?
+        BCS nextSlot                      ; no: it is below the factory
+        BCC found                         ; carry is clear here: inside, found it
 
-    RTS
+    checkWide:                            ; 90 / 270 degrees: 3 wide, 2 tall
+        LDA factory_find_x                ; the column we look for
+        SEC                               ; set carry before subtracting
+        SBC factory_x, X                  ; A = how many tiles right of the factory's left edge
+        BCC nextSlot                      ; negative: it is left of the factory
+        CMP #$03                          ; inside the width of 3?
+        BCS nextSlot                      ; no: it is right of the factory
+        LDA factory_find_y                ; the row we look for
+        SEC                               ; set carry before subtracting
+        SBC factory_y, X                  ; A = how many tiles below the factory's top edge
+        BCC nextSlot                      ; negative: it is above the factory
+        CMP #$02                          ; inside the height of 2?
+        BCS nextSlot                      ; no: it is below the factory
+
+    found:
+        SEC                               ; carry set = there is a factory, X = its slot
+        RTS                               ; return to caller
+    nextSlot:
+        INX                               ; next slot
+        CPX #MAX_FACTORIES                ; checked every slot?
+        BNE searchLoop                    ; no: check the next one
+        CLC                               ; carry clear = no factory here
+        RTS                               ; return to caller
+
 .endproc
 
+;----------------------------------------------------------------------
+; RemoveFactory - Remove the factory from the tile (and the PPU)
+; IN: A = x (tile column), X = y (tile row), Y = factory index (you can get this from FindFactory)
+; OUT: carry clear = removed, carry set = there was no factory there (or the PPU queue was full: nothing changed)
+;----------------------------------------------------------------------
 .proc RemoveFactory        ; Remove factory
     
-    
+    ; STA factory_tile_x                ; Save the x position of the factory to remove
+    ; STX factory_tile_y                ; Save the y position of the factory to remove
+
+    ; JSR FindFactory                   ; Find the factory at the given position
+    ; BCC noFactory                     ; no factory found, nothing to remove
+
+   
+
+    ; removeTile:
+    ;     LDA #$00                          ; clear the factory state
+    ;     STA factory_state, X              ; remove the factory from the list
+    ;     DEC placed_factories              ; decrement the number of placed factories
+    ;     LDY #EMPTY_TILE                   ; Y = the tile to write: the empty tile
+    ;     JSR PositionToAddress             ; A = low byte, X = high byte of its PPU address
+    ;     JSR QueueTileWrite                ; the NMI will write it
+    ;     BCS noFactory                    ; queue full: nothing was changed
+    ;     BCC nextSlot                     ; queue not full: continue to remove the rest of the factory tiles
+    ;     CLC                               ; carry clear = removed
+    ;     RTS                               ; return to caller
+    ; noFactory:
+    ;     SEC ; carry set = no factory found
+    ;     RTS ; return to caller
 
     RTS                          ; Return from subroutine
 .endproc                     ; End subroutine
@@ -439,8 +593,6 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 .proc TakeFactoryInput        ; Take input from conveyor belt and add to factory inventory
     STA factory_input_item          ; Save the incoming item ID to the factory input item variable
     LDX factory_index               ; Load the current factory index
-
-    LDA factory_input_item          ; Load the incoming item ID
 
     ;ADD TO INVENTORY
     CMP #ITEM_PLANK                  ; Check if the item is plank
