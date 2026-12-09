@@ -16,10 +16,12 @@
 .import RotateFactory                  ; turn the direction that PlaceFactory uses
 .import DestroyFactory                 ; remove one factory tile (PPU address in A / X)     ONLY USE IN NMI
 .import FindFactory                    ; is there a factory on this tile? (A = x, X = y)  CPU only, use it in the input
+.import RemoveFactory                  ; remove a factory (A = x, X = y), its tile is queued for the NMI   CALL FROM THE MAIN LOOP
 
 .import InitRefinery
 .import PlaceRefinery
 .import RotateRefinery
+.import RemoveRefinery
 .importzp refinery_dir
 .import FindRefinery
 
@@ -554,13 +556,15 @@ hitFactory:
     ; TODO: remove factory
     LDA del_x                       ; Load the X pos of delete tile
     LDX del_y                       ; Load the Y pos of the delete tile
-
+    JSR RemoveFactory                ; carry clear = removed
+    BCS retry                       ; PPU queue full: same tile again next frame
     JMP removed
 
 hitRefinery:
     LDA del_x                       ; Load the X pos of delete tile
     LDX del_y                       ; Load the Y pos of the delete tile
-
+    JSR RemoveRefinery                ; carry clear = removed
+    BCS retry                       ; PPU queue full: same tile again next frame
     ; TODO: remove refinery
 removed:
     JSR AdvanceDeleteTile           ; Somethng got removed advance to the next tile
@@ -928,10 +932,16 @@ startGame:
     LDX cursor_y                    ; the tile row under the cursor
     JSR FindConveyor                ; is there already a conveyor on this tile?
     BCS done                        ; yes: can not build here
+
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
     JSR FindFactory                 ; is there already a factory on this tile?
     BCS done                        ; yes: can not build here
 
-    ; TODO: also refuse when a factory or refinery is on this tile
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindRefinery                ; is there already a refinery on this tile?
+    BCS done                        ; yes: can not build here
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
@@ -946,8 +956,17 @@ startGame:
 .proc HandleFactoryBuild            ; MAIN LOOP: builds a factory on the cursor tile when the build button was pressed
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
-    JSR FindConveyor                ; is there already a factory on this tile?
-    
+    JSR FindConveyor                ; is there already a conveyor on this tile?
+    BCS done                        ; yes: can not build here
+
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindFactory                 ; is there already a factory on this tile?
+    BCS done                        ; yes: can not build here
+
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindRefinery                ; is there already a refinery on this tile?
     BCS done                        ; yes: can not build here
 
     ; TODO: also refuse when a factory or refinery is on this tile
@@ -961,12 +980,20 @@ startGame:
 .endproc
 
 .proc HandleRefineryBuild           ;TODO: Make place function that works outside NMI
+        LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindConveyor                ; is there already a conveyor on this tile?
+    BCS done                        ; yes: can not build here
+
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
-    ;JSR FindRefinery              ; Is there already a refinery here
-    JSR FindConveyor                ; is there already a factory on this tile?
+    JSR FindFactory                 ; is there already a factory on this tile?
+    BCS done                        ; yes: can not build here
 
-    BCS done
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindRefinery                ; is there already a refinery on this tile?
+    BCS done                        ; yes: can not build here
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
