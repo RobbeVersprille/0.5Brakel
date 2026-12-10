@@ -18,6 +18,7 @@
 .import oam_copy ; importing OAM
 .import QueueTileWrite, QueueHasRoom ; PPU write queue (ppuqueue.asm): the NMI sends what we queue
 
+.import rect2_pos, rect2_dims, IsOverlappingRect
 .import SpawnItem
 
 .import FindRefinery
@@ -26,7 +27,7 @@
 
 .export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory
 .export factory_state       ;
-.export FactoryDraw
+.export FactoryDraw, DrawAllFactoriesInRect
 
 ;lookup table
 FactoryOutDx:
@@ -181,7 +182,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STA factory_out_item              ; Save the output item ID
 
     LDA factory_state, X              ; state of this factory
-    AND #FACTORY_DIRECTION_MASK       ; bits 0-1 = its direction
+    AND #BUILDING_DIRECTION_MASK       ; bits 0-1 = its direction
     TAY                               ; Y = index in the step tables
 
     LDA factory_x, X                  ; x of the refinery
@@ -272,7 +273,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STX factory_draw_hi              ; Save the high byte
 
     LDA factory_dir
-    AND #FACTORY_DIRECTION_MASK
+    AND #BUILDING_DIRECTION_MASK
 
     CMP #ROT_0                   ; Is the factory at 0 degrees?
     BEQ drawRotation0            ; Draw normal orientation
@@ -667,7 +668,7 @@ refused:
     LDA factory_dir                  ; load current direction
     CLC                               ; clear carry before adding
     ADC #$01                          ; next direction  
-    AND #FACTORY_DIRECTION_MASK       ; wrap 3 -> 0
+    AND #BUILDING_DIRECTION_MASK       ; wrap 3 -> 0
     STA factory_dir                  ; save new direction
 .endproc                     ; End subroutine
 
@@ -715,3 +716,160 @@ refused:
     SEC
     RTS                          ; Return from subroutine
 .endproc                     ; End subroutine
+
+;; draws all factories that overlap with a rectangle again
+;; @param rect1_pos: position of the rectangle to compare with
+;; @param rect2_dims: dimensions of the rectangle to compare with
+;; registers used: A, X, Y
+.proc DrawAllFactoriesInRect
+    LDX #$00    ; load first factory index
+
+loopFactories:
+    LDA factory_x, X    ; load x pos of factory in A
+    STA rect2_pos       ; store in x postition of second rect
+    LDA factory_y, X    ; load y pos of factory in A
+    STA rect2_pos + 1   ; store in y position of second rect
+
+    LDA factory_width, X    ; load width of factory in A
+    STA rect2_dims          ; store in x dimension of second rect
+    LDA factory_height, X   ; load height of factory in A
+    STA rect2_dims + 1      ; store in y dimension of second rect
+
+    JSR IsOverlappingRect   ; check if the factory is overlapping the rectangle
+    BCC skipFactory         ; if carry clear, its not overlapping so skip this factory
+
+    TXA ; transfer X to A
+    PHA ; push current factory index
+
+    JSR ForceDrawFactory    ; draw this factory
+    
+    PLA ; pop current factory index
+    TAX ; transfer to X
+
+skipFactory:
+    INX                 ; increment factory index
+    CPX #MAX_FACTORIES  ; compare to total amount of factories
+    BNE loopFactories   ; keep looping if they are not equal
+
+    RTS
+.endproc
+
+;; TODO:
+;; This is identical to FactoryDraw except it draws to vram immediatly
+;; instead of to ppu queue, this is used in DrawAllFactoriesInRect since
+;; rendering is disabled so we are not limited to vblank cycles
+.proc ForceDrawFactory
+    LDY factory_y, X                 ; Y = tile row of this factory
+    LDA factory_x, X                 ; A = tile column of this factory
+    JSR PositionToAddress            ; A = low byte, X = high byte
+    STA factory_draw_lo              ; Save the low byte
+    STX factory_draw_hi              ; Save the high byte
+
+    LDA factory_dir
+    AND #BUILDING_DIRECTION_MASK
+
+    CMP #ROT_0                   ; Is the factory at 0 degrees?
+    BEQ drawRotation0            ; Draw normal orientation
+
+    CMP #ROT_90                  ; Is the factory at 90 degrees?
+    BEQ drawRotation90           ; Draw rotated orientation
+
+    CMP #ROT_180                 ; Is the factory at 180 degrees?
+    BEQ drawRotation180          ; Draw rotated orientation
+
+    JMP drawRotation270          ; Otherwise draw at 270 degrees
+
+    drawRotation0:              ; Draw factory at 0 degrees
+        JSR newRow
+        LDA #FACTORY_0_TOP0_TILE
+        JSR drawTile
+        LDA #FACTORY_0_TOP1_TILE
+        JSR drawTile
+        JSR newRow
+        LDA #FACTORY_0_TOP2_TILE
+        JSR drawTile
+        LDA #FACTORY_0_BOTTOM0_TILE
+        JSR drawTile
+        JSR newRow
+        LDA #FACTORY_0_BOTTOM1_TILE
+        JSR drawTile
+        LDA #FACTORY_0_BOTTOM2_TILE
+        JSR drawTile
+        RTS
+
+    drawRotation90:             ; Draw factory at 90 degrees
+        JSR newRow
+        LDA #FACTORY_90_TOP0_TILE
+        JSR drawTile
+        LDA #FACTORY_90_TOP1_TILE
+        JSR drawTile
+        LDA #FACTORY_90_TOP2_TILE
+        JSR drawTile
+        JSR newRow
+        LDA #FACTORY_90_BOTTOM0_TILE
+        JSR drawTile
+        LDA #FACTORY_90_BOTTOM1_TILE
+        JSR drawTile
+        LDA #FACTORY_90_BOTTOM2_TILE
+        JSR drawTile
+        RTS
+
+    drawRotation180:            ; Draw factory at 180 degrees
+        JSR newRow
+        LDA #FACTORY_180_TOP0_TILE
+        JSR drawTile
+        LDA #FACTORY_180_TOP1_TILE
+        JSR drawTile
+        JSR newRow
+        LDA #FACTORY_180_TOP2_TILE
+        JSR drawTile
+        LDA #FACTORY_180_BOTTOM0_TILE
+        JSR drawTile
+        JSR newRow
+        LDA #FACTORY_180_BOTTOM1_TILE
+        JSR drawTile
+        LDA #FACTORY_180_BOTTOM2_TILE
+        JSR drawTile
+        RTS
+
+    drawRotation270:            ; Draw factory at 270 degrees
+        JSR newRow
+        LDA #FACTORY_270_TOP0_TILE
+        JSR drawTile
+        LDA #FACTORY_270_TOP1_TILE
+        JSR drawTile
+        LDA #FACTORY_270_TOP2_TILE
+        JSR drawTile
+        JSR newRow
+        LDA #FACTORY_270_BOTTOM0_TILE
+        JSR drawTile
+        LDA #FACTORY_270_BOTTOM1_TILE
+        JSR drawTile
+        LDA #FACTORY_270_BOTTOM2_TILE
+        JSR drawTile
+        RTS
+
+    newRow:                         ; start a row: cursor = start of the row, then move the row start down
+        LDA factory_draw_hi
+        STA factory_cursor_hi       ; the next tile goes at the start of this row
+        LDA factory_draw_lo
+        STA factory_cursor_lo
+
+        CLC                                 ; Clear carry
+        ADC #$20                            ; Move down one nametable row (A = factory_draw_lo)
+        STA factory_draw_lo                 ; Store updated low address
+        LDA factory_draw_hi                 ; Load current high address
+        ADC #$00                            ; Add carry if necessary
+        STA factory_draw_hi                 ; Store updated high address
+        RTS
+
+    drawTile:                      ; IN: A = tile. Queue it at the cursor, then move the cursor 1 tile right
+        TAY                         ; QueueTileWrite wants the tile in Y
+        LDA factory_cursor_lo       ; A = address low byte
+        LDX factory_cursor_hi       ; X = address high byte
+        INC factory_cursor_lo       ; next tile (a row never crosses a 256 byte boundary while it is on screen)
+        STX PPU_ADDR
+        STA PPU_ADDR
+        STY PPU_DATA
+        RTS
+.endproc

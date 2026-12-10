@@ -233,10 +233,10 @@ PaletteData:
 .byte $FF,$27,$6F,$FF,$FF,$7D,$39,$FF,$FF,$F9,$BD,$3F,$3F,$AF,$E7,$FF ; Deposit point tile A <
 .byte $99,$BD,$FF,$9F,$BF,$FD,$F9,$FF,$E7,$C3,$FF,$F9,$FD,$BF,$9F,$FF ; Deposit point tile A ^
 
-.byte $FF,$E4,$F6,$FF,$FF,$BE,$9C,$FF,$FF,$9F,$BD,$FC,$FC,$F5,$E7,$FF ; Selling point tile A >
-.byte $FF,$9F,$BF,$FD,$F9,$FF,$BD,$99,$FF,$F9,$FD,$BF,$9F,$FF,$C3,$E7 ; Selling point tile A v
-.byte $FF,$27,$6F,$FF,$FF,$7D,$39,$FF,$FF,$F9,$BD,$3F,$3F,$AF,$E7,$FF ; Selling point tile A <
-.byte $99,$BD,$FF,$9F,$BF,$FD,$F9,$FF,$E7,$C3,$FF,$F9,$FD,$BF,$9F,$FF ; Selling point tile A ^
+.byte $FF,$E1,$6D,$2D,$2D,$6D,$E1,$FF,$FF,$3F,$BF,$FF,$FF,$BF,$3F,$FF ; selling point A >
+.byte $C3,$E7,$FF,$81,$BD,$BD,$81,$FF,$BD,$99,$FF,$FF,$FF,$FF,$FF,$FF ; selling point A v
+.byte $FF,$87,$B6,$B4,$B4,$B6,$87,$FF,$FF,$FC,$FD,$FF,$FF,$FD,$FC,$FF ; selling point A <
+.byte $FF,$81,$BD,$BD,$81,$FF,$E7,$C3,$FF,$FF,$FF,$FF,$FF,$FF,$99,$BD ; selling point A ^
 
 StaticTiles                           ; Expand StaticTiles macro here for CHR0
 
@@ -295,10 +295,10 @@ StaticTiles                           ; Expand StaticTiles macro here for CHR0
 .byte $FF,$6F,$ED,$BF,$BF,$ED,$7D,$FF,$FF,$B1,$3F,$7F,$7F,$3F,$A3,$FF ; Deposit point tile B <
 .byte $BD,$E7,$FF,$9B,$FF,$FF,$D9,$FF,$C3,$99,$FF,$FD,$BD,$BD,$BF,$FF ; Deposit point tile B ^
 
-.byte $FF,$F6,$B7,$FD,$FD,$B7,$BE,$FF,$FF,$8D,$FC,$FE,$FE,$FC,$C5,$FF ; Selling point tile B >
-.byte $FF,$9B,$FF,$FF,$D9,$FF,$E7,$BD,$FF,$FD,$BD,$BD,$BF,$FF,$99,$C3 ; Selling point tile B v
-.byte $FF,$6F,$ED,$BF,$BF,$ED,$7D,$FF,$FF,$B1,$3F,$7F,$7F,$3F,$A3,$FF ; Selling point tile B <
-.byte $BD,$E7,$FF,$9B,$FF,$FF,$D9,$FF,$C3,$99,$FF,$FD,$BD,$BD,$BF,$FF ; Selling point tile B ^
+.byte $FF,$61,$2D,$AD,$AD,$2D,$61,$FF,$FF,$BF,$FF,$7F,$7F,$FF,$BF,$FF ; selling point B >
+.byte $99,$C3,$FF,$81,$BD,$BD,$81,$FF,$E7,$BD,$FF,$FF,$FF,$FF,$FF,$FF ; selling point B v
+.byte $FF,$86,$B4,$B5,$B5,$B4,$86,$FF,$FF,$FD,$FF,$FE,$FE,$FF,$FD,$FF ; selling point B <
+.byte $FF,$81,$BD,$BD,$81,$FF,$C3,$99,$FF,$FF,$FF,$FF,$FF,$FF,$BD,$E7 ; selling point B ^
 
 StaticTiles                           ; Expand StaticTiles macro here for CHR1
 
