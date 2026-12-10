@@ -1,7 +1,7 @@
 ; Tom's Favourite NES Game
 .include "constants.asm"
 
-.export LoadPalette
+.export LoadPalette, HandleGameOver
 
 .import InitConveyor, UpdateConveyor, DrawConveyor 
 .import FindConveyor                  ; is there a conveyor on this tile? (A = x, X = y)  CPU only, use it in the input
@@ -539,6 +539,21 @@ startGame:
         RTS
 .endproc
 
+.proc HandleGameOver
+    LDA flags
+    ORA #PAUSED_FLAG
+    STA flags
+
+    ;; disable rendering for 1 frame
+    JSR DisableRendering
+    LDA nmi_flag
+    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
+    STA nmi_flag
+
+    LDA #SHOW_GAMEOVER_SCREEN
+    JMP SetupPopupScreen
+.endproc
+
 ;*********************************************************
 ; Play a sound effect
 ; a = sound effect to play
@@ -812,7 +827,7 @@ updateGameplay:
     JSR UpdatePopupScreen
     
     ;; TODO Check with viktor if this is needed and not the all hud update 
-    LDA #MONEY_AMOUNT_ITEM
+    LDA #(MONEY_AMOUNT_ITEM | FOOD_AMOUNT_ITEM)
     JSR UpdateItemAmount
     
     JSR HandleCostDisplay       ; Handles the displaying of the cost indicator

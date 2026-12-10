@@ -35,11 +35,12 @@
 .include "constants.asm"
 .include "macros.asm"
 
+.export food
 .export ShowHud, InitHud, UpdateItemAmount, ShowCost, HideCost
 .export SelectableItemTable
 
 .importzp string_ptr
-.import money, cost, number, number_size, string_size
+.import money, cost, number, number_size, string_size, workers_size
 .import ConvertNumberToDecimal, DrawText
 
 ;; ========================================================
@@ -76,7 +77,7 @@ HUD_ATTRIBUTE_HEIGHT = (HUD_HEIGHT / ATTR_DIM) + 2
     LDA #67
     STA food
 
-    LDA #69
+    LDA #$00
     STA workers
 
     RTS
@@ -384,15 +385,15 @@ setPPUAddr:
 checkWorker:
     CPY #WORKER_AMOUNT_ITEM
     BNE checkMoney
-    JMP DrawWorkerAmount
+    JSR DrawWorkerAmount
 checkMoney:
     CPY #MONEY_AMOUNT_ITEM
     BNE checkFood
-    JMP DrawMoneyAmount
+    JSR DrawMoneyAmount
 checkFood:
     CPY #FOOD_AMOUNT_ITEM
     BNE end
-    JMP DrawFoodAmount
+    JSR DrawFoodAmount
 end:
     RTS
 .endproc
@@ -402,7 +403,7 @@ end:
 ;; registers used: A, X, Y
 .proc DrawWorkerAmount
     ;; setup worker variable in numbers for decimal display
-    FillBinaryNumber workers, WORKERS_SIZE  ; macro that fills number and number_size variables with arguments
+    FillBinaryNumber workers_size, WORKERS_SIZE  ; macro that fills number and number_size variables with arguments
     JSR ConvertNumberToDecimal              ; call function to convert loaded values into decimal repr
 
     ;; dont JSR since DrawSegments will RTS so you skip A JSR and a RTS

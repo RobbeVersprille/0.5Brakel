@@ -13,9 +13,10 @@
 .include "constants.asm"
 .include "macros.asm"
 
+.export workers_size
 .export InitWorkers, AddWorker, FillOAM, UpdateWorkers
 
-.import oam_copy, temp
+.import oam_copy, temp, food, HandleGameOver
 
 .segment "ZEROPAGE"
 
@@ -44,7 +45,7 @@ destination_x:  .res 1
 destination_y:  .res 1
 render_offset:  .res 1
 worker_tick:    .res 1  ; internal timer for syncronizing worker behavior
-    UPDATE_WORKERS  = %00000001 ; every odd frame, update all workers
+    UPDATE_WORKERS  = %00000011 ; every odd frame, update all workers
     CONSUME_FOOD    = %00100000 ; after 64 frames, every worker should consume food
 
 .segment "CODE"
@@ -226,6 +227,8 @@ end:
     AND #CONSUME_FOOD
     BEQ checkUpdate
 
+    JSR ConsumeFood
+
     ;; reset the tick timer after consuming food
     LDA #$00
     STA worker_tick
@@ -237,7 +240,8 @@ end:
 checkUpdate:
     LDA worker_tick
     AND #UPDATE_WORKERS
-    BNE setupUpdate
+    CMP #UPDATE_WORKERS
+    BEQ setupUpdate
 
     JMP nextTick
 
@@ -262,6 +266,20 @@ updateOAM:
 
 end:
     ; RTS
+.endproc
+
+.proc ConsumeFood
+    LDA food
+    SEC
+    SBC workers_size
+    BPL end
+
+    JSR HandleGameOver
+
+    LDA #$00
+end:
+    STA food
+    RTS
 .endproc
 
 .proc UpdateSingleWorker
