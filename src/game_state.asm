@@ -22,7 +22,7 @@
 .export ResetGame, StartGame
 
 .import InitOamData, InitPpuQueue, InitScroll, InitButtonData
-.import InitConveyor, InitFactory, InitRefinery
+.import InitConveyor, InitFactory, InitRefinery, InitDeposit
 .import InitText, InitNumbers, InitPopupScreen, InitHud, InitTitleScreen, InitCursor
 .import InitMoney
 
@@ -67,6 +67,7 @@ initialiseReset:
     JSR InitConveyor            ; conveyor animation and items start from step 0
     JSR InitFactory
     JSR InitRefinery
+    JSR InitDeposit
 
     ;; initialise specific title screen data
     JSR InitText
@@ -112,6 +113,7 @@ initialiseGame:
     JSR InitConveyor            ; conveyor animation and items start from step 0
     JSR InitFactory
     JSR InitRefinery
+    JSR InitDeposit
 
     ; reset scroll
     JSR InitScroll
