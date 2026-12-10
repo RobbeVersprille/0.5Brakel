@@ -116,7 +116,7 @@ done:
 .endproc
 
 .proc QueueHasRoom
-        TAY                               ; Y = entries wanted - no longer a variable
+        TAY                               ; Y = entries wanted
 
         LDA ppu_queue_head                ; where the next entry goes
         SEC                               ; set carry before subtracting

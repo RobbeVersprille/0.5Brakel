@@ -539,6 +539,8 @@ attributeLoop:
     JSR HandleAreaSelection         ; Handle the selection of the deletion area
     BCC done                        ; Carry clear so not the second corner set no deletion yet
 
+    JSR InitDeleteArea
+
     LDA flags                       ; Load the flags
     ORA #DELETING_FLAG              ; Delete flag enablen
     STA flags                       ; Store the flags
@@ -582,7 +584,6 @@ hitConveyor:
     JMP removed                     ; go to removed
 
 hitFactory:
-    ; TODO: remove factory
     LDA del_x                       ; Load the X pos of delete tile
     LDX del_y                       ; Load the Y pos of the delete tile
     JSR RemoveFactory                ; carry clear = removed
@@ -998,11 +999,10 @@ done:
     JSR FindRefinery                ; is there already a refinery on this tile?
     BCS done                        ; yes: can not build here
 
-    ; TODO: also refuse when a factory or refinery is on this tile
-
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceFactory                ; add it to the list, the NMI draws it
+    BCS done
     JSR SubCostFromMoney            ; Subtract the cost from money
     done:
         RTS                         ; return to Main
