@@ -100,7 +100,7 @@ initialiseGame:
     JSR LoadPalette
 
     JSR InitPseudoRandom        ; Set the random seed based on the frames spend on the start menu
-    JSR InitResourceNodes       ; Init the resource nodes
+
     ;; initialise the rest of the game
     JSR InitCursor
     JSR InitHud
@@ -117,7 +117,8 @@ initialiseGame:
     JSR InitScroll
 
     JSR ShowHud
-
+    JSR InitResourceNodes       ; Init the resource nodes
+    
     LDA #0
     JSR famistudio_music_play
 

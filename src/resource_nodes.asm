@@ -64,34 +64,68 @@
     STA temp + 8
 
 @loop:
-
-@wait_queue:
-    LDA #$04
-    JSR QueueHasRoom
-    BCS @wait_queue
-
+    ;; calc the offset (* 3 => node size)
     LDA temp + 8
     ASL
     CLC
     ADC temp + 8
     TAY
 
-    ; X-positie
+    ;; Get x pos and multiply by 2 to fit to grid
     LDA ResourceNodeTable, Y
     ASL
     TAX
 
-    ; Y-positie
+    ;; Get Y pos and multiply by 2 to fit to grid 
     INY
     LDA ResourceNodeTable, Y
     ASL
     TAY
-    JSR PositionToAddress
 
-    LDY #ROCK_TOP_LEFT
-    JSR QueueTileWrite
-    BCS @loop
+    JSR PositionToAddress    ; Calc PPU-adres
 
+    ; Save PPU_addres
+    STA temp
+    STX temp + 1
+
+    ; Get tile index
+    JSR GetTopLeftResourceTile                  ; expects temp + 8 to have the current resource node index
+    STY temp + 7
+    LDA temp
+    LDX temp + 1
+    JSR WriteToPPU
+
+    ; BOTTOM_LEFT (+32)
+    INC temp + 7
+    LDA temp
+    CLC
+    ADC #$20
+    LDX temp + 1
+    LDY temp + 7
+    JSR WriteToPPU
+
+
+    ; TOP_RIGHT (+1)
+    INC temp + 7
+    LDA temp
+    CLC
+    ADC #$01
+    LDX temp + 1
+    LDY temp + 7
+    JSR WriteToPPU
+
+
+    ; BOTTOM_RIGHT (+33)
+    INC temp + 7
+    LDA temp
+    CLC
+    ADC #$21
+    LDX temp + 1
+    LDY temp + 7
+    JSR WriteToPPU
+
+    
+    ;; Increment the index
     INC temp + 8
     LDA temp + 8
     CMP #RESOURCE_NODES_ALLOWED
@@ -100,6 +134,32 @@
     RTS
 .endproc
 
+.proc WriteToPPU
+    STX PPU_ADDR
+    STA PPU_ADDR
+    STY PPU_DATA
+    RTS
+.endproc
+
+.proc GetTopLeftResourceTile
+    LDA temp + 8
+    ASL
+    CLC
+    ADC temp + 8
+    ADC #$02                    ; Go to offset where resource index is stored
+    TAY
+
+    LDA ResourceNodeTable, Y    ; Get the current resource index   
+    ASL
+    ASL
+    ADC #TREE_TRUNK_TOP_LEFT
+    TAY
+    RTS
+.endproc
+
+
+; OUT: A = low byte, X = high byte of its PPU address
+; IN: X => xpos, Y => ypos
 .proc PositionToAddress
     STX temp + 9
 
@@ -127,8 +187,6 @@
 
     RTS
 .endproc
-
-
 
 ; Put random value between [0 and 3] in A
 .proc GetResourceType
