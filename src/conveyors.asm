@@ -92,6 +92,11 @@
 .import FindRefinery, TakeRefineryInput ; refinery.asm
 ;.import FindSellingPoint, TakeSellingPointInput ; the selling point (collection) module
 
+.import FindFactory, TakeFactoryInput ; factory.asm
+.import FindRefinery, TakeRefineryInput ; refinery.asm
+;.import FindSellingPoint, TakeSellingPointInput ; the selling point (collection) module
+
+; .export PositionToAddress
 .export PlaceConveyor                 ; make visible to other files
 .export RotateConveyor                ; make visible to other files
 .export RemoveConveyor                ; make visible to other files

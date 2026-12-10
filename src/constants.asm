@@ -105,6 +105,19 @@ ITEM_SAND   = $05
 ITEM_FOOD   = $06
 
 ;; ==============================================
+;;  RESOURCE NODE CONSTANTS
+;; ==============================================
+RESOURCE_NODE_MEMORY_SIZE = 3
+RESOURCE_NODES_ALLOWED = 4
+
+RESOURCE_MIN_Y = $00
+RESOURCE_MAX_Y = (HUD_POS_Y-1)/2
+
+RESOURCE_MIN_X = $00
+RESOURCE_MAX_X = SCREEN_WIDTH / 2
+
+
+;; ==============================================
 ;;  CONVEYOR CONSTANTS
 ;; ==============================================
 
@@ -275,6 +288,21 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     REFINERY_TILE_UP
 
     CURSOR_TILE
+
+    TREE_TRUNK_TOP_LEFT    
+    TREE_TRUNK_BOTTOM_LEFT
+    TREE_TRUNK_TOP_RIGHT
+    TREE_TRUNK_BOTTOM_RIGHT
+
+    WHEAT_FIELD_TOP_LEFT
+    WHEAT_FIELD_BOTTOM_LEFT
+    WHEAT_FIELD_TOP_RIGHT
+    WHEAT_FIELD_BOTTOM_RIGHT
+
+    ROCK_TOP_LEFT
+    ROCK_BOTTOM_LEFT
+    ROCK_TOP_RIGHT
+    ROCK_BOTTOM_RIGHT   
 
     AREA_SELECT_CURSOR_TILE = $1C
     AREA_CORNER_TOP
