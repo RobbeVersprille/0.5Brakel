@@ -89,7 +89,7 @@
 .import QueueTileWrite                ; queues a PPU write for the NMI, from ppuqueue.asm
 
 .import FindFactory, TakeFactoryInput ; factory.asm
-;.import FindRefinery, TakeRefineryInput ; refinery.asm
+.import FindRefinery, TakeRefineryInput ; refinery.asm
 ;.import FindSellingPoint, TakeSellingPointInput ; the selling point (collection) module
 
 .export PlaceConveyor                 ; make visible to other files
@@ -684,7 +684,7 @@ lookAhead:
     STA item_ndir,X                   ; it slides there on the next animation step and turns onto that belt
     RTS                               ; return to caller
 notConveyor:
-    JSR TryHandItemToBuilding           ; the buildings can take it (for the types whose ITEM_HOOK_... switch is on)
+    JSR TryHandItemToBuilding           ; the buildings can take it
 done:
     RTS                               ; return to caller
 .endproc
@@ -734,21 +734,21 @@ none:
 .endproc
 
 .proc TryHandToRefinery
-;     LDA item_tx                       ; the cell in front of the item
-;     LDX item_ty                       ; ...
-;     JSR FindRefinery                  ; X = the refinery's slot
-;     BCC none                          ; no refinery there
-;     LDY item_cur                      ; Y = the item
-;     LDA item_type,Y                   ; A = its item id
-;     JSR TakeRefineryInput             ; the refinery handles the incoming item
-;     BCC waits                         ; refused: the item waits on the belt
-;     LDX item_cur                      ; X = the item
-;     JSR RemoveItem                      ; make its sprite disappear and free the slot
-; waits:
-;     SEC                               ; carry set = a refinery is in front of the item
-;     RTS                               ; return to caller
-; none:
-;     CLC                               ; carry clear = no refinery there
+    LDA item_tx                       ; the cell in front of the item
+    LDX item_ty                       ; ...
+    JSR FindRefinery                  ; X = the refinery's slot
+    BCC none                          ; no refinery there
+    LDY item_cur                      ; Y = the item
+    LDA item_type,Y                   ; A = its item id
+    JSR TakeRefineryInput             ; the refinery handles the incoming item
+    BCC waits                         ; refused: the item waits on the belt
+    LDX item_cur                      ; X = the item
+    JSR RemoveItem                      ; make its sprite disappear and free the slot
+waits:
+    SEC                               ; carry set = a refinery is in front of the item
+    RTS                               ; return to caller
+none:
+    CLC                               ; carry clear = no refinery there
     RTS                               ; return to caller
 .endproc
 
