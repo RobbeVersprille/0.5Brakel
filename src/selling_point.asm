@@ -155,7 +155,7 @@ selling_point_state: .res MAX_SELLING_POINTS
         LDA selling_point_tile_y
         STA selling_point_y, X          ; save y position
         LDA selling_point_dir
-        AND #FACTORY_DIRECTION_MASK
+        AND #BUILDING_DIRECTION_MASK
         ORA #IS_PLACED
         STA selling_point_state, X      ; save the state (direction and is_placed)
         CLC                             ; clear the carry (placed)
@@ -170,7 +170,7 @@ selling_point_state: .res MAX_SELLING_POINTS
     LDA selling_point_dir           ; load direction
     CLC                             ; clear carry before adding
     ADC #$01                        ; next direction
-    AND #FACTORY_DIRECTION_MASK             ; wrap 3 -> 0
+    AND #BUILDING_DIRECTION_MASK             ; wrap 3 -> 0
     STA selling_point_dir           ; save new direction
 
     RTS

@@ -138,7 +138,7 @@ MAX_ITEMS = 32                  ; item slots in conveyors.asm (6 bytes of RAM ea
 MAX_FACTORIES = 16              ;Set a limit for the number of factories in the game
 FACTORY_QUEUE_ENTRIES = 10      ; tiles in a factory (2x3 or 3x2): queue entries one placement needs
 MAX_INVENTORY = 15             ;Limit of 1 resource that a factory can hold
-FACTORY_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
+BUILDING_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
 
 ;; ==============================================
 ;;  REFINERY CONSTANTS
@@ -150,7 +150,7 @@ MAX_REFINERIES = 32 ; Maximum number of refineries allowed
 ;;  SELLING POINTS CONSTANTS
 ;; ==============================================
 
-MAX_SELLING_POINTS = MAX_REFINERIES + MAX_FACTORIES
+MAX_SELLING_POINTS = 24
 
 ;; ==============================================
 ;;  RESET CONSTANTS
