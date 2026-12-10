@@ -181,7 +181,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STA factory_out_item              ; Save the output item ID
 
     LDA factory_state, X              ; state of this factory
-    AND #FACTORY_DIRECTION_MASK       ; bits 0-1 = its direction
+    AND #BUILDING_DIRECTION_MASK       ; bits 0-1 = its direction
     TAY                               ; Y = index in the step tables
 
     LDA factory_x, X                  ; x of the refinery
@@ -272,7 +272,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STX factory_draw_hi              ; Save the high byte
 
     LDA factory_dir
-    AND #FACTORY_DIRECTION_MASK
+    AND #BUILDING_DIRECTION_MASK
 
     CMP #ROT_0                   ; Is the factory at 0 degrees?
     BEQ drawRotation0            ; Draw normal orientation
@@ -662,7 +662,7 @@ refused:
     LDA factory_dir                  ; load current direction
     CLC                               ; clear carry before adding
     ADC #$01                          ; next direction  
-    AND #FACTORY_DIRECTION_MASK       ; wrap 3 -> 0
+    AND #BUILDING_DIRECTION_MASK       ; wrap 3 -> 0
     STA factory_dir                  ; save new direction
 .endproc                     ; End subroutine
 
@@ -760,7 +760,7 @@ skipFactory:
     STX factory_draw_hi              ; Save the high byte
 
     LDA factory_dir
-    AND #FACTORY_DIRECTION_MASK
+    AND #BUILDING_DIRECTION_MASK
 
     CMP #ROT_0                   ; Is the factory at 0 degrees?
     BEQ drawRotation0            ; Draw normal orientation
