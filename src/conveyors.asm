@@ -19,7 +19,8 @@
 ;   RemoveConveyor - IN: A = x (tile column), X = y (tile row)
 ;                    OUT: carry clear = removed, carry set = there was no conveyor there (or the
 ;                    PPU queue was full: nothing changed)
-;                    Removes the entry from conveyor_list
+;                    Removes the entry from conveyor_list, queues the empty tile and removes the
+;                    items that were on that belt or on their way to it.
 ;   SpawnItem      - IN: A = x (tile column), X = y (tile row) of the conveyor to put the item on,
 ;                    Y = item id (ITEM_WOOD .. ITEM_FOOD from constants.asm)
 ;                    OUT: carry clear = the item is on the belt and will travel along it,
@@ -55,7 +56,7 @@
 ;     cell in the direction of its belt) before it slides on:
 ;       * a conveyor no other item holds         -> the item reserves it and slides there
 ;       * a conveyor another item holds          -> the item waits (a queue forms behind a blocked item)
-;       * a factory / refinery / selling point   -> the item is pushed into it, see ITEM_BUILDING_HOOKS
+;       * a factory / refinery / selling point   -> the item is pushed into it, see TryHandItemToBuilding
 ;       * nothing                                -> the item waits at the end of the belt
 ;     'An item is on this belt' is bit 7 of byte 3 of the conveyor's entry in conveyor_list. An item
 ;     holds the cell it is on and, while it slides, the cell it slides to as well; it releases the
@@ -86,6 +87,10 @@
 .import PaletteData                   ; palette bytes from chr.asm
 .import oam_copy                      ; sprite buffer from oam.asm (sent to the PPU by TransferOamData)
 .import QueueTileWrite                ; queues a PPU write for the NMI, from ppuqueue.asm
+
+.import FindFactory, TakeFactoryInput ; factory.asm
+;.import FindRefinery, TakeRefineryInput ; refinery.asm
+;.import FindSellingPoint, TakeSellingPointInput ; the selling point (collection) module
 
 .export PlaceConveyor                 ; make visible to other files
 .export RotateConveyor                ; make visible to other files
@@ -148,6 +153,17 @@ ITEM_OAM_BYTES = ITEM_OAM_SLOTS * OAM_SLOT_SIZE          ; the same in bytes
 CONVEYOR_DEBUG_SPAWN = 1
 CONVEYOR_DEBUG_STEPS = 16
 
+.assert (MAX_ITEMS + ITEMS_PER_FRAME - 1) / ITEMS_PER_FRAME <= CONVEYOR_STEP_FRAMES, error, "every item must get a turn within one animation step: raise ITEMS_PER_FRAME"
+.assert OAM_ITEMS_START + ITEM_OAM_BYTES <= 256, error, "the item sprites do not fit in oam_copy"
+.assert (MAX_ITEMS .mod 2) = 0, error, "BuildItemSprites walks the even and the odd slots separately: MAX_ITEMS must be even"
+.assert ITEM_WOOD = 0, error, "ItemTiles is indexed with the item id"
+.assert ITEM_STONE = 1, error, "ItemTiles is indexed with the item id"
+.assert ITEM_WHEAT = 2, error, "ItemTiles is indexed with the item id"
+.assert ITEM_POTION = 3, error, "ItemTiles is indexed with the item id"
+.assert ITEM_PLANK = 4, error, "ItemTiles is indexed with the item id"
+.assert ITEM_SAND = 5, error, "ItemTiles is indexed with the item id"
+.assert ITEM_FOOD = 6, error, "ItemTiles is indexed with the item id"
+
 .segment "ZEROPAGE"                   ; variables private to this file
     conveyor_x: .res 1                ; tile column of the conveyor that PlaceConveyor / RemoveConveyor is working on
     conveyor_y: .res 1                ; tile row of that conveyor
@@ -161,6 +177,7 @@ CONVEYOR_DEBUG_STEPS = 16
     conveyor_timer: .res 1            ; video frames left until the next animation step
     conveyor_stepping: .res 1         ; UpdateConveyor: 1 in a frame in which the animation steps
     item_cur: .res 1                  ; the item that is being worked on (the subroutines below change X)
+    item_scan: .res 1                 ; CheckItemsOnRemoval: loop counter
     item_cx: .res 1                   ; ItemCells: tile column of the cell the item is on (or came from)
     item_cy: .res 1                   ; ItemCells: tile row of that cell
     item_tx: .res 1                   ; ItemCells: tile column of the cell in front of the item
@@ -326,6 +343,7 @@ refused:
     LDA conveyor_list + CONVEYOR_ENTRY_DIR,Y ; direction of the last entry
     STA conveyor_list + CONVEYOR_ENTRY_DIR,X ; into the hole
 removed:
+    JSR CheckItemsOnRemoval                   ; items on that belt, or on their way to it, disappear with it
     CLC                               ; carry clear = removed
     RTS                               ; return to caller
 notFound:
@@ -488,6 +506,48 @@ done:
 .endproc
 
 ;---------------------------------------------------------------------
+; RemoveItem - take an item out of the game: every belt cell it held is free again and the slot can
+; be used for a new item. Its sprite disappears (BuildItemSprites only draws items that are in use).
+; Used when a building has taken the item, and when its belt is removed.
+; IN: X = item index (of an item that is in use). Changes A, X and Y.
+;---------------------------------------------------------------------
+.proc RemoveItem
+    STX item_cur                      ; keep the item
+    JSR ItemCells                     ; the cells around it
+    LDA item_cx                       ; the cell it is on (or sliding away from)
+    LDX item_cy                       ; ...
+    JSR ReleaseCell                   ; free it
+    LDX item_cur                      ; X = the item again
+    LDA item_ndir,X                   ; has it reserved the belt in front of it?
+    CMP #ITEM_NO_NEXT                 ; ...
+    BEQ checkPrev                     ; no
+    LDA item_tx                       ; yes: free that one too
+    LDX item_ty                       ; ...
+    JSR ReleaseCell                   ; ...
+    LDX item_cur                      ; X = the item again
+checkPrev:
+    LDA item_from,X                   ; has it released the cell it came from?
+    CMP #ITEM_NO_NEXT                 ; ...
+    BEQ freeSlot                      ; yes
+    JSR ItemPrevCell                  ; no: that cell is held by this item as well
+    LDA item_px                       ; ...
+    LDX item_py                       ; ...
+    JSR ReleaseCell                   ; free it
+    LDX item_cur                      ; X = the item again
+freeSlot:
+    LDA #ITEM_FREE                    ; the slot is unused from now on
+    STA item_type,X                   ; ...
+    LDA #ITEM_NO_NEXT                 ; forget the reservation and the release
+    STA item_ndir,X                   ; ...
+    STA item_from,X                   ; ...
+    LDA #$00                          ; and the progress
+    STA item_prog,X                   ; ...
+    DEC item_count                    ; one item less
+
+    RTS                               ; return to caller
+.endproc
+
+;---------------------------------------------------------------------
 ; SpawnItem - put a new item in the middle of a conveyor (see the list at the top of the file)
 ; IN: A = x, X = y (tile of the conveyor), Y = item id
 ; OUT: carry clear = spawned, carry set = refused
@@ -578,7 +638,7 @@ slide:
     LDA item_prog,X                   ; has it slid a whole cell?
     CMP #ITEM_CELL_SIZE               ; ...
     BNE nextItem                      ; no: keep sliding next step
-    
+
     LDA item_dir,X                    ; arrived in the center of the next cell: remember which way it came,
     STA item_from,X                   ; so ItemDecide releases the cell behind it
     LDA item_ndir,X                   ; and turn onto the belt it is on now
@@ -587,7 +647,7 @@ slide:
     STA item_ndir,X                   ; ...
     LDA #$00                          ; centered on its new cell
     STA item_prog,X                   ; ...
-    
+
 nextItem:
     INX                               ; next item
     CPX #MAX_ITEMS                    ; all items done?
@@ -650,7 +710,7 @@ done:
 ;                  A building that covers more than one tile (a factory) must answer for every tile it covers.
 ;   TakeXInput     IN: A = item id, X = slot      OUT: carry set = taken (it is in the building now),
 ;                                                       carry clear = refused (full / not wanted): the item waits
-;                  The building must not touch OAM: when it takes the item, FreeItem makes the sprite disappear.
+;                  The building must not touch OAM: when it takes the item, RemoveItem makes the sprite disappear.
 ; Each type is its own proc, because ca65 wants the .if on file level and not inside a proc.
 ;---------------------------------------------------------------------
 .proc TryHandItemToBuilding
@@ -675,7 +735,7 @@ done:
     JSR TakeFactoryInput              ; the factory handles the incoming item
     BCC waits                         ; refused: the item waits on the belt
     LDX item_cur                      ; X = the item
-    JSR FreeItem                      ; make its sprite disappear and free the slot
+    JSR RemoveItem                      ; make its sprite disappear and free the slot
 waits:
     SEC                               ; carry set = a factory is in front of the item
     RTS                               ; return to caller
@@ -694,7 +754,7 @@ none:
 ;     JSR TakeRefineryInput             ; the refinery handles the incoming item
 ;     BCC waits                         ; refused: the item waits on the belt
 ;     LDX item_cur                      ; X = the item
-;     JSR FreeItem                      ; make its sprite disappear and free the slot
+;     JSR RemoveItem                      ; make its sprite disappear and free the slot
 ; waits:
 ;     SEC                               ; carry set = a refinery is in front of the item
 ;     RTS                               ; return to caller
@@ -713,7 +773,7 @@ none:
 ;     JSR TakeSellingPointInput         ; the selling point handles the incoming item (sells it)
 ;     BCC waits                         ; refused: the item waits on the belt
 ;     LDX item_cur                      ; X = the item
-;     JSR FreeItem                      ; make its sprite disappear and free the slot
+;     JSR RemoveItem                      ; make its sprite disappear and free the slot
 ; waits:
 ;     SEC                               ; carry set = a selling point is in front of the item
 ;     RTS                               ; return to caller
@@ -750,6 +810,61 @@ nextItem:
 counted:
     DEC item_budget                   ; one item looked at
     BNE decideLoop                    ; more to look at in this frame
+
+    RTS                               ; return to caller
+.endproc
+
+;---------------------------------------------------------------------
+; CheckItemsOnRemoval - a conveyor was removed: remove the items that were on it (or sliding away from it)
+; and the items that were sliding towards it. An item that only still had to release the removed
+; cell stays: there is nothing left to release. conveyor_x / conveyor_y = the tile of the removed conveyor.
+;---------------------------------------------------------------------
+.proc CheckItemsOnRemoval
+    LDX #$00                          ; X = item index
+dropLoop:
+    STX item_scan                     ; keep the loop counter (RemoveItem changes X)
+    LDA item_type,X                   ; is this slot in use?
+    CMP #ITEM_FREE                    ; ...
+    BEQ nextItem                      ; no: skip it
+    JSR ItemCells                     ; its cell and the cell in front of it
+    LDA item_cx                       ; is it on (or sliding away from) the removed belt?
+    CMP conveyor_x                    ; ...
+    BNE notOnIt                       ; no
+    LDA item_cy                       ; ...
+    CMP conveyor_y                    ; ...
+    BEQ dropIt                        ; yes: it goes
+notOnIt:
+    LDA item_ndir,X                   ; has it reserved the belt in front of it?
+    CMP #ITEM_NO_NEXT                 ; ...
+    BEQ checkPrev                     ; no
+    LDA item_tx                       ; is the belt it reserved the removed one?
+    CMP conveyor_x                    ; ...
+    BNE checkPrev                     ; no
+    LDA item_ty                       ; ...
+    CMP conveyor_y                    ; ...
+    BEQ dropIt                        ; yes: it goes
+checkPrev:
+    LDA item_from,X                   ; does it still have to release the cell it came from?
+    CMP #ITEM_NO_NEXT                 ; ...
+    BEQ nextItem                      ; no
+    JSR ItemPrevCell                  ; is that the removed belt?
+    LDA item_px                       ; ...
+    CMP conveyor_x                    ; ...
+    BNE nextItem                      ; no
+    LDA item_py                       ; ...
+    CMP conveyor_y                    ; ...
+    BNE nextItem                      ; no
+    LDX item_scan                     ; yes: the belt is gone, there is nothing left to release
+    LDA #ITEM_NO_NEXT                 ; ...
+    STA item_from,X                   ; ...
+    JMP nextItem                      ; the item itself stays
+dropIt:
+    JSR RemoveItem                      ; X = the item
+nextItem:
+    LDX item_scan                     ; X = the item again
+    INX                               ; next item
+    CPX #MAX_ITEMS                    ; all items done?
+    BNE dropLoop                      ; no: continue
 
     RTS                               ; return to caller
 .endproc
