@@ -115,6 +115,8 @@ RESOURCE_MAX_Y = (HUD_POS_Y-1)/2
 
 RESOURCE_MIN_X = $00
 RESOURCE_MAX_X = SCREEN_WIDTH / 2
+
+
 ;; ==============================================
 ;;  CONVEYOR CONSTANTS
 ;; ==============================================

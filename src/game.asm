@@ -754,11 +754,11 @@ startGame:
 
         LDA #CLOSE_POPUP
         JSR SetupPopupScreen
-        JSR PlaceResourceNodes
 
 
         LDA #SFX_BUTTON_UNPRESSED   ; Load the SFX index
         JSR play_sfx                ; Uses A to know witch SFX to play
+
         JMP endPaused               ; Jump to the and of the toggle logic
 
     backToStartLogic: 

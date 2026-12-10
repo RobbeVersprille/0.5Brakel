@@ -70,20 +70,20 @@ PaletteData:
     ; add every non-animated tile here (grass, font, UI, buildings)
     .byte $E7,$81,$81,$00,$00,$81,$81,$E7,$00,$00,$00,$00,$00,$00,$00,$00 ; Cursor sprite
     
-    .byte $00,$00,$00,$07,$0F,$1F,$0F,$17,$FF,$FF,$F8,$F7,$EC,$DB,$CC,$D7 ; Tree trunk meta tile (top left)
-    .byte $18,$1F,$1F,$1F,$1F,$3F,$3F,$7F,$D8,$D8,$D8,$D8,$D8,$B8,$B0,$70 ; Tree trunk meta tile (bottom left)
-    .byte $00,$00,$00,$E0,$F0,$F8,$F0,$E8,$FF,$FF,$1F,$EF,$37,$DB,$33,$EB ; Tree trunk meta tile (top right)
-    .byte $18,$F8,$F8,$FC,$FC,$FC,$FE,$FE,$1B,$1B,$1B,$1D,$0D,$0D,$06,$06 ; Tree trunk meta tile (bottom right)
+    .byte $00,$00,$00,$07,$0F,$1F,$1F,$1F,$00,$00,$00,$07,$0C,$1B,$0C,$17 ; Tree trunk meta tile (top left)
+    .byte $1F,$18,$18,$18,$18,$38,$30,$70,$18,$1F,$1F,$1F,$1F,$3F,$3F,$7F ; Tree trunk meta tile (bottom left)
+    .byte $00,$00,$00,$E0,$F0,$F8,$F8,$F8,$00,$00,$00,$E0,$30,$D8,$30,$E8 ; Tree trunk meta tile (top right)
+    .byte $F8,$18,$18,$1C,$0C,$0C,$06,$06,$18,$F8,$F8,$FC,$FC,$FC,$FE,$FE ; Tree trunk meta tile (bottom right)
 
-    .byte $00,$01,$0B,$2B,$2F,$2F,$37,$37,$FF,$FF,$F5,$F5,$F5,$FD,$FD,$FD ; Wheat Field meta tile (top left) 
-    .byte $3F,$3F,$2F,$2F,$3D,$3D,$00,$00,$FD,$DD,$D9,$D9,$DB,$DB,$FF,$FF ; Wheat Field meta tile (bottom left) 
-    .byte $00,$00,$30,$74,$74,$F8,$DC,$DC,$FF,$FF,$EF,$EF,$EF,$EF,$EB,$EB ; Wheat Field meta tile (top right) 
-    .byte $EC,$EC,$E8,$F8,$FC,$88,$00,$00,$7B,$7B,$77,$77,$33,$7F,$FF,$FF ; Wheat Field meta tile (bottom right)  
+    .byte $00,$01,$0B,$2B,$2F,$2F,$37,$37,$00,$01,$01,$25,$25,$3D,$3D,$3D ; Wheat Field meta tile (top left)
+    .byte $3F,$3F,$2F,$2F,$3D,$3D,$00,$00,$3D,$1D,$19,$19,$1B,$1B,$00,$00 ; Wheat Field meta tile (bottom left)
+    .byte $00,$00,$30,$74,$74,$F8,$DC,$DC,$00,$00,$20,$64,$64,$EC,$E8,$E8 ; Wheat Field meta tile (top right)
+    .byte $EC,$EC,$E8,$F8,$FC,$88,$00,$00,$78,$78,$74,$74,$30,$7C,$00,$00 ; Wheat Field meta tile (bottom right)
 
-    .byte $00,$00,$18,$19,$3D,$3D,$39,$06,$FF,$E7,$C2,$D1,$B1,$B9,$B9,$C0 ; Rocks meta tile (top left) 
-    .byte $0F,$1F,$1F,$1F,$1F,$00,$00,$00,$EE,$DF,$D7,$DB,$DF,$E0,$FF,$FF ; Rocks meta tile (bottom left) 
-    .byte $00,$00,$E0,$F8,$F8,$F8,$F8,$F8,$FF,$1F,$07,$C3,$B3,$F3,$F3,$F3 ; Rocks meta tile (top right) 
-    .byte $60,$98,$B8,$30,$00,$00,$00,$00,$67,$03,$33,$37,$4F,$FF,$FF,$FF ; Rocks meta tile (bottom right) 
+    .byte $00,$00,$18,$19,$3D,$3D,$39,$06,$00,$00,$00,$11,$31,$39,$39,$00 ; Rocks meta tile (top left)
+    .byte $0F,$1F,$1F,$1F,$1F,$00,$00,$00,$0E,$1F,$17,$1B,$1F,$00,$00,$00 ; Rocks meta tile (bottom left)
+    .byte $00,$00,$E0,$F8,$F8,$F8,$F8,$F8,$00,$00,$00,$C0,$B0,$F0,$F0,$F0 ; Rocks meta tile (top right)
+    .byte $60,$98,$B8,$30,$00,$00,$00,$00,$60,$00,$30,$30,$00,$00,$00,$00 ; Rocks meta tile (bottom right)
 
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
     .res 16*5, $00 ; padding: 17 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
