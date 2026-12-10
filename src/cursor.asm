@@ -251,6 +251,9 @@ endMoveInWorld:
         CMP #COLLECTION_STATE
         BEQ SetSpriteAsCollection
         
+        CMP #WORKER_STATE
+        BEQ SetSpriteAsWorker
+
         CMP #DESTROY_STATE
         BEQ SetSpriteAsDeleting
 
@@ -282,6 +285,10 @@ endMoveInWorld:
             JMP endBuildModes
         SetSpriteAsCollection:      ; Set Sprite as collection
             LDA #PLACEHOLDER_TILE
+            STA oam_copy, X
+            JMP endBuildModes
+        SetSpriteAsWorker:          ; Set Sprite as worker
+            LDA #WORKER_TILE
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsDeleting:            ; Set Sprite as area select
