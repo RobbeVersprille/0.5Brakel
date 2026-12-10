@@ -37,13 +37,15 @@ current_worker_y:           .res 1  ; y pos of worker to handle
 current_worker_deposit:     .res 1  ; index of deposit
 current_worker_brain:       .res 1  ; worker flags and index of resource
     RESOURCE_MASK   = %00000011
-    HAS_RESOURCE    = %00100000
     FLIP_SPRITE     = %01000000 ; must be bit 6 as this corresponds to flip horizontally in OAM
-    UPDATE_WORKER   = %10000000
+    HAS_RESOURCE    = %10000000
 
-render_offset:  .res 1
 destination_x:  .res 1
 destination_y:  .res 1
+render_offset:  .res 1
+worker_tick:    .res 1  ; internal timer for syncronizing worker behavior
+    UPDATE_WORKERS  = %00000001 ; every odd frame, update all workers
+    CONSUME_FOOD    = %00100000 ; after 64 frames, every worker should consume food
 
 .segment "CODE"
 
@@ -219,16 +221,41 @@ end:
 .endproc
 
 .proc UpdateWorkers
+    ;; check if the workers need to consume food this frame
+    LDA worker_tick
+    AND #CONSUME_FOOD
+    BEQ checkUpdate
+
+    ;; reset the tick timer after consuming food
+    LDA #$00
+    STA worker_tick
+
+    ;; since timer got reset to 0, skip ticking the timer
+    JMP FillOAM
+
+    ;; check if the workers need to update this frame
+checkUpdate:
+    LDA worker_tick
+    AND #UPDATE_WORKERS
+    BNE setupUpdate
+
+    JMP nextTick
+
+setupUpdate:
     LDX #$00    ; load worker index to use as index
 
 updateWorker:
     CPX workers_size
-    BEQ updateOAM
+    BEQ nextTick
 
     JSR UpdateSingleWorker
 
     INX
     JMP updateWorker
+
+nextTick:
+    ;; tick count gets automatically reset when consume food bit is set
+    INC worker_tick ; increment tick of worker
 
 updateOAM:
     JMP FillOAM
@@ -238,27 +265,6 @@ end:
 .endproc
 
 .proc UpdateSingleWorker
-    LDA workers_brain, X    ; load worker brain in Y
-    STA current_worker_brain
-    TAY
-    AND #UPDATE_WORKER
-    BNE disableUpdateFlag
-
-    enableUpdateFlag:
-        TYA
-        ORA #UPDATE_WORKER      ; disable update worker flag for next frame
-        TAY
-        STA workers_brain, X
-
-        JMP end
-
-    disableUpdateFlag:
-        TYA
-        AND #(UPDATE_WORKER ^ $FF)
-        TAY
-        STA current_worker_brain
-
-SetupUpdate:
     ;; setup worker components
     LDA workers_x, X
     STA current_worker_x
@@ -267,7 +273,8 @@ SetupUpdate:
     LDA workers_deposit, X
     STA current_worker_deposit
 
-    TYA                     ; load worker brain from Y into A
+checkResource:
+    LDA workers_brain, X
     AND #HAS_RESOURCE       ; check if the worker has a resource
     BEQ getResourcePosition ; if so, move to deposit
 
