@@ -2,7 +2,7 @@
 .include "constants.asm"
 .include "macros.asm"
 
-.export LoadPalette
+.export LoadPalette, HandleGameOver
 
 .import InitConveyor, UpdateConveyor, DrawConveyor 
 .import FindConveyor                  ; is there a conveyor on this tile? (A = x, X = y)  CPU only, use it in the input
@@ -20,11 +20,13 @@
 .import RemoveFactory                  ; remove a factory (A = x, X = y), its tile is queued for the NMI   CALL FROM THE MAIN LOOP
 
 .import InitRefinery
+.import UpdateDeposit
+.import PlaceDeposit, RotateDeposit, RemoveDeposit, FindDeposit
 .import PlaceRefinery
 .import RotateRefinery
 .import RemoveRefinery
 .importzp refinery_dir
-.import FindRefinery
+.import FindRefinery, FillOAM, UpdateWorkers
 
 .import InitSellingPoint
 .import PlaceSellingPoint
@@ -46,6 +48,9 @@
 .import ResetGame, StartGame
 .import DisableRendering, EnableRendering, ppu_mask_copy, reset_flags
 .import DisableNMI, EnableNMI, ppu_ctrl_copy
+
+.import current_worker_x, current_worker_y, current_worker_deposit, current_worker_brain
+.import AddWorker
 
 ;; ------------------
 ;; | BUTTON IMPORTS |
@@ -295,6 +300,7 @@ updateGameplay:
     JSR HandleHUD                  ; Handels the Update/logic of HUD
     JSR HandleCostDisplay       ; Handles the displaying of the cost indicator
 
+    JSR UpdateWorkers
     ; TODO: implement these  
     ; JSR PlaceWorker
     ; JSR HandleDestroy
@@ -302,6 +308,7 @@ updateGameplay:
 lateUpdate:
     JSR UpdateConveyor               ; once per frame
     JSR UpdateFactory
+    JSR UpdateDeposit
 
 end:                               ; END of MAIN
     RTS
@@ -524,8 +531,13 @@ attributeLoop:
 
     CheckCollection:     
     CMP #COLLECTION_STATE           ; Check if this item is selected 
-    BNE endBuild                    ; no: check next item
+    BNE CheckWorker                 ; no: check next item
     JMP HandleCollectionBuild       ; Handle the build logic for this item
+
+    CheckWorker:
+    CMP #WORKER_STATE               ; Check if this item is selected 
+    BNE endBuild                    ; no: check next item
+    JMP HandleWorkerAssignment      ; Handle the build logic for this item
 
     endBuild:
         RTS                         ; Return
@@ -583,11 +595,25 @@ nextTile:
 
     LDA del_x                       ; Load the X pos of delete tile
     LDX del_y                       ; Load the Y pos of the delete tile
+    JSR FindDeposit                 ; Check if tile is a deposit
+    BCS hitDeposit                  ; Deposit found: remove it
+
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
     JSR FindSellingPoint            ; Check if tile is a selling point
     BCS hitSellingPoint             ; Selling point found go delete it
 
     JSR AdvanceDeleteTile           ; Go to next tile
     JMP nextTile                    ; Jump back to top because nothing got deleted
+
+    finished:
+    LDA flags                       ; load the flags
+    AND #(DELETING_FLAG ^ $FF)      ; disable deleting flag
+    AND #(IS_BUILDING_FLAG ^ $FF)   ; Disable the is building flag
+    AND #(BUILD_MENU_FLAG ^ $FF)    ; Disable the build menu    
+    STA flags                       ; Store the new flags
+    JSR ResetCursorAdons            ; reset the OAM_COPY corner tiles
+    JMP InitDeleteArea              ; Use init as a reset
 
 hitConveyor:
     LDA del_x                       ; Load the X pos of delete tile
@@ -606,29 +632,26 @@ hitFactory:
 hitRefinery:
     LDA del_x                       ; Load the X pos of delete tile
     LDX del_y                       ; Load the Y pos of the delete tile
-    JSR RemoveRefinery                ; carry clear = removed
+    JSR RemoveRefinery              ; carry clear = removed
     BCS retry                       ; PPU queue full: same tile again next frame
     JMP removed
 
+hitDeposit:
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
+    JSR RemoveDeposit               ; carry clear = removed
+    BCS retry                       ; PPU queue full: same tile again next frame
+    JMP removed                     ; go to removed
 hitSellingPoint:
     LDA del_x                       ; x position of delete tile
     LDX del_y                       ; y position of delete tile
     JSR RemoveSellingPoint          ; carry clear = removed
     BCS retry                       ; PPU queue full: same tile again next frame 
-
 removed:
     JSR AdvanceDeleteTile           ; Somethng got removed advance to the next tile
 retry:
     RTS                             ; Return
 
-finished:
-    LDA flags                       ; load the flags
-    AND #(DELETING_FLAG ^ $FF)      ; disable deleting flag
-    AND #(IS_BUILDING_FLAG ^ $FF)   ; Disable the is building flag
-    AND #(BUILD_MENU_FLAG ^ $FF)    ; Disable the build menu    
-    STA flags                       ; Store the new flags
-    JSR ResetCursorAdons            ; reset the OAM_COPY corner tiles
-    JMP InitDeleteArea              ; Use init as a reset
 .endproc
 
 .proc InitDeleteArea                ; Set the tile to delete in the top left corner
@@ -818,6 +841,21 @@ startGame:
         RTS
 .endproc
 
+.proc HandleGameOver
+    LDA flags
+    ORA #PAUSED_FLAG
+    STA flags
+
+    ;; disable rendering for 1 frame
+    JSR DisableRendering
+    LDA nmi_flag
+    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
+    STA nmi_flag
+
+    LDA #SHOW_GAMEOVER_SCREEN
+    JMP SetupPopupScreen
+.endproc
+
 ;*********************************************************
 ; Play a sound effect
 ; a = sound effect to play
@@ -951,6 +989,7 @@ startGame:
     JMP EndRotate                ; other modes: nothing to rotate
 
     RotDeposit:                   ; Rotate logic for Deposit
+        JSR RotateDeposit
         JMP EndRotate
     RotConveyor:                  ; Rotate logic for conveyors
         JSR RotateConveyor
@@ -991,6 +1030,11 @@ startGame:
     JSR FindRefinery                ; is there already a refinery on this tile?
     BCS failed                        ; yes: can not build here
 
+    LDA temp                        ; the tile column under the cursor
+    LDX temp+1                      ; the tile row under the cursor
+    JSR FindDeposit                 ; is there already a deposit on this tile?
+    BCS failed                      ; yes: can not build here
+
     LDA temp                    ; the tile column under the cursor
     LDX temp+1                      ; the tile row under the cursor
     JSR FindResourceNode            ; is there a resource node on this tile?
@@ -1009,15 +1053,20 @@ startGame:
         RTS                         ; Retun
 .endproc
 
-.proc HandleDepositBuild            ;TODO: add the build logic of deposit here 
-    LDA cursor_x
-    LDX cursor_y
+.proc HandleDepositBuild            ; place a deposit on the selected tile
+    LDA cursor_x                    ; load the tile column under the cursor
+    LDX cursor_y                    ; load the tile row under the cursor
     JSR CheckCollision              ; Check for colisions
     BCS done                        ; check failed
 
+    LDA cursor_x                    ; load deposit x coordinate
+    LDX cursor_y                    ; load deposit y coordinate
+    JSR PlaceDeposit                ; place the deposit and queue its tile graphic
+    BCS done                        ; no free deposit slot or PPU queue full
+    JSR SubCostFromMoney            ; only charge after placement succeeded
 
-    done:
-        RTS                         ; Return
+done:
+    RTS                             ; return to caller
 .endproc
 
 .proc HandleConveyorBuild           ; MAIN LOOP: builds a conveyor on the cursor tile when the build button was pressed
@@ -1109,6 +1158,21 @@ done:
     ; Byte 0 deposit index
     ; Byte 1 tile index (current position)
     ; Byte 2 resource index (destination position)
+
+    LDA cursor_x
+    JSR TileXToPixelX
+    STA current_worker_x
+    
+    LDA cursor_y
+    JSR TileXToPixelX
+    STA current_worker_y
+
+    LDA #$00
+    STA current_worker_deposit
+    STA current_worker_brain
+
+    JSR AddWorker
+
     end:
         RTS                         ; Return
 .endproc

@@ -84,6 +84,7 @@ PPU_QUEUE_ENTRY_SIZE = 3              ; bytes per entry
 
 OAM_SLOT_SIZE = 4                                ; bytes per sprite: y, tile, attributes, x
 OAM_CURSOR = $00                                 ; sprite 0: the cursor (lowest index = drawn in front of the others)
+OAM_WORKERS_START = $20
 OAM_CORNER1 = OAM_CURSOR + OAM_SLOT_SIZE * 1    ; sprite 1 holds the first corner
 
 
@@ -135,7 +136,7 @@ MAX_ITEMS = 32                  ; item slots in conveyors.asm (6 bytes of RAM ea
 ;;  FACTORY CONSTANTS
 ;; ==============================================
 
-MAX_FACTORIES = 16              ;Set a limit for the number of factories in the game
+MAX_FACTORIES = 4              ;Set a limit for the number of factories in the game
 FACTORY_QUEUE_ENTRIES = 10      ; tiles in a factory (2x3 or 3x2): queue entries one placement needs
 MAX_INVENTORY = 15             ;Limit of 1 resource that a factory can hold
 BUILDING_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
@@ -144,13 +145,27 @@ BUILDING_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wr
 ;;  REFINERY CONSTANTS
 ;; ==============================================
 
-MAX_REFINERIES = 32 ; Maximum number of refineries allowed
+MAX_REFINERIES = 12 ; Maximum number of refineries allowed
+
+;; ==============================================
+;;  DEPOSIT CONSTANTS
+;; ==============================================
+
+MAX_DEPOSITS = 16 ; Maximum number of deposits allowed
+DEPOSIT_QUEUE_SIZE = 8 ; FIFO capacity per deposit (kept small for NES RAM limits)
+DEPOSIT_QUEUE_MASK = DEPOSIT_QUEUE_SIZE - 1 ; mask used to wrap the circular queue
 
 ;; ==============================================
 ;;  SELLING POINTS CONSTANTS
 ;; ==============================================
 
-MAX_SELLING_POINTS = 24
+MAX_SELLING_POINTS = 8
+
+;; ==============================================
+;;  RESET CONSTANTS
+;; ==============================================
+
+MAX_WORKERS = 16
 
 ;; ==============================================
 ;;  RESET CONSTANTS
@@ -309,12 +324,15 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     REFINERY_TILE_LEFT
     REFINERY_TILE_UP
 
-    SELLING_POINT_TILE_RIGHT
+    DEPOSIT_TILE_RIGHT   
+    DEPOSIT_TILE_DOWN
+    DEPOSIT_TILE_LEFT
+    DEPOSIT_TILE_UP
+
+    SELLING_POINT_TILE_RIGHT   
     SELLING_POINT_TILE_DOWN
     SELLING_POINT_TILE_LEFT
     SELLING_POINT_TILE_UP
-
-    CURSOR_TILE
 
     TREE_TRUNK_TOP_LEFT    
     TREE_TRUNK_BOTTOM_LEFT
@@ -331,12 +349,11 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     ROCK_TOP_RIGHT
     ROCK_BOTTOM_RIGHT   
 
-    AREA_SELECT_CURSOR_TILE = $1C
-    AREA_CORNER_TOP
-    TILE_ID_19
-    TILE_ID_20
-
     EMPTY_HUD_TILE = $20 ; also part of the font DONT MOVE!!! pinned: EMPTY_HUD_TILE must be $20 (ASCII space)
+
+    CURSOR_TILE
+    AREA_SELECT_CURSOR_TILE
+    AREA_CORNER_TOP
 
     FONT_TILE_PROCENT = $25
 

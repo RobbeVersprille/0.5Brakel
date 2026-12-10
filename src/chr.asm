@@ -68,8 +68,6 @@ PaletteData:
 
 .macro StaticTiles                    ; tiles that never animate 
     ; add every non-animated tile here (grass, font, UI, buildings)
-    .byte $E7,$81,$81,$00,$00,$81,$81,$E7,$00,$00,$00,$00,$00,$00,$00,$00 ; Cursor sprite
-    
     .byte $07,$0F,$1C,$3B,$3C,$3F,$3F,$38,$07,$08,$13,$24,$33,$28,$27,$27 ; Tree trunk meta tile (top left)
     .byte $38,$38,$38,$78,$70,$70,$FC,$63,$27,$27,$27,$47,$4F,$4F,$9F,$63 ; Tree trunk meta tile (bottom left)
     .byte $E0,$F0,$38,$DC,$3C,$FC,$FC,$1C,$E0,$10,$C8,$24,$CC,$14,$E4,$E4 ; Tree trunk meta tile (top right)
@@ -85,21 +83,18 @@ PaletteData:
     .byte $00,$E0,$F8,$3C,$4C,$0C,$0C,$0C,$00,$E0,$18,$C4,$B4,$F4,$F4,$F4 ; Rocks meta tile (top right)
     .byte $98,$FC,$CC,$C8,$B0,$00,$00,$00,$F8,$64,$74,$F8,$B0,$00,$00,$00 ; Rocks meta tile (bottom right)
 
-
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
-    .res 16*1, $00 ; padding: 17 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
+    .res 16*2, $00 ; padding: 17 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
-
-    
-    .byte $DB,$81,$00,$81,$81,$00,$81,$DB,$00,$00,$00,$00,$00,$00,$00,$00   ; Area select tile as cursor
-    .byte $C0,$80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00   ; Corner top left
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
     
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00   ; space tile/empty HUD tile
     
+    .byte $E7,$81,$81,$00,$00,$81,$81,$E7,$00,$00,$00,$00,$00,$00,$00,$00 ; Cursor sprite
+    .byte $DB,$81,$00,$81,$81,$00,$81,$DB,$00,$00,$00,$00,$00,$00,$00,$00   ; Area select tile as cursor
+    .byte $C0,$80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00   ; Corner top left
+
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
-    .res 16 *4, $00    ; padding
+    .res 16 *1, $00    ; padding
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
 
     
@@ -233,6 +228,11 @@ PaletteData:
 .byte $81,$7F,$6E,$FA,$DE,$76,$7F,$81,$81,$FE,$D3,$5F,$7B,$CB,$FE,$81 ; Refinery A <
 .byte $99,$7E,$5A,$7E,$7E,$5A,$7E,$C3,$E7,$7E,$66,$5A,$5A,$66,$7E,$BD ; Refinery A ^
 
+.byte $FF,$E4,$F6,$FF,$FF,$BE,$9C,$FF,$FF,$9F,$BD,$FC,$FC,$F5,$E7,$FF ; Deposit point tile A >
+.byte $FF,$9F,$BF,$FD,$F9,$FF,$BD,$99,$FF,$F9,$FD,$BF,$9F,$FF,$C3,$E7 ; Deposit point tile A v
+.byte $FF,$27,$6F,$FF,$FF,$7D,$39,$FF,$FF,$F9,$BD,$3F,$3F,$AF,$E7,$FF ; Deposit point tile A <
+.byte $99,$BD,$FF,$9F,$BF,$FD,$F9,$FF,$E7,$C3,$FF,$F9,$FD,$BF,$9F,$FF ; Deposit point tile A ^
+
 .byte $FF,$E1,$6D,$2D,$2D,$6D,$E1,$FF,$FF,$3F,$BF,$FF,$FF,$BF,$3F,$FF ; selling point A >
 .byte $C3,$E7,$FF,$81,$BD,$BD,$81,$FF,$BD,$99,$FF,$FF,$FF,$FF,$FF,$FF ; selling point A v
 .byte $FF,$87,$B6,$B4,$B4,$B6,$87,$FF,$FF,$FC,$FD,$FF,$FF,$FD,$FC,$FF ; selling point A <
@@ -289,6 +289,11 @@ StaticTiles                           ; Expand StaticTiles macro here for CHR0
 .byte $99,$7E,$6E,$7A,$5E,$76,$7E,$BD,$E7,$7E,$52,$5E,$7A,$4A,$7E,$C3 ; Refinery B v
 .byte $81,$7E,$DA,$FF,$FF,$DA,$7E,$81,$81,$FF,$67,$5A,$5A,$67,$FF,$81 ; Refinery B <
 .byte $BD,$7E,$6E,$7A,$5E,$76,$7E,$99,$C3,$7E,$52,$5E,$7A,$4A,$7E,$E7 ; Refinery B ^
+
+.byte $FF,$F6,$B7,$FD,$FD,$B7,$BE,$FF,$FF,$8D,$FC,$FE,$FE,$FC,$C5,$FF ; Deposit point tile B >
+.byte $FF,$9B,$FF,$FF,$D9,$FF,$E7,$BD,$FF,$FD,$BD,$BD,$BF,$FF,$99,$C3 ; Deposit point tile B v
+.byte $FF,$6F,$ED,$BF,$BF,$ED,$7D,$FF,$FF,$B1,$3F,$7F,$7F,$3F,$A3,$FF ; Deposit point tile B <
+.byte $BD,$E7,$FF,$9B,$FF,$FF,$D9,$FF,$C3,$99,$FF,$FD,$BD,$BD,$BF,$FF ; Deposit point tile B ^
 
 .byte $FF,$61,$2D,$AD,$AD,$2D,$61,$FF,$FF,$BF,$FF,$7F,$7F,$FF,$BF,$FF ; selling point B >
 .byte $99,$C3,$FF,$81,$BD,$BD,$81,$FF,$E7,$BD,$FF,$FF,$FF,$FF,$FF,$FF ; selling point B v
