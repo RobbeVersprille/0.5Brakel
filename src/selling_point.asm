@@ -1,3 +1,40 @@
+;---------------------------------------------------------------------
+; SUBROUTINES:
+; 
+;   InitSellingPoint:   Resets all the variables with value 0, call once in reset 
+;                       IN: none.
+;                       OUT: none.
+;
+;   FindSellingPoint:   Checks if there is a selling point on the given tile
+;                       IN: A = x of tile, X = y of tile
+;                       OUT: carry set = yes, with X it's index 
+;                            carry clear = no, 
+;                       Changes A and X
+;
+;   PlaceSellingPoint:  Places a selling point on the screen
+;                       IN: A = low byte, X = high byte
+;                       OUT: carry set = no free slot to place
+;                            carry clear = placed
+;                       Changes A, X and Y
+;
+;   RotateSellingPoint: Rotates the selling point's rotation when placing
+;                       IN: none.
+;                       OUT: none, changes selling_point_dir
+;                       Changes A
+;
+;   RemoveSellingPoint: Removes the selling point from the tile
+;                       IN: A = x position, X = y position, Y = selling point index (you can get this from FindSellingPoint)
+;                       OUT: carry set = there was no selling point to remove
+;                            carry clear = removed
+;
+;   SellItem:           Sell the incoming item instantly as well as delete the incoming sprite
+;                       IN: A = Item_ID
+;                       OUT: carry set = item could not be sold and was voided
+;                            carry clear = item was sold and coins/food was added to the player
+;
+;---------------------------------------------------------------------
+
+
 .include "constants.asm"
 .import QueueTileWrite
 .import AddMoney
@@ -142,7 +179,7 @@ selling_point_state: .res MAX_SELLING_POINTS
 ;----------------------------------------------------------------------
 ; RemoveSellingPoint - Remove the selling point from the tile (and the PPU)
 ; IN: A = x (tile column), X = y (tile row), Y = selling point index (you can get this from FindSellingPoint)
-; OUT: carry clear = removed, carry set = there was no refinery there (or the PPU queue was full: nothing changed)
+; OUT: carry clear = removed, carry set = there was no selling point there (or the PPU queue was full: nothing changed)
 ;----------------------------------------------------------------------
 .proc RemoveSellingPoint
     STA selling_point_tile_x
@@ -208,11 +245,46 @@ selling_point_state: .res MAX_SELLING_POINTS
     CMP #ITEM_POTION
     BEQ sellPotion
 
+    CMP #ITEM_WOOD
+    BEQ sellWood
+
+    CMP #ITEM_STONE
+    BEQ sellStone
+
+    CMP #ITEM_WHEAT
+    BEQ sellWheat
+
+    SEC 
+    RTS
+
     sellPlanks:
-
+        LDA #ITEM_PLANK_PRICE
+        JSR AddMoney
+        JMP done
     sellSand:
-
+        LDA #ITEM_PLANK_PRICE
+        JSR AddMoney
+        JMP done
+    sellFood:
+        ;TODO: add food to player. 
+        JMP done
     sellPotion:
+        LDA #ITEM_PLANK_PRICE
+        JSR AddMoney
+        JMP done
+    sellWood:
+        LDA #ITEM_PLANK_PRICE
+        JSR AddMoney
+        JMP done
+    sellStone:
+        LDA #ITEM_PLANK_PRICE
+        JSR AddMoney
+        JMP done
+    sellWheat:
+        LDA #ITEM_PLANK_PRICE
+        JSR AddMoney
 
-    RTS     ; return
+    done:
+        CLC
+        RTS     ; return
 .endproc
