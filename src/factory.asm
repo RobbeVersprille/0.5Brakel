@@ -30,7 +30,7 @@
 ;lookup table
 FactoryOutDx:
     .byte $02, $00, $FF, $02        ; x offset per rotation (0, 90, 180, 270)
-FactoryOutDy:
+factoryOutDy:
     .byte $02, $02, $00, $FF        ; y offset per rotation
 
 
@@ -179,7 +179,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STY factory_out_item              ; keep the item id (Y is needed as table index)
     STX factory_index
     LDA factory_state, X              ; state of this factory
-    AND #DIRECTION_MASK               ; bits 0-1 = its direction
+    AND #FACTORY_DIRECTION_MASK               ; bits 0-1 = its direction
     TAY                               ; Y = index in the step tables
 
     LDA factory_x, X                  ; x of the refinery
@@ -678,14 +678,8 @@ refused:
     CMP #ITEM_WHEAT                  ; Check if the item is wheat
     BEQ addWheat                     ; If it is, branch to add wheat
 
-    CMP #ITEM_WOOD                   ; Check if the item is wood
-    JMP deleteSprite                 ; If it is, delete the sprite (not used in factory)
-
-    CMP #ITEM_STONE                  ; Check if the item is stone
-    JMP deleteSprite                 ; If it is, delete the sprite (not used in factory)
-
-    CMP #ITEM_FOOD                   ; Check if the item is food
-    JMP deleteSprite                 ; If it is, delete the sprite (not used in factory)
+    SEC
+    RTS
 
     addPlank:                        ; Add plank to factory inventory
     LDA factory_plank, X
@@ -710,7 +704,7 @@ refused:
 
     ; DELETE SPRITE
     deleteSprite:                        ; Delete the sprite coming into the factory
-    JSR FactoryDeleteMaterials       ; Call the FactoryDeleteMaterials subroutine to remove the sprite
+    ;JSR FactoryDeleteMaterials       ; Call the FactoryDeleteMaterials subroutine to remove the sprite
 
     RTS                          ; Return from subroutine
 .endproc                     ; End subroutine
