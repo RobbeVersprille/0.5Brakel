@@ -73,7 +73,7 @@
 .import temp
 
 .import r_seed
-.import PlaceResourceNodes
+.import PlaceResourceNodes, FindResourceNode
 
 .export nmi_flag
  
@@ -926,28 +926,43 @@ startGame:
         RTS
 .endproc
 
+.proc CheckCollision
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindConveyor                ; is there already a conveyor on this tile?
+    BCS failed                        ; yes: can not build here
+
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindFactory                 ; is there already a factory on this tile?
+    BCS failed                        ; yes: can not build here
+
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindRefinery                ; is there already a refinery on this tile?
+    BCS failed                        ; yes: can not build here
+
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindResourceNode            ; is there a resource node on this tile?
+    BCS failed                        ; yes: can not build here
+    
+    RTS                             ; Return
+    failed:
+        LDA #SFX_FAILED_INPUT       ; Load the SFX index
+        JSR play_sfx                ; Uses A to know witch SFX to play
+        RTS                         ; Retun
+.endproc
 
 .proc HandleDepositBuild            ;TODO: add the build logic of deposit here 
+    JSR CheckCollision              ; Check for colisions
 
     done:
         RTS                         ; Return
 .endproc
 
 .proc HandleConveyorBuild           ; MAIN LOOP: builds a conveyor on the cursor tile when the build button was pressed
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindConveyor                ; is there already a conveyor on this tile?
-    BCS done                        ; yes: can not build here
-
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindFactory                 ; is there already a factory on this tile?
-    BCS done                        ; yes: can not build here
-
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindRefinery                ; is there already a refinery on this tile?
-    BCS done                        ; yes: can not build here
+    JSR CheckCollision              ; Check for colisions
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
@@ -986,20 +1001,7 @@ startGame:
 .endproc
 
 .proc HandleRefineryBuild           ;TODO: Make place function that works outside NMI
-        LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindConveyor                ; is there already a conveyor on this tile?
-    BCS done                        ; yes: can not build here
-
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindFactory                 ; is there already a factory on this tile?
-    BCS done                        ; yes: can not build here
-
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindRefinery                ; is there already a refinery on this tile?
-    BCS done                        ; yes: can not build here
+    JSR CheckCollision              ; Check for colisions
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
@@ -1011,6 +1013,7 @@ startGame:
 .endproc
 
 .proc HandleCollectionBuild         ;TODO: add the build logic of Collection here 
+    JSR CheckCollision              ; Check for colisions
 
     done:
         RTS                         ; Return

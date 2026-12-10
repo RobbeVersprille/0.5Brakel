@@ -1,11 +1,10 @@
 .import RandomByte
-.import QueueTileWrite, QueueHasRoom ; PPU write queue (ppuqueue.asm): the NMI sends what we queue
 .import temp
 
 
 .include "constants.asm"
 
-.export InitResourceNodes, PlaceResourceNodes
+.export InitResourceNodes, PlaceResourceNodes, FindResourceNode
 
 
 .segment "BSS"
@@ -25,7 +24,6 @@
 
 .proc InitResourceNodes
     LDX #$00
-
 @loop:  
     ; Calc offset in storage and put it in Y register
     TXA
@@ -65,32 +63,69 @@
     JMP PlaceResourceNodes
 .endproc
 
-; SetResourcePalette
-; Zet het palette van één resource node. Leest de huidige attribute-byte uit de PPU,
-; verandert enkel de 2 bits van onze quadrant en schrijft de byte terug.
+;---------------------------------------------------------------------
+; FindResourceNode - is there a resource node on this tile?
+; The table stores the top left position in 2x2 metatile units (tile / 2),
+; so the tile coordinates are divided by 2 before comparing.
+; IN:  A = x (tile column), X = y (tile row)
+; OUT: carry set = yes, X = node index (0 - RESOURCE_NODES_ALLOWED-1), Y = table offset (index * 3)
+;      carry clear = no (X and Y are clobbered)
+; Uses: temp + 3 (x / 2), temp + 4 (y / 2)
+;---------------------------------------------------------------------
+.proc FindResourceNode
+    LSR                         ; tile x / 2 = metatile x
+    STA temp + 3                ; store metatile x
+    TXA                         ; A = tile y
+    LSR                         ; tile y / 2 = metatile y
+    STA temp + 4                ; store metatile y
+
+    LDX #$00                    ; X = node index
+    LDY #$00                    ; Y = offset into the table (index * 3)
+@loop:
+    LDA ResourceNodeTable, Y    ; byte 0: node x
+    CMP temp + 3                ; same metatile column?
+    BNE @next                   ; no, try the next node
+    LDA ResourceNodeTable + 1, Y ; byte 1: node y
+    CMP temp + 4                ; same metatile row?
+    BEQ @found                  ; yes, hit
+@next:
+    INY                         ; skip byte 0 (x)
+    INY                         ; skip byte 1 (y)
+    INY                         ; skip byte 2 (type)
+    INX                         ; next node index
+    CPX #RESOURCE_NODES_ALLOWED ; past the last node?
+    BCC @loop                   ; no, check the next node
+    CLC                         ; no node on this tile
+    RTS                         ; return with carry clear
+@found:
+    SEC                         ; node found
+    RTS                         ; return with carry set, X = index, Y = offset
+.endproc
+; Set the pallet of the resource node in temp + 8. Reads the current attribute-byte from PPU,
+; Only changes bits in its quadrant.
 ; IN  : temp + 8 = node-index
-; OUT : niets (A, X, Y zijn kapot)
-; Gebruikt: temp + 3 (tile x), temp + 4 (tile y), temp + 5 (palette), temp + 6 (tmp / masker)
-; Rendering moet uit staan. Zet daarna de scroll opnieuw.
+; Uses: temp + 3 (tile x), temp + 4 (tile y), temp + 5 (palette), temp + 6 (tmp / masker)
 .proc SetResourcePalette
     LDA temp + 8                ; node-index
     ASL                         ; * 2
-    CLC                         ; carry leeg voor ADC
-    ADC temp + 8                ; * 3 = offset in de tabel
+    CLC                         ; clear carry 
+    ADC temp + 8                ; * 3 = offset in tabel
     TAY                         ; Y = offset
 
     LDA ResourceNodeTable, Y    ; byte 0: x (top left)
-    ASL                         ; * 2 = tile x (even)
-    STA temp + 3                ; bewaar tile x
-    INY                         ; naar byte 1
+    ASL                         ; * 2 = tile x
+    STA temp + 3                ; store tile x
+    
+    INY                         ; inc to byte 1
     LDA ResourceNodeTable, Y    ; y (top left)
-    ASL                         ; * 2 = tile y (even)
-    STA temp + 4                ; bewaar tile y
-    INY                         ; naar byte 2
+    ASL                         ; * 2 = tile y 
+    STA temp + 4                ; store tile y
+    
+    INY                         ; inc to byte 2
     LDA ResourceNodeTable, Y    ; resource type
     TAX                         ; X = type
-    LDA ResourcePalette, X      ; palette-waarde 0-3
-    STA temp + 5                ; bewaar palette
+    LDA ResourcePalette, X      ; palette-value 0-3
+    STA temp + 5                ; stotre palette
 
     ; byte-index = (y/4)*8 + (x/4)
     LDA temp + 4                ; tile y
@@ -99,68 +134,68 @@
     ASL                         ; * 2
     ASL                         ; * 4
     ASL                         ; * 8
-    STA temp + 6                ; rij-offset
+    STA temp + 6                ; store the row offset
     LDA temp + 3                ; tile x
     LSR                         ; x / 2
     LSR                         ; x / 4
     CLC                         ; carry leeg voor ADC
-    ADC temp + 6                ; index 0-63
-    PHA                         ; bewaar index op de stack
+    ADC temp + 6                ; add row offset => index 0-63
+    PHA                         ; save index to stack
 
-    ; quadrant = ((y>>1)&1)*2 + ((x>>1)&1)
+    ; quadrant = ((y/2)&1)*2 + ((x/2)&1)
     LDA temp + 4                ; tile y
     LSR                         ; y / 2
-    AND #$01                    ; enkel de onderste bit
-    ASL                         ; 0 of 2
-    STA temp + 6                ; tijdelijk
+    AND #$01                    ; only first bit
+    ASL                         ; * 2 => 0 or 2
+    STA temp + 6                ; save temp
     LDA temp + 3                ; tile x
     LSR                         ; x / 2
-    AND #$01                    ; 0 of 1
+    AND #$01                    ; only first bit
     ORA temp + 6                ; quadrant 0-3
-    TAY                         ; Y = aantal keer 2 bits schuiven
+    TAY                         ; transfer A to Y (amount of shifts to be done)
 
-    LDA #%00000011              ; masker voor 1 quadrant
-    STA temp + 6                ; werkkopie
+    LDA #%00000011              ; Mask of quadrant 1
+    STA temp + 6                ; Copy to temp
 @shiftLoop:
-    CPY #$00                    ; klaar met schuiven?
-    BEQ @shifted                ; ja
-    ASL temp + 5                ; palette 2 bits op
-    ASL temp + 5
-    ASL temp + 6                ; masker 2 bits op
-    ASL temp + 6
-    DEY                         ; een quadrant minder
-    JMP @shiftLoop              ; herhaal
+    CPY #$00                    ; Finished shifting?
+    BEQ @shifted                ; yes
+    ASL temp + 5                ; * 2 => shift pallet 1 bits left
+    ASL temp + 5                ; * 2 => shift pallet 1 bits left
+    ASL temp + 6                ; * 2 => shift mask 1 bits left
+    ASL temp + 6                ; * 2 => shift mask 1 bits left
+    DEY                         ; Dec the loop counter
+    JMP @shiftLoop              ; repeat
 @shifted:
-    LDA temp + 6                ; masker van onze quadrant
-    EOR #$FF                    ; omdraaien tot wis-masker
-    STA temp + 6                ; bewaar wis-masker
-    PLA                         ; index terug van de stack
-    TAX                         ; X = index (blijft bewaard tot het einde)
+    LDA temp + 6                ; Load the mask
+    EOR #$FF                    ; Invert mask
+    STA temp + 6                ; save inverted mask
+    PLA                         ; pop the index from the stack
+    TAX                         ; transfer index to X
 
-    ; --- huidige attribute-byte uit de PPU lezen ---
+   ; read the current attribute byte from the PPU
     BIT PPU_STATUS              ; reset address latch
     LDA #>ATTRIBUTE_0           ; high byte = $23
-    STA PPU_ADDR                ; eerste address write
+    STA PPU_ADDR                ; first address write
     TXA                         ; A = index
-    CLC                         ; carry leeg voor ADC
+    CLC                         ; clear carry before ADC
     ADC #<ATTRIBUTE_0           ; low byte = $C0 + index
-    STA PPU_ADDR                ; tweede address write
-    LDA PPU_DATA                ; dummy read (nametable-reads zijn gebufferd)
-    LDA PPU_DATA                ; echte waarde
-    AND temp + 6                ; wis onze quadrant, de andere 3 blijven staan
-    ORA temp + 5                ; zet het node-palette in onze quadrant
-    TAY                         ; Y = nieuwe attribute-byte
+    STA PPU_ADDR                ; second address write
+    LDA PPU_DATA                ; dummy read (nametable reads are buffered)
+    LDA PPU_DATA                ; real value
+    AND temp + 6                ; clear our quadrant, the other 3 stay untouched
+    ORA temp + 5                ; put the node palette in our quadrant
+    TAY                         ; Y = new attribute byte
 
-    ; --- terugschrijven (het adres is door het lezen opgeschoven) ---
+    ; write the new attribute byte back (the read advanced the address)
     BIT PPU_STATUS              ; reset address latch
     LDA #>ATTRIBUTE_0           ; high byte = $23
-    STA PPU_ADDR                ; eerste address write
+    STA PPU_ADDR                ; first address write
     TXA                         ; A = index
-    CLC                         ; carry leeg voor ADC
+    CLC                         ; clear carry before ADC
     ADC #<ATTRIBUTE_0           ; low byte = $C0 + index
-    STA PPU_ADDR                ; tweede address write
-    STY PPU_DATA                ; schrijf de attribute-byte
-    RTS                         ; klaar
+    STA PPU_ADDR                ; second address write
+    STY PPU_DATA                ; write the attribute byte
+    RTS                         ; Return
 .endproc
 .proc PlaceResourceNodes
     LDA #$00
@@ -182,10 +217,10 @@
     ;; Get Y pos and multiply by 2 to fit to grid 
     INY
     LDA ResourceNodeTable, Y
-    ASL
+    ASL 
     TAY
 
-    JSR PositionToAddress    ; Calc PPU-adres
+    JSR PositionToAddress    ; Calculate PPU-adres
 
     ; Save PPU_addres
     STA temp
@@ -198,7 +233,7 @@
     LDX temp + 1
     JSR WriteToPPU
 
-    ; BOTTOM_LEFT (+32)
+    ; BOTTOM_LEFT (+ #$20)
     INC temp + 7
     LDA temp
     CLC
@@ -208,7 +243,7 @@
     JSR WriteToPPU
 
 
-    ; TOP_RIGHT (+1)
+    ; TOP_RIGHT (+ #$01)
     INC temp + 7
     LDA temp
     CLC
@@ -218,7 +253,7 @@
     JSR WriteToPPU
 
 
-    ; BOTTOM_RIGHT (+33)
+    ; BOTTOM_RIGHT (+ #$21)
     INC temp + 7
     LDA temp
     CLC
@@ -235,11 +270,13 @@
     CMP #RESOURCE_NODES_ALLOWED
     BCC @loop
 
-    RTS
+    RTS                         ; Return
 .endproc
 
-
-.proc WriteToPPU
+; Write the tile data to ppu
+; IN A = low byte, X = high byte of its PPU address
+; Y = Tile
+.proc WriteToPPU   
     STX PPU_ADDR
     STA PPU_ADDR
     STY PPU_DATA
@@ -261,7 +298,6 @@
     TAY
     RTS
 .endproc
-
 
 ; OUT: A = low byte, X = high byte of its PPU address
 ; IN: X => xpos, Y => ypos
