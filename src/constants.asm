@@ -7,17 +7,18 @@
     REFINERY_STATE          ; Refinery      
     FACTORY_STATE           ; Factory     
     COLLECTION_STATE        ; Collection     
-    AREA_SELECT_STATE       ; Area Select
     WORKER_STATE            ; Worker 
     DESTROY_STATE           ; Destroy
     DEBUG_COIN_STATE        ; Debug (Add coins)
 .endenum
 
-    PAUSED_FLAG         = %00000001 ; bit 0 = paused
-    BUILD_MENU_FLAG     = %00000010 ; bit 1 = build mode
-    IS_BUILDING_FLAG    = %00000100 ; bit 2 = is building flag
-    ROTATE_FLAG         = %00001000 ; bit 3 = rotate selected item
-    TITLE_SCREEN        = %00010000 ; bit 4 = title screen is playing
+    PAUSED_FLAG          = %00000001 ; bit 0 = paused
+    PAUSE_MENU_SELECTION = %00000010 ; bit 1 = Selected pause menu (0 = continue, 1 = quit)
+    BUILD_MENU_FLAG      = %00000100 ; bit 2 = build mode
+    IS_BUILDING_FLAG     = %00001000 ; bit 3 = is building flag
+    ROTATE_FLAG          = %00010000 ; bit 4 = rotate selected item
+    TITLE_SCREEN         = %00100000 ; bit 5 = title screen is playing
+    DELETING_FLAG        = %01000000 ; bit 6 = deleting of shit is happening
 
 ;; ----------------------------------------------
 ;; CURSOR CONSTANTS
@@ -83,10 +84,14 @@ PPU_QUEUE_ENTRY_SIZE = 3              ; bytes per entry
 
 OAM_SLOT_SIZE = 4                                ; bytes per sprite: y, tile, attributes, x
 OAM_CURSOR = $00                                 ; sprite 0: the cursor (lowest index = drawn in front of the others)
+OAM_CORNER1 = OAM_CURSOR + OAM_SLOT_SIZE * 1    ; sprite 1 holds the first corner
+
 
 OAM_ITEMS_START = $9C                            ; sprite 37: first item (lowest index = drawn in front of the others)
 ; => first 7 positions reserved for the cursor, following 32 positions reserved for the workers (might be wrong, but this is how I remember it)
 
+OAM_FLIP_H = %01000000          ; attribute bit 6: flip horizontally
+OAM_FLIP_V = %10000000          ; attribute bit 7: flip vertically
 ;; ==============================================
 ;;  ITEM IDENTIFIERS (shared by conveyors/refineries/factories)
 ;; ==============================================
@@ -111,7 +116,7 @@ MAX_ITEMS = 32                  ; item slots in conveyors.asm (6 bytes of RAM ea
 ;; ==============================================
 
 MAX_FACTORIES = 16              ;Set a limit for the number of factories in the game
-FACTORY_QUEUE_ENTRIES = 6      ; tiles in a factory (2x3 or 3x2): queue entries one placement needs
+FACTORY_QUEUE_ENTRIES = 10      ; tiles in a factory (2x3 or 3x2): queue entries one placement needs
 MAX_INVENTORY = 15             ;Limit of 1 resource that a factory can hold
 FACTORY_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
 
@@ -158,6 +163,16 @@ HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
 ;; ==============================================
 ;;  POPUP SCREEN CONSTANTS
 ;; ==============================================
+
+POPUP_YPOS_OFFSET = 3
+
+POPUP_WIDTH  = 16
+POPUP_HEIGHT = 8
+
+POPUP_POS_X = (SCREEN_WIDTH - POPUP_WIDTH) / 2
+POPUP_POS_Y = ((SCREEN_HEIGHT - POPUP_HEIGHT) / 2) - POPUP_YPOS_OFFSET
+
+POPUP_NAMETABLE_OFFSET = NAMETABLE_0 + (POPUP_POS_Y * SCREEN_WIDTH) + POPUP_POS_X
 
 ;; enum for pause screen states
 .enum
@@ -218,6 +233,7 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     SFX_BUTTON_PRESSED
     SFX_BUTTON_UNPRESSED
     SFX_DEATH
+    SFX_FAILED_INPUT
 .endenum
 ;; ==============================================
 ;;  PALETTE ENUM
@@ -259,10 +275,13 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     REFINERY_TILE_UP
 
     CURSOR_TILE
-    
-    FACTORY_TILE
 
-    EMPTY_HUD_TILE = $20 ; also part of the font DONT MOVE!!!
+    AREA_SELECT_CURSOR_TILE = $1C
+    AREA_CORNER_TOP
+    TILE_ID_19
+    TILE_ID_20
+
+    EMPTY_HUD_TILE = $20 ; also part of the font DONT MOVE!!! pinned: EMPTY_HUD_TILE must be $20 (ASCII space)
 
     FONT_TILE_PROCENT = $25
 

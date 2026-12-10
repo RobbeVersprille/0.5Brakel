@@ -53,118 +53,117 @@ music_data_untitled:
 
 @song0ch0:
 @song0ch0loop:
-	.byte $47, .lobyte(@tempo_env_1_mid), .hibyte(@tempo_env_1_mid), $ff, $ff, $bf, $48, $80
-@song0ref10:
-	.byte $29, $a5, $25, $a5, $27, $a5, $00, $91, $27, $a5, $00, $91, $29, $a5, $27, $a5, $00, $a5, $48
+	.byte $47, .lobyte(@tempo_env_1_mid), .hibyte(@tempo_env_1_mid), $ff, $bf, $48, $80
+@song0ref9:
+	.byte $29, $95, $25, $95, $27, $95, $00, $89, $27, $95, $00, $89, $29, $95, $27, $95, $00, $95, $48
 	.byte $41, $12
-	.word @song0ref10
+	.word @song0ref9
+@song0ref31:
+	.byte $48
 @song0ref32:
-	.byte $48, $25, $a5, $22, $a5, $24, $a5, $00, $93, $24, $a5, $00, $91, $25, $a3, $24, $a5, $00, $a5
+	.byte $25, $95, $22, $95, $24, $95, $00, $89, $24, $95, $00, $89, $25, $95, $24, $95, $00, $95
 	.byte $41, $12
-	.word @song0ref32
+	.word @song0ref31
 	.byte $48
 	.byte $41, $12
-	.word @song0ref10
+	.word @song0ref9
 	.byte $48
 	.byte $41, $12
-	.word @song0ref10
+	.word @song0ref9
 	.byte $41, $12
-	.word @song0ref32
+	.word @song0ref31
 	.byte $41, $12
-	.word @song0ref32
+	.word @song0ref31
 	.byte $48
 	.byte $41, $12
-	.word @song0ref10
+	.word @song0ref9
 	.byte $48
 	.byte $41, $12
-	.word @song0ref10
+	.word @song0ref9
 	.byte $41, $12
-	.word @song0ref32
+	.word @song0ref31
 	.byte $41, $12
-	.word @song0ref32
-	.byte $48, $ff, $ff, $bf, $42
+	.word @song0ref31
+	.byte $48, $ff, $bf, $42
 	.word @song0ch0loop
 @song0ch1:
 @song0ch1loop:
-	.byte $ff, $ff, $bf, $ff, $ff, $bf, $ff, $ff, $bf, $ff, $ff, $bf, $ff, $ff, $bf, $80
-@song0ref106:
-	.byte $25, $a5, $00, $81, $22, $a3, $24, $a5, $00, $8f, $24, $a5, $00, $91, $25, $a5, $24, $a5, $00, $a5
+	.byte $ff, $bf, $ff, $bf, $ff, $bf, $ff, $bf, $ff, $bf, $80
+	.byte $41, $12
+	.word @song0ref32
+	.byte $41, $12
+	.word @song0ref32
+@song0ref105:
+	.byte $22, $95, $1e, $91, $00, $81, $20, $95, $00, $89, $20, $95, $00, $89, $22, $95, $20, $95, $00, $95
 	.byte $41, $14
-	.word @song0ref106
-@song0ref129:
-	.byte $22, $a5, $00, $81, $1e, $9d, $00, $83, $20, $a5, $00, $93, $20, $a5, $00, $8d, $22, $a5, $00, $20, $a5, $00, $a3
-	.byte $41, $17
-	.word @song0ref129
-	.byte $41, $17
-	.word @song0ref129
-	.byte $41, $17
-	.word @song0ref129
-@song0ref161:
-	.byte $81, $1e, $a5, $1b, $a5, $1d, $a5, $00, $93, $1d, $a5, $00, $8f, $1e, $a5, $1d, $a5, $00, $a3
-	.byte $41, $13
-	.word @song0ref161
-	.byte $41, $17
-	.word @song0ref129
+	.word @song0ref105
+	.byte $41, $14
+	.word @song0ref105
+	.byte $41, $14
+	.word @song0ref105
+@song0ref134:
+	.byte $1e, $95, $1b, $95, $1d, $95, $00, $89, $1d, $95, $00, $89, $1e, $95, $1d, $95, $00, $95
+	.byte $41, $12
+	.word @song0ref134
+	.byte $41, $14
+	.word @song0ref105
 	.byte $42
 	.word @song0ch1loop
 @song0ch2:
 @song0ch2loop:
-	.byte $ff, $c7, $82, $50, $f6, $19, $20, $f5, $84
-@song0ref199:
-	.byte $14, $cd, $18, $cd, $12, $cd, $14, $cd, $14, $cd, $18, $cd, $12, $cd, $14, $cd, $0f, $cd, $12, $cd, $0c, $cd, $0f, $cd
-	.byte $0f, $cd, $12, $cd, $0c, $cd, $0f, $cd
+	.byte $f7, $82, $50, $f0, $19, $20, $c5, $84
+@song0ref170:
+	.byte $14, $ad, $18, $ad, $12, $ad, $14, $ad, $14, $ad, $18, $ad, $12, $ad, $14, $ad, $0f, $ad, $12, $ad, $0c, $ad, $0f, $ad
+	.byte $0f, $ad, $12, $ad, $0c, $ad, $0f, $ad
 	.byte $41, $20
-	.word @song0ref199
+	.word @song0ref170
 	.byte $41, $20
-	.word @song0ref199
-	.byte $14, $cd, $18, $cd, $12, $cd, $14, $cd, $42
+	.word @song0ref170
+	.byte $14, $ad, $18, $ad, $12, $ad, $14, $ad, $42
 	.word @song0ch2loop
 @song0ch3:
 @song0ch3loop:
 	.byte $86
-@song0ref250:
-	.byte $20, $91, $21, $91, $20, $91, $00, $91, $20, $91, $21, $91, $20, $91, $00, $91, $20, $91, $21, $91, $20, $91, $00, $91
+@song0ref221:
+	.byte $20, $89, $21, $89, $20, $89, $00, $89, $20, $89, $21, $89, $20, $89, $00, $89, $20, $89, $21, $89, $20, $89, $00, $89
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
+	.word @song0ref221
 	.byte $41, $18
-	.word @song0ref250
-	.byte $20, $91, $21, $91, $20, $91, $00, $91, $20, $91, $21, $91, $20, $91, $00, $91, $42
+	.word @song0ref221
+	.byte $20, $89, $21, $89, $20, $89, $00, $89, $20, $89, $21, $89, $20, $89, $00, $89, $42
 	.word @song0ch3loop
 @song0ch4:
 @song0ch4loop:
-@song0ref345:
-	.byte $ff, $ff, $bf, $ff, $ff, $bf, $ff, $ff, $bf, $ff, $ff, $bf, $ff, $ff, $bf, $ff, $ff, $bf
-	.byte $41, $12
-	.word @song0ref345
-	.byte $ff, $ff, $bf, $ff, $ff, $bf, $42
+	.byte $ff, $bf, $ff, $bf, $ff, $bf, $ff, $bf, $ff, $bf, $ff, $bf, $ff, $bf, $ff, $bf, $ff, $bf, $ff, $bf, $ff, $bf, $ff, $bf
+	.byte $ff, $bf, $ff, $bf, $42
 	.word @song0ch4loop
