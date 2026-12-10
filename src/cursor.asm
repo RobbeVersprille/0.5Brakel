@@ -270,8 +270,9 @@ endMoveInWorld:
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsFactory:         ; Set Sprite as factory
-            LDA #HUD_FACTORY_TILE       ; TODO SET Factory and rotation sprite instead of this
+            LDA #HUD_FACTORY_TILE   
             STA oam_copy, X
+            JSR UpdateCursorAddons
             JMP endBuildModes
         SetSpriteAsRefinery:        ; Set Sprite as refinery
             LDA #REFINERY_TILE_RIGHT
@@ -296,10 +297,11 @@ endMoveInWorld:
         RTS                         ; Return
 .endproc
 
-.proc UpdateCursorAddons            ; entered with JMP, X = byte 1; ends with X = byte 2
-    TXA
-    PHA
+.proc SetCursorAsFactory
+RTS
+.endproc
 
+.proc SetCursorAsArea
     LDA oam_copy + OAM_CORNER1
     CMP #$FF
     BNE show                        ; corner 1 placed
@@ -334,7 +336,28 @@ show:
     JSR SwapTempY                   ; sprite 0 (cursor): (curx, cury), opposite = corner 1
     LDX #OAM_CURSOR
     JSR WriteCornerSprite
+    done:
+    RTS
+.endproc
 
+.proc UpdateCursorAddons            ; entered with JMP, X = byte 1; ends with X = byte 2
+    TXA
+    PHA
+
+    LDA selected_building_mode  ; Load the selected building mode
+    CMP #FACTORY_STATE
+    BEQ SetFactoryCursor
+
+    CMP #DESTROY_STATE
+    BEQ SetDestroyCursor
+    JMP done
+
+    SetFactoryCursor:
+        JSR SetCursorAsFactory
+        JMP done
+
+    SetDestroyCursor:
+        JSR SetCursorAsArea
 done:
     PLA
     TAX
