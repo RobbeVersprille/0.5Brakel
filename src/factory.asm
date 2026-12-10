@@ -369,7 +369,8 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     ;check if the factory won't override the HUD
     LDA factory_check_tile_y
     CMP #HUD_POS_Y
-
+    BCS done
+    
     LDA factory_check_tile_x
     CMP #HUD_WIDTH
 
