@@ -19,7 +19,7 @@
 
 .include "constants.asm"
 
-.export ResetGame, StartGame
+.export ResetGame, StartGame, reset_flags
 
 .import InitOamData, InitPpuQueue, InitScroll, InitButtonData
 .import InitConveyor, InitFactory, InitRefinery
@@ -31,6 +31,7 @@
 .import famistudio_music_play
 
 .import ShowHud, ShowTitleScreen, SetupTitleScreen, LoadPalette
+.import ppu_mask_copy, ppu_ctrl_copy
 
 .importzp selected_building_mode, flags
 
@@ -40,11 +41,18 @@
 .segment "BSS"
 temp:   .res 1
 
+reset_flags: .res 1
+
+
 .segment "CODE"
 
 ;; resets everything to the state as if the game just turned on
 ;; registers used: A, X, Y
 .proc ResetGame
+    LDA reset_flags
+    ORA #RESET_WAIT
+    STA reset_flags
+
     LDA #EMPTY_TILE
     JSR ClearNametables
 
@@ -76,6 +84,11 @@ initialiseReset:
     JSR SetupTitleScreen
     JSR ShowTitleScreen
 
+    LDA reset_flags
+    ORA #RESET_FINISH
+    AND #(RESET_WAIT ^ $FF)
+    STA reset_flags
+    
     LDA #0  ;; TODO: Load the title screen song here
     JSR famistudio_music_play
 
@@ -88,6 +101,11 @@ initialiseReset:
 ;; resets everything so the gameplay can start
 ;; registesr used: A, X, Y
 .proc StartGame
+
+    LDA reset_flags
+    ORA #START_WAIT
+    STA reset_flags
+
     LDA #EMPTY_TILE
     JSR ClearNametables
 
@@ -115,9 +133,14 @@ initialiseGame:
 
     ; reset scroll
     JSR InitScroll
+    JSR InitResourceNodes       ; Init the resource nodes
 
     JSR ShowHud
-    JSR InitResourceNodes       ; Init the resource nodes
+
+    LDA reset_flags
+    ORA #START_FINISH
+    AND #(START_WAIT ^ $FF)
+    STA reset_flags
     
     LDA #0
     JSR famistudio_music_play
