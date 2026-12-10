@@ -87,7 +87,7 @@ PaletteData:
 
 
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
-    .res 16*5, $00 ; padding: 17 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
+    .res 16*1, $00 ; padding: 17 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
 
     
@@ -233,6 +233,11 @@ PaletteData:
 .byte $81,$7F,$6E,$FA,$DE,$76,$7F,$81,$81,$FE,$D3,$5F,$7B,$CB,$FE,$81 ; Refinery A <
 .byte $99,$7E,$5A,$7E,$7E,$5A,$7E,$C3,$E7,$7E,$66,$5A,$5A,$66,$7E,$BD ; Refinery A ^
 
+.byte $FF,$E1,$6D,$2D,$2D,$6D,$E1,$FF,$FF,$3F,$BF,$FF,$FF,$BF,$3F,$FF ; selling point A >
+.byte $C3,$E7,$FF,$81,$BD,$BD,$81,$FF,$BD,$99,$FF,$FF,$FF,$FF,$FF,$FF ; selling point A v
+.byte $FF,$87,$B6,$B4,$B4,$B6,$87,$FF,$FF,$FC,$FD,$FF,$FF,$FD,$FC,$FF ; selling point A <
+.byte $FF,$81,$BD,$BD,$81,$FF,$E7,$C3,$FF,$FF,$FF,$FF,$FF,$FF,$99,$BD ; selling point A ^
+
 StaticTiles                           ; Expand StaticTiles macro here for CHR0
 
 ; factory tiles
@@ -284,6 +289,11 @@ StaticTiles                           ; Expand StaticTiles macro here for CHR0
 .byte $99,$7E,$6E,$7A,$5E,$76,$7E,$BD,$E7,$7E,$52,$5E,$7A,$4A,$7E,$C3 ; Refinery B v
 .byte $81,$7E,$DA,$FF,$FF,$DA,$7E,$81,$81,$FF,$67,$5A,$5A,$67,$FF,$81 ; Refinery B <
 .byte $BD,$7E,$6E,$7A,$5E,$76,$7E,$99,$C3,$7E,$52,$5E,$7A,$4A,$7E,$E7 ; Refinery B ^
+
+.byte $FF,$61,$2D,$AD,$AD,$2D,$61,$FF,$FF,$BF,$FF,$7F,$7F,$FF,$BF,$FF ; selling point B >
+.byte $99,$C3,$FF,$81,$BD,$BD,$81,$FF,$E7,$BD,$FF,$FF,$FF,$FF,$FF,$FF ; selling point B v
+.byte $FF,$86,$B4,$B5,$B5,$B4,$86,$FF,$FF,$FD,$FF,$FE,$FE,$FF,$FD,$FF ; selling point B <
+.byte $FF,$81,$BD,$BD,$81,$FF,$C3,$99,$FF,$FF,$FF,$FF,$FF,$FF,$BD,$E7 ; selling point B ^
 
 StaticTiles                           ; Expand StaticTiles macro here for CHR1
 
