@@ -306,11 +306,11 @@ queueFull:
 .proc RemoveRefinery
     STA refinery_tile_x
     STX refinery_tile_y
-    STY refinery_index
 
     JSR FindRefinery
     BCC noRefinery ; no refinery found, nothing to remove
-
+    STX refinery_index
+    
     LDY #EMPTY_TILE                   ; Y = the tile to write: the empty tile
     JSR PositionToAddress             ; A = low byte, X = high byte of its PPU address
     JSR QueueTileWrite                ; the NMI will write it
@@ -334,5 +334,9 @@ queueFull:
     STA refinery_dir, Y                  ; Reset direction
     STA refinery_state, Y                ; Reset state
 
+    LDA #$FF
+
+    STA refinery_x, Y
+    STA refinery_y, Y
     RTS
 .endproc
