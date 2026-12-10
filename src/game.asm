@@ -2,7 +2,7 @@
 .include "constants.asm"
 .include "macros.asm"
 
-.export LoadPalette
+.export LoadPalette, HandleGameOver
 
 .import InitConveyor, UpdateConveyor, DrawConveyor 
 .import FindConveyor                  ; is there a conveyor on this tile? (A = x, X = y)  CPU only, use it in the input
@@ -24,7 +24,14 @@
 .import RotateRefinery
 .import RemoveRefinery
 .importzp refinery_dir
-.import FindRefinery
+.import FindRefinery, FillOAM, UpdateWorkers
+
+.import InitSellingPoint
+.import PlaceSellingPoint
+.import RotateSellingPoint
+.import FindSellingPoint
+.import RemoveSellingPoint
+.importzp selling_point_dir
 
 .import PaletteData ; import the pallete data from chr.asm
 .import InitOamData, TransferOamData, oam_copy ; importing the OAMDMA logic
@@ -39,6 +46,9 @@
 .import ResetGame, StartGame
 .import DisableRendering, EnableRendering, ppu_mask_copy, reset_flags
 .import DisableNMI, EnableNMI, ppu_ctrl_copy
+
+.import current_worker_x, current_worker_y, current_worker_deposit, current_worker_brain
+.import AddWorker
 
 ;; ------------------
 ;; | BUTTON IMPORTS |
@@ -288,6 +298,7 @@ updateGameplay:
     JSR HandleHUD                  ; Handels the Update/logic of HUD
     JSR HandleCostDisplay       ; Handles the displaying of the cost indicator
 
+    JSR UpdateWorkers
     ; TODO: implement these  
     ; JSR PlaceWorker
     ; JSR HandleDestroy
@@ -517,8 +528,13 @@ attributeLoop:
 
     CheckCollection:     
     CMP #COLLECTION_STATE           ; Check if this item is selected 
-    BNE endBuild                    ; no: check next item
+    BNE CheckWorker                 ; no: check next item
     JMP HandleCollectionBuild       ; Handle the build logic for this item
+
+    CheckWorker:
+    CMP #WORKER_STATE               ; Check if this item is selected 
+    BNE endBuild                    ; no: check next item
+    JMP HandleWorkerAssignment      ; Handle the build logic for this item
 
     endBuild:
         RTS                         ; Return
@@ -574,6 +590,11 @@ nextTile:
     JSR FindRefinery                ; Check if tile is refinery
     BCS hitRefinery                 ; Refinery found go delete it
 
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
+    JSR FindSellingPoint            ; Check if tile is a selling point
+    BCS hitSellingPoint             ; Selling point found go delete it
+
     JSR AdvanceDeleteTile           ; Go to next tile
     JMP nextTile                    ; Jump back to top because nothing got deleted
 
@@ -596,7 +617,14 @@ hitRefinery:
     LDX del_y                       ; Load the Y pos of the delete tile
     JSR RemoveRefinery                ; carry clear = removed
     BCS retry                       ; PPU queue full: same tile again next frame
-    ; TODO: remove refinery
+    JMP removed
+
+hitSellingPoint:
+    LDA del_x                       ; x position of delete tile
+    LDX del_y                       ; y position of delete tile
+    JSR RemoveSellingPoint          ; carry clear = removed
+    BCS retry                       ; PPU queue full: same tile again next frame 
+
 removed:
     JSR AdvanceDeleteTile           ; Somethng got removed advance to the next tile
 retry:
@@ -799,6 +827,21 @@ startGame:
         RTS
 .endproc
 
+.proc HandleGameOver
+    LDA flags
+    ORA #PAUSED_FLAG
+    STA flags
+
+    ;; disable rendering for 1 frame
+    JSR DisableRendering
+    LDA nmi_flag
+    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
+    STA nmi_flag
+
+    LDA #SHOW_GAMEOVER_SCREEN
+    JMP SetupPopupScreen
+.endproc
+
 ;*********************************************************
 ; Play a sound effect
 ; a = sound effect to play
@@ -943,6 +986,7 @@ startGame:
         JSR RotateRefinery
         JMP EndRotate
     RotCollection:                ; Rotate logic for collection
+        JSR RotateSellingPoint 
         JMP EndRotate
 
     EndRotate:
@@ -975,6 +1019,11 @@ startGame:
     LDX temp+1                      ; the tile row under the cursor
     JSR FindResourceNode            ; is there a resource node on this tile?
     BCS failed                        ; yes: can not build here
+
+    LDA temp                    ; the tile column under the cursor
+    LDX temp+1                    ; the tile row under the cursor
+    JSR FindSellingPoint            ; is there already a selling point on this tile?
+    BCS failed                       ; yes: can not build here
     
     RTS                             ; Return
     failed:
@@ -1001,7 +1050,6 @@ startGame:
     JSR CheckCollision              ; Check for colisions
     BCS done                        ; check failed
 
-
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceConveyor               ; add it to the list, the NMI draws it
@@ -1016,26 +1064,20 @@ done:
 .endproc
 
 .proc HandleFactoryBuild            ; MAIN LOOP: builds a factory on the cursor tile when the build button was pressed
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindConveyor                ; is there already a conveyor on this tile?
-    BCS done                        ; yes: can not build here
-
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindFactory                 ; is there already a factory on this tile?
-    BCS done                        ; yes: can not build here
-
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindRefinery                ; is there already a refinery on this tile?
-    BCS done                        ; yes: can not build here
+    LDA cursor_x
+    LDX cursor_y
+    JSR CheckCollision
+    BCS done
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceFactory                ; add it to the list, the NMI draws it
     BCS done
     JSR SubCostFromMoney            ; Subtract the cost from money
+
+    LDA #HUD_UPDATE_MONEY
+    JSR SetHudUpdateFlag
+
     done:
         RTS                         ; return to Main
 .endproc
@@ -1064,6 +1106,14 @@ done:
     JSR CheckCollision              ; Check for colisions
     BCS done                        ; check failed
 
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR PlaceSellingPoint           ; TODO: FIX THIS FUNCTION
+    JSR SubCostFromMoney
+
+    LDA #HUD_UPDATE_MONEY
+    JSR SetHudUpdateFlag
+    
     done:
         RTS                         ; Return
 .endproc
@@ -1083,6 +1133,21 @@ done:
     ; Byte 0 deposit index
     ; Byte 1 tile index (current position)
     ; Byte 2 resource index (destination position)
+
+    LDA cursor_x
+    JSR TileXToPixelX
+    STA current_worker_x
+    
+    LDA cursor_y
+    JSR TileXToPixelX
+    STA current_worker_y
+
+    LDA #$00
+    STA current_worker_deposit
+    STA current_worker_brain
+
+    JSR AddWorker
+
     end:
         RTS                         ; Return
 .endproc

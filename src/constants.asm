@@ -84,6 +84,7 @@ PPU_QUEUE_ENTRY_SIZE = 3              ; bytes per entry
 
 OAM_SLOT_SIZE = 4                                ; bytes per sprite: y, tile, attributes, x
 OAM_CURSOR = $00                                 ; sprite 0: the cursor (lowest index = drawn in front of the others)
+OAM_WORKERS_START = $20
 OAM_CORNER1 = OAM_CURSOR + OAM_SLOT_SIZE * 1    ; sprite 1 holds the first corner
 
 
@@ -103,6 +104,13 @@ ITEM_POTION = $03
 ITEM_PLANK  = $04
 ITEM_SAND   = $05
 ITEM_FOOD   = $06
+
+ITEM_WOOD_PRICE = 5
+ITEM_STONE_PRICE = 5
+ITEM_WHEAT_PRICE = 5
+ITEM_PLANK_PRICE = 20
+ITEM_SAND_PRICE = 20
+ITEM_POTION_PRICE = 99
 
 ;; ==============================================
 ;;  RESOURCE NODE CONSTANTS
@@ -131,13 +139,25 @@ MAX_ITEMS = 32                  ; item slots in conveyors.asm (6 bytes of RAM ea
 MAX_FACTORIES = 16              ;Set a limit for the number of factories in the game
 FACTORY_QUEUE_ENTRIES = 10      ; tiles in a factory (2x3 or 3x2): queue entries one placement needs
 MAX_INVENTORY = 15             ;Limit of 1 resource that a factory can hold
-FACTORY_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
+BUILDING_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
 
 ;; ==============================================
 ;;  REFINERY CONSTANTS
 ;; ==============================================
 
 MAX_REFINERIES = 32 ; Maximum number of refineries allowed
+
+;; ==============================================
+;;  SELLING POINTS CONSTANTS
+;; ==============================================
+
+MAX_SELLING_POINTS = 24
+
+;; ==============================================
+;;  RESET CONSTANTS
+;; ==============================================
+
+MAX_WORKERS = 16
 
 ;; ==============================================
 ;;  RESET CONSTANTS
@@ -295,6 +315,11 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     REFINERY_TILE_DOWN
     REFINERY_TILE_LEFT
     REFINERY_TILE_UP
+
+    SELLING_POINT_TILE_RIGHT
+    SELLING_POINT_TILE_DOWN
+    SELLING_POINT_TILE_LEFT
+    SELLING_POINT_TILE_UP
 
     CURSOR_TILE
 
