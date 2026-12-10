@@ -214,7 +214,7 @@ enable_rendering:
 checkWaitFrame:
     LDA nmi_flag                ; load nmi flags in A
     AND #WAIT_RENDER_FRAME      ; check if we need to wait a frame to enable rendering
-    BEQ checkEnableRendering    ; if not check if rendering needs to be enabled
+    BEQ checkStartFinish        ; if not check if rendering needs to be enabled
 
     ;; disable wait frame flag
     LDA nmi_flag
@@ -224,15 +224,12 @@ checkWaitFrame:
     ;; skip other to first update
     JMP earlyUpdate
 
-checkEnableRendering:
-
-    JMP earlyUpdate
-
 checkStartFinish:
     LDA reset_flags
     AND #START_FINISH
     BEQ checkResetFinish
 
+    ;; disable start finish flag
     LDA reset_flags
     AND #(START_FINISH ^ $FF)
     STA reset_flags
@@ -244,6 +241,7 @@ checkResetFinish:
     AND #RESET_FINISH
     BEQ earlyUpdate
     
+    ;; disable reset finish flag
     LDA reset_flags
     AND #(RESET_FINISH ^ $FF)
     STA reset_flags
