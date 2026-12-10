@@ -175,14 +175,53 @@ queueFull:
     RTS                               ; return
 .endproc
 
-;; TODO: IMPLEMENT
-;; draws all conveyors that overlap with a specified rectangle
+;; draws all refineries that overlap with a specified rectangle
 ;; @param rect1_pos: position of rect to compare to
 ;; @param rect1_dims: dimensions of rect to compare to
 ;; registers used: A, X, Y
 .proc DrawAllRefineriesInRect
+    ;; setup dimensions for refineries
+    LDA #$00            ; load 0 in A
+    TAY                 ; y needs to be zero to start incrementing so transfer it already
+    STA rect2_dims      ; store 0 in x dimension
+    STA rect2_dims + 1  ; store 0 in y dimension
+
+    ;; check if there are any refineries in the list by looking at the first refinery
+loopRefinery:
+    LDA refinery_state, Y   ; load state of refinery in A
+    AND #IS_PLACED          ; check if refinery is placed
+    BEQ end                 ; if not, all refineries are checked so go to end
+
+    LDA refinery_x, Y   ; load refinery x position in A
+    STA rect2_pos       ; store it as x pos of second rect
+    STA refinery_tile_x ; store it in refinery tile for getting address later
+    LDA refinery_y, Y   ; load refinery y position in A
+    STA rect2_pos + 1   ; store it as y pos of second rect
+    STA refinery_tile_y ; store it in refinery tile for getting address later
+
+    JSR IsOverlappingRect   ; check if refinery overlaps the rect to draw
+    BCC skipRefinery        ; if not, skip this refinery
+
+    ;; the refinery is in the rect so draw it
+    JSR PositionToAddress   ; get address of refinery in vram
+    STX PPU_ADDR            ; store high byte of vram addr
+    STA PPU_ADDR            ; store low byte of vram addr
+
+    LDA refinery_state, Y       ; get refinery state
+    AND #DIRECTION_MASK         ; keep only direction bits
+    CLC                         ; clear carry for arithmetic
+    ADC #REFINERY_TILE_RIGHT    ; add the first refinery tile to the direction
+
+    STA PPU_DATA    ; store refinery tile in vram
+
+skipRefinery:
+    INY
+    JMP loopRefinery
+
+end:
     RTS
 .endproc
+
 ;----------------------------------------------------------------------
 ; RefineryTakeInput - Add the incoming item to the refinery's inventory
 ; IN: A = incoming item ID, X = refinery index (you can get this from FindRefinery)

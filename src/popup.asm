@@ -30,7 +30,7 @@
 .importzp string_table_ptr
 .import string_table_size, nametable_offset
 .import rect1_pos, rect1_dims
-.import DrawTextTable
+.import DrawTextTable, ClearOAM
 .import DrawAllConveyorsInRect, DrawAllRefineriesInRect, DrawAllFactoriesInRect
 
 
@@ -87,6 +87,8 @@ checkPauseShow:
     JSR SetupPauseScreen ; setup text table variables to show
 
 end:
+    JSR ClearSprites
+
     LDA popup_state         ; load popup state flags in A
     ORA #IS_VALID_UPDATE    ; set valid update flag to signal an update next nmi
     STA popup_state         ; store flags again
@@ -136,6 +138,13 @@ end:
     STA popup_state ; store in flags to clear
 
     RTS
+.endproc
+
+;; clears all sprites except for the cursor sprites
+;; regisers used: A, X
+.proc ClearSprites
+    LDX #$20        ; load first oam byte after all the cursor sprites in X
+    JMP ClearOAM    ; clear all sprites in oam starting from X
 .endproc
 
 ;; sets up the pause popup screen

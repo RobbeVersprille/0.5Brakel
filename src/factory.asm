@@ -684,7 +684,7 @@ skipFactory:
 ;; instead of to ppu queue, this is used in DrawAllFactoriesInRect since
 ;; rendering is disabled so we are not limited to vblank cycles
 .proc ForceDrawFactory
- LDY factory_y, X                 ; Y = tile row of this factory
+    LDY factory_y, X                 ; Y = tile row of this factory
     LDA factory_x, X                 ; A = tile column of this factory
     JSR PositionToAddress            ; A = low byte, X = high byte
     STA factory_draw_lo              ; Save the low byte
