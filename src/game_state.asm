@@ -26,12 +26,17 @@
 .import InitText, InitNumbers, InitPopupScreen, InitHud, InitTitleScreen, InitCursor
 .import InitMoney
 
+.import InitPseudoRandom
+
 .import famistudio_music_play
 
 .import ShowHud, ShowTitleScreen, SetupTitleScreen, LoadPalette
 .import ppu_mask_copy, ppu_ctrl_copy
 
 .importzp selected_building_mode, flags
+
+.import InitResourceNodes
+
 
 .segment "BSS"
 temp:   .res 1
@@ -91,6 +96,8 @@ initialiseReset:
 
 .endproc
 
+
+
 ;; resets everything so the gameplay can start
 ;; registesr used: A, X, Y
 .proc StartGame
@@ -110,6 +117,8 @@ initialiseGame:
     JSR InitPpuQueue            ; empty queue for the PPU writes of the main loop
     JSR LoadPalette
 
+    JSR InitPseudoRandom        ; Set the random seed based on the frames spend on the start menu
+
     ;; initialise the rest of the game
     JSR InitCursor
     JSR InitHud
@@ -124,6 +133,7 @@ initialiseGame:
 
     ; reset scroll
     JSR InitScroll
+    JSR InitResourceNodes       ; Init the resource nodes
 
     JSR ShowHud
 

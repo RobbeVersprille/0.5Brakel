@@ -28,6 +28,13 @@
 .export factory_state       ;
 .export FactoryDraw, DrawAllFactoriesInRect
 
+;lookup table
+FactoryOutDx:
+    .byte $02, $00, $FF, $02        ; x offset per rotation (0, 90, 180, 270)
+factoryOutDy:
+    .byte $02, $02, $00, $FF        ; y offset per rotation
+
+
 .segment "ZEROPAGE"          ; Zero page variables
 
 factory_index: .res 1                        ; Reserve 1 byte for factory index
@@ -53,6 +60,10 @@ factory_find_x: .res 1
 factory_find_y: .res 1
 
 placed_factories: .res 1                       ; Reserve 1 byte for the number of placed factories
+
+factory_out_item: .res 1
+factory_out_x: .res 1
+factory_out_y: .res 1
 
 .segment "BSS"
 
@@ -155,32 +166,54 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     recipeComplete:              ; All three categories satisfied
     ;TODO: MAKE POTIONS
     JSR FactoryCreatePotion      ; Create potion sprite if recipe is valid
+    RTS
 
     invalidRecipe:               ; If any ingredient is zero, the recipe is invalid
+    CLC
     RTS                          ; Return from subroutine
+    
 .endproc                     ; End subroutine
 
 .proc FactoryCreatePotion   ; Create potion sprite
-    LDY #$00                     ; Start looking for an empty slot in OAM to place the potion sprite
-    findEmptyOAMSlot:            ; Loop to find an empty OAM slot
-    LDA oam_copy, Y             ; load the Y position of the sprite at offset Y
-    BEQ foundEmptySlot          ; zero means this OAM slot is empty
 
-    INY                         ; step to the next sprite (4 bytes per sprite)
-    INY                         ; ...
-    INY                         ; ...
-    INY                         ; ...
+    STX factory_index                 ; Save the current factory slot
+    LDA #ITEM_POTION                  ; Set the output item to potion
+    STA factory_out_item              ; Save the output item ID
 
-    BNE findEmptyOAMSlot        ; Y wraps to 0 after 64 sprites, so we stop when OAM is full
-    RTS                         ; OAM is full, so no potion can be created!
+    LDA factory_state, X              ; state of this factory
+    AND #FACTORY_DIRECTION_MASK       ; bits 0-1 = its direction
+    TAY                               ; Y = index in the step tables
 
+    LDA factory_x, X                  ; x of the refinery
+    CLC                               ; clear carry before adding
+    ADC FactoryOutDx, Y              ; one tile further in its direction ($FF = -1)
+    STA factory_out_x                 ; x of the tile in front of it
+    LDA factory_y, X                  ; y of the refinery
+    CLC                               ; clear carry before adding
+    ADC factoryOutDy, Y              ; one tile further in its direction
+    STA factory_out_y                 ; y of the tile in front of it
 
-    foundEmptySlot:            ; Found an empty OAM slot
-    LDA factory_y, X          ; Load the Y position of the factory
-    STA oam_copy, Y           ; make the potion sprite appear at the factory's Y position
-                              ; This also prevents the sprite from being deleted
-    JSR UseMaterials          ; Call the UseMaterials subroutine to decrement the factory's inventory
-    RTS                          ; Return from subroutine
+    LDA factory_out_x                 ; is there a conveyor on that tile?
+    LDX factory_out_y                 ; ...
+    JSR FindConveyor                  ; carry set = yes
+    BCC noConveyor                    ; no: nothing to spawn on
+
+    LDA factory_out_x                 ; x position
+    LDX factory_out_y                 ; y position
+    LDY factory_out_item              ; the item id
+    JSR SpawnItem                     ; carry clear = spawned, carry set = refused
+    BCS refused
+    
+    LDX factory_index
+    JSR UseMaterials
+    SEC
+    RTS
+    
+    noConveyor:
+    refused:
+        CLC
+        RTS     ; return to caller
+
 .endproc                     ; End subroutine
 
 .proc FactoryDeleteMaterials   ; Delete the used materials
@@ -635,7 +668,7 @@ refused:
 
 .proc TakeFactoryInput        ; Take input from conveyor belt and add to factory inventory
     STA factory_input_item          ; Save the incoming item ID to the factory input item variable
-    LDX factory_index               ; Load the current factory index
+    STX factory_index               ; Load the current factory index
 
     ;ADD TO INVENTORY
     CMP #ITEM_PLANK                  ; Check if the item is plank
@@ -647,14 +680,8 @@ refused:
     CMP #ITEM_WHEAT                  ; Check if the item is wheat
     BEQ addWheat                     ; If it is, branch to add wheat
 
-    CMP #ITEM_WOOD                   ; Check if the item is wood
-    JMP deleteSprite                 ; If it is, delete the sprite (not used in factory)
-
-    CMP #ITEM_STONE                  ; Check if the item is stone
-    JMP deleteSprite                 ; If it is, delete the sprite (not used in factory)
-
-    CMP #ITEM_FOOD                   ; Check if the item is food
-    JMP deleteSprite                 ; If it is, delete the sprite (not used in factory)
+    CLC
+    RTS
 
     addPlank:                        ; Add plank to factory inventory
     LDA factory_plank, X
@@ -679,8 +706,8 @@ refused:
 
     ; DELETE SPRITE
     deleteSprite:                        ; Delete the sprite coming into the factory
-    JSR FactoryDeleteMaterials       ; Call the FactoryDeleteMaterials subroutine to remove the sprite
-
+    ;JSR FactoryDeleteMaterials       ; Call the FactoryDeleteMaterials subroutine to remove the sprite
+    SEC
     RTS                          ; Return from subroutine
 .endproc                     ; End subroutine
 

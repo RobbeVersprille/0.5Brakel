@@ -6,7 +6,7 @@
 
 .import FindConveyor
 
-.export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery, RemoveRefinery, RefineryTakeInput, DrawAllRefineriesInRect
+.export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery, RemoveRefinery, TakeRefineryInput, DrawAllRefineriesInRect
 .exportzp refinery_dir
 
 ;macros
@@ -223,12 +223,12 @@ end:
 .endproc
 
 ;----------------------------------------------------------------------
-; RefineryTakeInput - Add the incoming item to the refinery's inventory
+; TakeRefineryInput - Add the incoming item to the refinery's inventory
 ; IN: A = incoming item ID, X = refinery index (you can get this from FindRefinery)
 ; OUT: carry clear = item added, carry set = item not added (invalid item)
 ; Does not touch the PPU. Changes A and X.
 ;----------------------------------------------------------------------
-.proc RefineryTakeInput
+.proc TakeRefineryInput
     STA incoming_item
     LDX refinery_index
 
@@ -243,43 +243,41 @@ end:
     BEQ addStone
 
     ;item can't be used in refinery.
-    JSR DeleteSprite ; If the item is not wheat, wood, or stone, delete it
-    SEC ; carry set = item not added (invalid item)
+    CLC ; carry set = item not added (invalid item)
     RTS
 
     addWheat:
         LDA refinery_wheat, X
         CMP #MAX_INVENTORY
-        BCS deleteSprite
+        BCS done
         INC refinery_wheat, X
-        JSR DeleteSprite ; Delete the wheat item after adding it to the refinery
         LDY #ITEM_FOOD ; Load the item ID for food
         JSR CreateOutputItem ; Spawn the wheat item in the refinery
-        CLC
+        SEC
         RTS
 
     addWood:
         LDA refinery_wood, X
         CMP #MAX_INVENTORY
-        BCS deleteSprite
+        BCS done
         INC refinery_wood, X
-        JSR DeleteSprite ; Delete the wood item after adding it to the refinery
         LDY #ITEM_PLANK ; Load the item ID for planks
         JSR CreateOutputItem ; Spawn the wood item in the refinery
-        CLC
+        SEC
         RTS
 
     addStone:
+        LDA refinery_stone, X
+        CMP #MAX_INVENTORY
+        BCS done
         INC refinery_stone, X
-        JSR DeleteSprite ; Delete the stone item after adding it to the refinery
         LDY #ITEM_SAND ; Load the item ID for sand
         JSR CreateOutputItem ; Spawn the Sand item in the 
-        CLC
+        SEC
         RTS
 
-    deleteSprite:
-        JSR DeleteSprite
-        CLC
+    done:
+        SEC
         RTS
 
 .endproc
@@ -311,6 +309,8 @@ end:
     JSR FindConveyor                  ; carry set = yes
     BCC noConveyor                    ; no: nothing to spawn on
 
+    LDA refinery_out_x                ; x position
+    LDX refinery_out_y                ; y position
     LDY refinery_out_item             ; the item id
     JSR SpawnItem                     ; carry clear = spawned, carry set = refused
     BCC useMaterials

@@ -75,6 +75,9 @@
 .importzp selected_building_mode, flags
 .import temp
 
+.import r_seed
+.import PlaceResourceNodes, FindResourceNode
+
 .export nmi_flag
  
 
@@ -622,14 +625,14 @@ finished:
 ;; OUT: temp+0 = min x, temp+1 = max x, temp+2 = min y, temp+3 = max y
 ;; registers used: A, X, Y
 .proc LoadDeleteBounds
-    LDY #1                          ; sprite 2: (corner1 x, corner2 y)
+    LDY #1                          ; sprite 1: (corner1 x, corner1 y)
     JSR GetCornerPos                ; A = tile x, X = tile y
     STA temp+0                      ; Store x
     STA temp+1                      ; Store x
     STX temp+2                      ; Store y
     STX temp+3                      ; Store y
 
-    LDY #2                          ; sprite 3: (corner2 x, corner1y), the other diagonal
+    LDY #2                          ; sprite 2: (corner2 x, corner2y), the other diagonal
     JSR GetCornerPos                ; A = tile x, X = tile y
     CMP temp+0                      ; check if x > old x
     BCS newMaxX                     ; x >= first x: it is the right side
@@ -647,6 +650,8 @@ newMaxY:
     STX temp+3                      ; store the max y
     RTS                             ; return
 .endproc
+
+
 
 .proc AdvanceDeleteTile             ; uses the bounds that LoadDeleteBounds put in temp
     INC del_x                       ; Increment the tile to delete x pos
@@ -776,8 +781,10 @@ startGame:
         LDA #CLOSE_POPUP
         JSR SetupPopupScreen
 
+
         LDA #SFX_BUTTON_UNPRESSED   ; Load the SFX index
         JSR play_sfx                ; Uses A to know witch SFX to play
+
         JMP endPaused               ; Jump to the and of the toggle logic
 
     backToStartLogic: 
@@ -946,27 +953,54 @@ startGame:
 .endproc
 
 
+;; IN: A => x index to check,  X => y index to check
+.proc CheckCollision
+    STA temp                        ; store x index
+    STX temp+1                      ; store y index
+
+    JSR FindConveyor                ; is there already a conveyor on this tile?
+    BCS failed                        ; yes: can not build here
+
+    LDA temp                    ; the tile column under the cursor
+    LDX temp+1                      ; the tile row under the cursor
+    JSR FindFactory                 ; is there already a factory on this tile?
+    BCS failed                        ; yes: can not build here
+
+    LDA temp                    ; the tile column under the cursor
+    LDX temp+1                      ; the tile row under the cursor
+    JSR FindRefinery                ; is there already a refinery on this tile?
+    BCS failed                        ; yes: can not build here
+
+    LDA temp                    ; the tile column under the cursor
+    LDX temp+1                      ; the tile row under the cursor
+    JSR FindResourceNode            ; is there a resource node on this tile?
+    BCS failed                        ; yes: can not build here
+    
+    RTS                             ; Return
+    failed:
+        LDA #SFX_FAILED_INPUT       ; Load the SFX index
+        JSR play_sfx                ; Uses A to know witch SFX to play
+        SEC
+        RTS                         ; Retun
+.endproc
+
 .proc HandleDepositBuild            ;TODO: add the build logic of deposit here 
+    LDA cursor_x
+    LDX cursor_y
+    JSR CheckCollision              ; Check for colisions
+    BCS done                        ; check failed
+
 
     done:
         RTS                         ; Return
 .endproc
 
 .proc HandleConveyorBuild           ; MAIN LOOP: builds a conveyor on the cursor tile when the build button was pressed
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindConveyor                ; is there already a conveyor on this tile?
-    BCS done                        ; yes: can not build here
+    LDA cursor_x
+    LDX cursor_y
+    JSR CheckCollision              ; Check for colisions
+    BCS done                        ; check failed
 
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindFactory                 ; is there already a factory on this tile?
-    BCS done                        ; yes: can not build here
-
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindRefinery                ; is there already a refinery on this tile?
-    BCS done                        ; yes: can not build here
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
@@ -1007,24 +1041,14 @@ done:
 .endproc
 
 .proc HandleRefineryBuild           ;TODO: Make place function that works outside NMI
-        LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindConveyor                ; is there already a conveyor on this tile?
-    BCS done                        ; yes: can not build here
+    LDA cursor_x
+    LDX cursor_y
+    JSR CheckCollision              ; Check for colisions
+    BCS done                        ; check failed
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
-    JSR FindFactory                 ; is there already a factory on this tile?
-    BCS done                        ; yes: can not build here
-
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindRefinery                ; is there already a refinery on this tile?
-    BCS done                        ; yes: can not build here
-
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR PlaceRefinery              ; TODO: FIX THIS FUNCTION
+    JSR PlaceRefinery               ; TODO: FIX THIS FUNCTION
     JSR SubCostFromMoney            ; Subtract the cost from money
 
     LDA #HUD_UPDATE_MONEY
@@ -1035,6 +1059,10 @@ done:
 .endproc
 
 .proc HandleCollectionBuild         ;TODO: add the build logic of Collection here 
+    LDA cursor_x
+    LDX cursor_y
+    JSR CheckCollision              ; Check for colisions
+    BCS done                        ; check failed
 
     done:
         RTS                         ; Return
@@ -1078,6 +1106,7 @@ done:
         JSR SetHudUpdateFlag
         RTS
 .endproc
+
 
 
 ; INTERRUPTROUTINES
@@ -1163,6 +1192,7 @@ handleUpdate:
 
     ;; updates that only need to happen during the title screen
 updateTitleScreen:
+    INC r_seed
     JSR UpdateTitleScreen
     JMP lateUpdate
 
