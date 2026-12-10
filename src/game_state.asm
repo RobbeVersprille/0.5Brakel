@@ -26,6 +26,8 @@
 .import InitText, InitNumbers, InitPopupScreen, InitHud, InitTitleScreen, InitCursor
 .import InitMoney
 
+.import famistudio_music_play
+
 .import ShowHud, ShowTitleScreen, SetupTitleScreen, LoadPalette
 .import ppu_mask_copy, ppu_ctrl_copy
 
@@ -56,7 +58,7 @@ initialiseReset:
     LDA #$00        
     JSR InitButtonData          ; Expects A = 0
     STA selected_building_mode
-    
+    STA flags
     LDA #TITLE_SCREEN
     STA flags
 
@@ -81,6 +83,9 @@ initialiseReset:
     ORA #RESET_FINISH
     AND #(RESET_WAIT ^ $FF)
     STA reset_flags
+    
+    LDA #0  ;; TODO: Load the title screen song here
+    JSR famistudio_music_play
 
     RTS
 
@@ -127,6 +132,9 @@ initialiseGame:
     AND #(START_WAIT ^ $FF)
     STA reset_flags
     
+    LDA #0
+    JSR famistudio_music_play
+
     RTS
 .endproc
 

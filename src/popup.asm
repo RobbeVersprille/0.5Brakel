@@ -25,6 +25,7 @@
 .include "macros.asm"
 
 .export InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
+.export SelectablePauseItemTable
 
 .importzp string_table_ptr
 .import string_table_size, nametable_offset
@@ -32,15 +33,7 @@
 .import DrawTextTable
 .import DrawAllConveyorsInRect, DrawAllRefineriesInRect, DrawAllFactoriesInRect
 
-POPUP_YPOS_OFFSET = 3
 
-POPUP_WIDTH  = 16
-POPUP_HEIGHT = 8
-
-POPUP_POS_X = (SCREEN_WIDTH - POPUP_WIDTH) / 2
-POPUP_POS_Y = ((SCREEN_HEIGHT - POPUP_HEIGHT) / 2) - POPUP_YPOS_OFFSET
-
-POPUP_NAMETABLE_OFFSET = NAMETABLE_0 + (POPUP_POS_Y * SCREEN_WIDTH) + POPUP_POS_X
 
 .segment "ZEROPAGE"
 

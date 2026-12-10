@@ -578,12 +578,11 @@ ItemTable:
 ;; start of all items that can be selected in the menu
 SELECTABLE_ITEM_AMOUNT = ItemTableEnd - SelectableItemTable
 SelectableItemTable:
-    .byte ((3 << 5) | 14), HUD_DEPOSIT_TILE, $FF
-    .byte ((3 << 5) | 16), HUD_CONVEYOR_TILE,   $FF
-    .byte ((3 << 5) | 18), HUD_REFINERY_TILE, $FF
-    .byte ((3 << 5) | 20), HUD_FACTORY_TILE, $FF
-    .byte ((3 << 5) | 22), HUD_SELLING_POINT_TILE, $FF
-    .byte ((3 << 5) | 24), HUD_AREA_TILE, $FF
+    .byte ((3 << 5) | 16), HUD_DEPOSIT_TILE, $FF
+    .byte ((3 << 5) | 18), HUD_CONVEYOR_TILE,   $FF
+    .byte ((3 << 5) | 20), HUD_REFINERY_TILE, $FF
+    .byte ((3 << 5) | 22), HUD_FACTORY_TILE, $FF
+    .byte ((3 << 5) | 24), HUD_SELLING_POINT_TILE, $FF
     .byte ((3 << 5) | 26), HUD_WORKER_TILE,      $FF
     .byte ((3 << 5) | 28), HUD_REMOVE_TILE, $FF
 
