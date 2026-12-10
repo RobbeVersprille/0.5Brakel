@@ -88,6 +88,7 @@
 .import oam_copy                      ; sprite buffer from oam.asm (sent to the PPU by TransferOamData)
 .import QueueTileWrite                ; queues a PPU write for the NMI, from ppuqueue.asm
 .import rect2_pos, rect2_dims, IsOverlappingRect
+.import ppu_ctrl_copy
 
 .export DrawAllConveyorsInRect
 .import FindFactory, TakeFactoryInput ; factory.asm
@@ -1069,12 +1070,13 @@ done:
     LDA PaletteData + 5,Y             ; colour 2: light when normal, dark when swapped
     STA PPU_DATA                      ; write $3F06
 ready:
+
     LDA conveyor_shown                ; step that is on screen
-    AND #%00000011                    ; 0 = frame A (pattern table 0), 1 = frame B (pattern table 1)
+    AND #%00000001                    ; 0 = frame A (pattern table 0), 1 = frame B (pattern table 1)
     ASL A                             ; move bit 0 up to bit 4
     ASL A                             ; ...
     ASL A                             ; ... = PPUCTRL background pattern table select
-
+    ASL A
     RTS                               ; return to caller
 .endproc
 

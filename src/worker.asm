@@ -16,7 +16,7 @@
 .export workers_size, current_worker_x, current_worker_y, current_worker_deposit, current_worker_brain
 .export InitWorkers, AddWorker, FillOAM, UpdateWorkers
 
-.import oam_copy, temp, food, HandleGameOver, SetHudUpdateFlag
+.import oam_copy, temp, food, ppu_ctrl_copy, HandleGameOver, SetHudUpdateFlag
 
 .segment "ZEROPAGE"
 
@@ -46,7 +46,8 @@ destination_y:  .res 1
 render_offset:  .res 1
 worker_tick:    .res 1  ; internal timer for syncronizing worker behavior
     UPDATE_WORKERS  = %00000011 ; every odd frame, update all workers
-    CONSUME_FOOD    = %00100000 ; after 64 frames, every worker should consume food
+    SPRITE_TABLE    = %00001000 ; every 16 frames, the sprites swap
+    CONSUME_FOOD    = %01000000 ; after 128 frames, every worker should consume food
 
 .segment "CODE"
 
@@ -230,6 +231,13 @@ end:
     ;; check if there are any workers to update
     LDA workers_size
     BEQ end
+
+    LDA worker_tick     ; load the worker tick flags in A
+    AND #SPRITE_TABLE   ; keep only the bit that determines the sprite table (this is the same bit in the ppu control)
+
+    ORA ppu_ctrl_copy   ; or with the other flags
+    STA ppu_ctrl_copy   ; store it back into the copy
+    STA PPU_CTRL        ; store into the ppu control
 
     ;; check if the workers need to consume food this frame
     LDA worker_tick

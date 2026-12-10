@@ -205,8 +205,8 @@ reset_scroll:
     
 enable_rendering:
     LDA #%10000000	; Enable NMI
+    STA ppu_ctrl_copy
 	STA PPU_CTRL
-    STA ppu_mask_copy
 	LDA #%00011110	; Enable Sprites
     STA ppu_mask_copy
 	STA PPU_MASK

@@ -477,8 +477,8 @@ end:
 ;; registers used: A, X, Y
 .proc DrawWorkerAmount
     ;; setup worker variable in numbers for decimal display
-    FillBinaryNumber workers, WORKERS_BYTES ; macro that fills number and number_size variables with arguments
-    JSR ConvertNumberToDecimal              ; call function to convert loaded values into decimal repr
+    FillBinaryNumber workers_size, WORKERS_BYTES    ; macro that fills number and number_size variables with arguments
+    JSR ConvertNumberToDecimal                      ; call function to convert loaded values into decimal repr
 
     ;; dont JSR since DrawSegments will RTS so you skip A JSR and a RTS
     JMP DrawSegments
