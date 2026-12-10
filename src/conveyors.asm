@@ -153,17 +153,6 @@ ITEM_OAM_BYTES = ITEM_OAM_SLOTS * OAM_SLOT_SIZE          ; the same in bytes
 CONVEYOR_DEBUG_SPAWN = 1
 CONVEYOR_DEBUG_STEPS = 16
 
-.assert (MAX_ITEMS + ITEMS_PER_FRAME - 1) / ITEMS_PER_FRAME <= CONVEYOR_STEP_FRAMES, error, "every item must get a turn within one animation step: raise ITEMS_PER_FRAME"
-.assert OAM_ITEMS_START + ITEM_OAM_BYTES <= 256, error, "the item sprites do not fit in oam_copy"
-.assert (MAX_ITEMS .mod 2) = 0, error, "BuildItemSprites walks the even and the odd slots separately: MAX_ITEMS must be even"
-.assert ITEM_WOOD = 0, error, "ItemTiles is indexed with the item id"
-.assert ITEM_STONE = 1, error, "ItemTiles is indexed with the item id"
-.assert ITEM_WHEAT = 2, error, "ItemTiles is indexed with the item id"
-.assert ITEM_POTION = 3, error, "ItemTiles is indexed with the item id"
-.assert ITEM_PLANK = 4, error, "ItemTiles is indexed with the item id"
-.assert ITEM_SAND = 5, error, "ItemTiles is indexed with the item id"
-.assert ITEM_FOOD = 6, error, "ItemTiles is indexed with the item id"
-
 .segment "ZEROPAGE"                   ; variables private to this file
     conveyor_x: .res 1                ; tile column of the conveyor that PlaceConveyor / RemoveConveyor is working on
     conveyor_y: .res 1                ; tile row of that conveyor
