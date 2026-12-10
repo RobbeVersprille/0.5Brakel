@@ -112,6 +112,19 @@ ITEM_SAND_PRICE = 20
 ITEM_POTION_PRICE = 99
 
 ;; ==============================================
+;;  RESOURCE NODE CONSTANTS
+;; ==============================================
+RESOURCE_NODE_MEMORY_SIZE = 3
+RESOURCE_NODES_ALLOWED = 4
+
+RESOURCE_MIN_Y = $00
+RESOURCE_MAX_Y = (HUD_POS_Y-1)/2
+
+RESOURCE_MIN_X = $00
+RESOURCE_MAX_X = SCREEN_WIDTH / 2
+
+
+;; ==============================================
 ;;  CONVEYOR CONSTANTS
 ;; ==============================================
 
@@ -123,7 +136,7 @@ MAX_ITEMS = 32                  ; item slots in conveyors.asm (6 bytes of RAM ea
 ;; ==============================================
 
 MAX_FACTORIES = 16              ;Set a limit for the number of factories in the game
-FACTORY_QUEUE_ENTRIES = 6      ; tiles in a factory (2x3 or 3x2): queue entries one placement needs
+FACTORY_QUEUE_ENTRIES = 10      ; tiles in a factory (2x3 or 3x2): queue entries one placement needs
 MAX_INVENTORY = 15             ;Limit of 1 resource that a factory can hold
 FACTORY_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
 
@@ -146,6 +159,11 @@ MAX_SELLING_POINTS = MAX_REFINERIES + MAX_FACTORIES
 RESET_COLOR_PALETTE_CLEAR = %01010101
 START_COLOR_PALETTE_CLEAR = %01010101
 
+RESET_WAIT      = %00000001
+START_WAIT      = %00000010
+RESET_FINISH    = %00000100
+START_FINISH    = %00001000
+
 ;; ==============================================
 ;;  HUD CONSTANTS
 ;; ==============================================
@@ -154,6 +172,13 @@ HUD_WIDTH   = SCREEN_WIDTH
 HUD_HEIGHT  = 7
 HUD_POS_X   = 0
 HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
+
+;; HUD UPDATE FLAGS
+HUD_UPDATE_COST     = %00000001
+HUD_HIDE_COST       = %00000010
+HUD_UPDATE_FOOD     = %00000100
+HUD_UPDATE_WORKERS  = %00001000
+HUD_UPDATE_MONEY    = %00010000
 
 .enum
     WORKER_AMOUNT_ITEM
@@ -177,6 +202,11 @@ HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
 ;;  POPUP SCREEN CONSTANTS
 ;; ==============================================
 
+SHOW_POPUP_BACKGROUND   = %00000001
+SHOW_PAUSE_SCREEN       = %00000010
+SHOW_GAMEOVER_SCREEN    = %00000100
+CLOSE_POPUP             = %00001000
+IS_VALID_UPDATE         = %10000000
 POPUP_YPOS_OFFSET = 3
 
 POPUP_WIDTH  = 16
@@ -186,14 +216,6 @@ POPUP_POS_X = (SCREEN_WIDTH - POPUP_WIDTH) / 2
 POPUP_POS_Y = ((SCREEN_HEIGHT - POPUP_HEIGHT) / 2) - POPUP_YPOS_OFFSET
 
 POPUP_NAMETABLE_OFFSET = NAMETABLE_0 + (POPUP_POS_Y * SCREEN_WIDTH) + POPUP_POS_X
-
-;; enum for pause screen states
-.enum
-    IDLE_POPUP_SCREEN
-    SHOW_PAUSE_SCREEN
-    SHOW_GAMEOVER_SCREEN
-    CLOSE_POPUP
-.endenum
 
 ;; enum for pause screen items
 .enum
@@ -293,6 +315,21 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     SELLING_POINT_TILE_UP
 
     CURSOR_TILE
+
+    TREE_TRUNK_TOP_LEFT    
+    TREE_TRUNK_BOTTOM_LEFT
+    TREE_TRUNK_TOP_RIGHT
+    TREE_TRUNK_BOTTOM_RIGHT
+
+    WHEAT_FIELD_TOP_LEFT
+    WHEAT_FIELD_BOTTOM_LEFT
+    WHEAT_FIELD_TOP_RIGHT
+    WHEAT_FIELD_BOTTOM_RIGHT
+
+    ROCK_TOP_LEFT
+    ROCK_BOTTOM_LEFT
+    ROCK_TOP_RIGHT
+    ROCK_BOTTOM_RIGHT   
 
     AREA_SELECT_CURSOR_TILE = $1C
     AREA_CORNER_TOP
