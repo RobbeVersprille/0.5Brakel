@@ -196,42 +196,30 @@ queueFull:
 
     ;item can't be used in refinery.
     JSR DeleteSprite ; If the item is not wheat, wood, or stone, delete it
-    SEC ; carry set = item not added (invalid item)
+    CLC ; carry set = item not added (invalid item)
     RTS
 
     addWheat:
-        LDA refinery_wheat, X
-        CMP #MAX_INVENTORY
-        BCS deleteSprite
-        INC refinery_wheat, X
-        JSR DeleteSprite ; Delete the wheat item after adding it to the refinery
         LDY #ITEM_FOOD ; Load the item ID for food
         JSR CreateOutputItem ; Spawn the wheat item in the refinery
-        CLC
+        SEC
         RTS
 
     addWood:
-        LDA refinery_wood, X
-        CMP #MAX_INVENTORY
-        BCS deleteSprite
-        INC refinery_wood, X
-        JSR DeleteSprite ; Delete the wood item after adding it to the refinery
         LDY #ITEM_PLANK ; Load the item ID for planks
         JSR CreateOutputItem ; Spawn the wood item in the refinery
-        CLC
+        SEC
         RTS
 
     addStone:
-        INC refinery_stone, X
-        JSR DeleteSprite ; Delete the stone item after adding it to the refinery
         LDY #ITEM_SAND ; Load the item ID for sand
-        JSR CreateOutputItem ; Spawn the Sand item in the 
-        CLC
+        JSR CreateOutputItem ; Spawn the Sand item in the refinery
+        SEC
         RTS
 
     deleteSprite:
         JSR DeleteSprite
-        CLC
+        SEC
         RTS
 
 .endproc
@@ -262,7 +250,9 @@ queueFull:
     LDX refinery_out_y                ; ...
     JSR FindConveyor                  ; carry set = yes
     BCC noConveyor                    ; no: nothing to spawn on
-
+    
+    LDA refinery_out_x
+    LDX refinery_out_y
     LDY refinery_out_item             ; the item id
     JSR SpawnItem                     ; carry clear = spawned, carry set = refused
     BCC useMaterials
