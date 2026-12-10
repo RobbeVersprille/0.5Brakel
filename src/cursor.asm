@@ -29,7 +29,9 @@
 .import SelectablePauseItemTable        ; From popup
 .import oam_copy
 .importzp conveyor_dir                  ; zp variable for conveyor direction
-.importzp refinery_dir                  ; zp variable for conveyor direction
+.importzp refinery_dir                  ; zp variable for refinary direction
+.importzp factory_dir                  ; zp variable for factory direction
+
 
 .importzp selected_building_mode, flags ; vars from ram
 
