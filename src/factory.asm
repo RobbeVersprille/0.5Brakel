@@ -732,9 +732,6 @@ skipFactory:
     STA factory_draw_lo              ; Save the low byte
     STX factory_draw_hi              ; Save the high byte
 
-    ; LDA factory_state, X         ; Get the selected factory's state
-    ; AND #ROTATION_MASK           ; Keep only the rotation bits
-
     LDA factory_dir
     AND #FACTORY_DIRECTION_MASK
 
