@@ -24,7 +24,7 @@
 .import InitOamData, InitPpuQueue, InitScroll, InitButtonData
 .import InitConveyor, InitFactory, InitRefinery
 .import InitText, InitNumbers, InitPopupScreen, InitHud, InitTitleScreen, InitCursor
-.import InitMoney
+.import InitMoney, InitWorkers
 
 .import InitPseudoRandom
 
@@ -125,6 +125,7 @@ initialiseGame:
     JSR InitPopupScreen
     JSR InitMoney
     JSR InitNumbers
+    JSR InitWorkers
 
     ;; reinitialise for resetting
     JSR InitConveyor            ; conveyor animation and items start from step 0

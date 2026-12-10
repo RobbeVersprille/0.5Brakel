@@ -84,6 +84,7 @@ PPU_QUEUE_ENTRY_SIZE = 3              ; bytes per entry
 
 OAM_SLOT_SIZE = 4                                ; bytes per sprite: y, tile, attributes, x
 OAM_CURSOR = $00                                 ; sprite 0: the cursor (lowest index = drawn in front of the others)
+OAM_WORKERS_START = $20
 OAM_CORNER1 = OAM_CURSOR + OAM_SLOT_SIZE * 1    ; sprite 1 holds the first corner
 
 
@@ -151,6 +152,12 @@ MAX_REFINERIES = 32 ; Maximum number of refineries allowed
 ;; ==============================================
 
 MAX_SELLING_POINTS = 24
+
+;; ==============================================
+;;  RESET CONSTANTS
+;; ==============================================
+
+MAX_WORKERS = 16
 
 ;; ==============================================
 ;;  RESET CONSTANTS

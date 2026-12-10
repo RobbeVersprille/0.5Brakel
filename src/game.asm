@@ -2,7 +2,7 @@
 .include "constants.asm"
 .include "macros.asm"
 
-.export LoadPalette
+.export LoadPalette, HandleGameOver
 
 .import InitConveyor, UpdateConveyor, DrawConveyor 
 .import FindConveyor                  ; is there a conveyor on this tile? (A = x, X = y)  CPU only, use it in the input
@@ -24,7 +24,7 @@
 .import RotateRefinery
 .import RemoveRefinery
 .importzp refinery_dir
-.import FindRefinery
+.import FindRefinery, FillOAM, UpdateWorkers
 
 .import InitSellingPoint
 .import PlaceSellingPoint
@@ -46,6 +46,9 @@
 .import ResetGame, StartGame
 .import DisableRendering, EnableRendering, ppu_mask_copy, reset_flags
 .import DisableNMI, EnableNMI, ppu_ctrl_copy
+
+.import current_worker_x, current_worker_y, current_worker_deposit, current_worker_brain
+.import AddWorker
 
 ;; ------------------
 ;; | BUTTON IMPORTS |
@@ -295,6 +298,7 @@ updateGameplay:
     JSR HandleHUD                  ; Handels the Update/logic of HUD
     JSR HandleCostDisplay       ; Handles the displaying of the cost indicator
 
+    JSR UpdateWorkers
     ; TODO: implement these  
     ; JSR PlaceWorker
     ; JSR HandleDestroy
@@ -524,8 +528,13 @@ attributeLoop:
 
     CheckCollection:     
     CMP #COLLECTION_STATE           ; Check if this item is selected 
-    BNE endBuild                    ; no: check next item
+    BNE CheckWorker                 ; no: check next item
     JMP HandleCollectionBuild       ; Handle the build logic for this item
+
+    CheckWorker:
+    CMP #WORKER_STATE               ; Check if this item is selected 
+    BNE endBuild                    ; no: check next item
+    JMP HandleWorkerAssignment      ; Handle the build logic for this item
 
     endBuild:
         RTS                         ; Return
@@ -816,6 +825,21 @@ startGame:
         JMP ResetGame
     endPaused:                    ; and of pause menu
         RTS
+.endproc
+
+.proc HandleGameOver
+    LDA flags
+    ORA #PAUSED_FLAG
+    STA flags
+
+    ;; disable rendering for 1 frame
+    JSR DisableRendering
+    LDA nmi_flag
+    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
+    STA nmi_flag
+
+    LDA #SHOW_GAMEOVER_SCREEN
+    JMP SetupPopupScreen
 .endproc
 
 ;*********************************************************
@@ -1109,6 +1133,21 @@ done:
     ; Byte 0 deposit index
     ; Byte 1 tile index (current position)
     ; Byte 2 resource index (destination position)
+
+    LDA cursor_x
+    JSR TileXToPixelX
+    STA current_worker_x
+    
+    LDA cursor_y
+    JSR TileXToPixelX
+    STA current_worker_y
+
+    LDA #$00
+    STA current_worker_deposit
+    STA current_worker_brain
+
+    JSR AddWorker
+
     end:
         RTS                         ; Return
 .endproc
