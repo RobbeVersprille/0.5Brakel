@@ -951,11 +951,14 @@ startGame:
     failed:
         LDA #SFX_FAILED_INPUT       ; Load the SFX index
         JSR play_sfx                ; Uses A to know witch SFX to play
+        SEC
         RTS                         ; Retun
 .endproc
 
 .proc HandleDepositBuild            ;TODO: add the build logic of deposit here 
     JSR CheckCollision              ; Check for colisions
+    BCS done                        ; check failed
+
 
     done:
         RTS                         ; Return
@@ -963,6 +966,8 @@ startGame:
 
 .proc HandleConveyorBuild           ; MAIN LOOP: builds a conveyor on the cursor tile when the build button was pressed
     JSR CheckCollision              ; Check for colisions
+    BCS done                        ; check failed
+
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
@@ -1002,10 +1007,11 @@ startGame:
 
 .proc HandleRefineryBuild           ;TODO: Make place function that works outside NMI
     JSR CheckCollision              ; Check for colisions
+    BCS done                        ; check failed
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
-    JSR PlaceRefinery              ; TODO: FIX THIS FUNCTION
+    JSR PlaceRefinery               ; TODO: FIX THIS FUNCTION
     JSR SubCostFromMoney            ; Subtract the cost from money
 
     done:
@@ -1014,6 +1020,7 @@ startGame:
 
 .proc HandleCollectionBuild         ;TODO: add the build logic of Collection here 
     JSR CheckCollision              ; Check for colisions
+    BCS done                        ; check failed
 
     done:
         RTS                         ; Return
