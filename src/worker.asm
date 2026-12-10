@@ -20,7 +20,7 @@
 
 .segment "ZEROPAGE"
 
-.segment "BSS"
+.segment "WRAM"
 WORKER_ATTRIBUTE    = $02
 WORKER_SPRITE       = WORKER_TILE
 
