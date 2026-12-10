@@ -926,24 +926,27 @@ startGame:
         RTS
 .endproc
 
+
+;; IN: A => x index to check,  X => y index to check
 .proc CheckCollision
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
+    STA temp                        ; store x index
+    STX temp+1                      ; store y index
+
     JSR FindConveyor                ; is there already a conveyor on this tile?
     BCS failed                        ; yes: can not build here
 
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
+    LDA temp                    ; the tile column under the cursor
+    LDX temp+1                      ; the tile row under the cursor
     JSR FindFactory                 ; is there already a factory on this tile?
     BCS failed                        ; yes: can not build here
 
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
+    LDA temp                    ; the tile column under the cursor
+    LDX temp+1                      ; the tile row under the cursor
     JSR FindRefinery                ; is there already a refinery on this tile?
     BCS failed                        ; yes: can not build here
 
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
+    LDA temp                    ; the tile column under the cursor
+    LDX temp+1                      ; the tile row under the cursor
     JSR FindResourceNode            ; is there a resource node on this tile?
     BCS failed                        ; yes: can not build here
     
@@ -956,6 +959,8 @@ startGame:
 .endproc
 
 .proc HandleDepositBuild            ;TODO: add the build logic of deposit here 
+    LDA cursor_x
+    LDX cursor_y
     JSR CheckCollision              ; Check for colisions
     BCS done                        ; check failed
 
@@ -965,6 +970,8 @@ startGame:
 .endproc
 
 .proc HandleConveyorBuild           ; MAIN LOOP: builds a conveyor on the cursor tile when the build button was pressed
+    LDA cursor_x
+    LDX cursor_y
     JSR CheckCollision              ; Check for colisions
     BCS done                        ; check failed
 
@@ -1006,6 +1013,8 @@ startGame:
 .endproc
 
 .proc HandleRefineryBuild           ;TODO: Make place function that works outside NMI
+    LDA cursor_x
+    LDX cursor_y
     JSR CheckCollision              ; Check for colisions
     BCS done                        ; check failed
 
@@ -1019,6 +1028,8 @@ startGame:
 .endproc
 
 .proc HandleCollectionBuild         ;TODO: add the build logic of Collection here 
+    LDA cursor_x
+    LDX cursor_y
     JSR CheckCollision              ; Check for colisions
     BCS done                        ; check failed
 
