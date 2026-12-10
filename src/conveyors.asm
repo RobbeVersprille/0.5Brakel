@@ -635,9 +635,90 @@ lookAhead:
     STA item_ndir,X                   ; it slides there on the next animation step and turns onto that belt
     RTS                               ; return to caller
 notConveyor:
-    ;; TODO: handle item hand of to a building (factory, refinery, selling point) here. The building can take the item and make it disappear.
-    
+    JSR TryHandItemToBuilding           ; the buildings can take it (for the types whose ITEM_HOOK_... switch is on)
 done:
+    RTS                               ; return to caller
+.endproc
+
+;---------------------------------------------------------------------
+; TryHandItemToBuilding - the cell in front of an item is not a conveyor: is it a building that takes the item?
+; IN: item_cur = the item, item_tx / item_ty = the cell in front of it
+;
+; Every building type has two subroutines, and a switch above (ITEM_HOOK_...) that you set to 1 when they exist:
+;   FindX          IN: A = x, X = y (tile)        OUT: carry set = a building X covers that tile, X = its slot
+;                                                       carry clear = none (CPU only, like FindConveyor)
+;                  A building that covers more than one tile (a factory) must answer for every tile it covers.
+;   TakeXInput     IN: A = item id, X = slot      OUT: carry set = taken (it is in the building now),
+;                                                       carry clear = refused (full / not wanted): the item waits
+;                  The building must not touch OAM: when it takes the item, FreeItem makes the sprite disappear.
+; Each type is its own proc, because ca65 wants the .if on file level and not inside a proc.
+;---------------------------------------------------------------------
+.proc TryHandItemToBuilding
+    JSR TryHandToFactory                ; a factory in front of the item?
+    BCS done                          ; yes: it took the item, or it is full and the item waits
+    JSR TryHandToRefinery               ; a refinery?
+    BCS done                          ; yes
+    JSR TryHandToSellingPoint           ; a selling point? (if not, the item waits at the end of the belt)
+done:
+    RTS                               ; return to caller
+.endproc
+
+; OUT of each TryHandToX: carry set = a building of that type is in front of the item (it took the item, or is full),
+;                       carry clear = no building of that type is there
+.proc TryHandToFactory
+    LDA item_tx                       ; the cell in front of the item
+    LDX item_ty                       ; ...
+    JSR FindFactory                   ; X = the factory's slot
+    BCC none                          ; no factory there
+    LDY item_cur                      ; Y = the item
+    LDA item_type,Y                   ; A = its item id
+    JSR TakeFactoryInput              ; the factory handles the incoming item
+    BCC waits                         ; refused: the item waits on the belt
+    LDX item_cur                      ; X = the item
+    JSR FreeItem                      ; make its sprite disappear and free the slot
+waits:
+    SEC                               ; carry set = a factory is in front of the item
+    RTS                               ; return to caller
+none:
+    CLC                               ; carry clear = no factory there
+    RTS                               ; return to caller
+.endproc
+
+.proc TryHandToRefinery
+;     LDA item_tx                       ; the cell in front of the item
+;     LDX item_ty                       ; ...
+;     JSR FindRefinery                  ; X = the refinery's slot
+;     BCC none                          ; no refinery there
+;     LDY item_cur                      ; Y = the item
+;     LDA item_type,Y                   ; A = its item id
+;     JSR TakeRefineryInput             ; the refinery handles the incoming item
+;     BCC waits                         ; refused: the item waits on the belt
+;     LDX item_cur                      ; X = the item
+;     JSR FreeItem                      ; make its sprite disappear and free the slot
+; waits:
+;     SEC                               ; carry set = a refinery is in front of the item
+;     RTS                               ; return to caller
+; none:
+;     CLC                               ; carry clear = no refinery there
+    RTS                               ; return to caller
+.endproc
+
+.proc TryHandToSellingPoint
+;     LDA item_tx                       ; the cell in front of the item
+;     LDX item_ty                       ; ...
+;     JSR FindSellingPoint              ; X = the selling point's slot
+;     BCC none                          ; no selling point there
+;     LDY item_cur                      ; Y = the item
+;     LDA item_type,Y                   ; A = its item id
+;     JSR TakeSellingPointInput         ; the selling point handles the incoming item (sells it)
+;     BCC waits                         ; refused: the item waits on the belt
+;     LDX item_cur                      ; X = the item
+;     JSR FreeItem                      ; make its sprite disappear and free the slot
+; waits:
+;     SEC                               ; carry set = a selling point is in front of the item
+;     RTS                               ; return to caller
+; none:
+;     CLC                               ; carry clear = no selling point there
     RTS                               ; return to caller
 .endproc
 
