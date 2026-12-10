@@ -1,5 +1,6 @@
 ; Tom's Favourite NES Game
 .include "constants.asm"
+.include "macros.asm"
 
 .export LoadPalette, HandleGameOver
 
@@ -16,10 +17,12 @@
 .import RotateFactory                  ; turn the direction that PlaceFactory uses
 .import DestroyFactory                 ; remove one factory tile (PPU address in A / X)     ONLY USE IN NMI
 .import FindFactory                    ; is there a factory on this tile? (A = x, X = y)  CPU only, use it in the input
+.import RemoveFactory                  ; remove a factory (A = x, X = y), its tile is queued for the NMI   CALL FROM THE MAIN LOOP
 
 .import InitRefinery
 .import PlaceRefinery
 .import RotateRefinery
+.import RemoveRefinery
 .importzp refinery_dir
 .import FindRefinery, FillOAM, UpdateWorkers
 
@@ -27,14 +30,15 @@
 .import InitOamData, TransferOamData, oam_copy ; importing the OAMDMA logic
 .import InitMoney, InitNumbers, AddMoney, SubMoney, SubCostFromMoney
 .import cost, money
-.import ShowHud, InitHud, UpdateItemAmount, ShowCost, HideCost
+.import ShowHud, InitHud, SetHudUpdateFlag, UpdateHud
 .import InitText
-.import popup_state, InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
-.import SetupTitleScreen, ShowTitleScreen, UpdateTitleScreen, InitTitleScreen, HandleTitleStartPress
-.import UpdateScroll, InitScroll
+.import UpdatePopupScreen, SetupPopupScreen, UpdateTitleScreen, HandleTitleStartPress
+.import IsOverlappingRectTest
+.import UpdateScroll
 
 .import ResetGame, StartGame
-.import DisableRendering, EnableRendering, ppu_mask_copy
+.import DisableRendering, EnableRendering, ppu_mask_copy, reset_flags
+.import DisableNMI, EnableNMI, ppu_ctrl_copy
 
 ;; ------------------
 ;; | BUTTON IMPORTS |
@@ -54,8 +58,16 @@
 .import InitCursor
 .import UpdateCursor
 .import UpdateCursorInHud
+.import UpdateCursorInPausedMenu
+
+.import TileYToOamY, TileXToPixelX, GetCorner1
+
+
 .import MoveCursorInWorld
+.import MoveCursorInPauzeMenu
 .import ResetCursorPos
+.import ResetCursorAdons
+.import GetCornerPos
 
 .importzp cursor_x
 .importzp cursor_y
@@ -63,7 +75,11 @@
 .importzp selected_building_mode, flags
 .import temp
 
+.import r_seed
+.import PlaceResourceNodes, FindResourceNode
+
 .export nmi_flag
+ 
 
 .setcpu "6502"
 
@@ -87,6 +103,15 @@
         WAIT_RENDER_FRAME   = %00001000 ; flag that tells the main loop to wait a frame before enabling rendering
         SKIP_NMI            = %00010000 ; skip nmi
 
+    big_update_flags: .res 1
+        START_GAME      = %00000001
+        RESET_GAME    = %00000010
+        UPDATE_POPUP    = %00000100
+
+
+.segment "BSS"
+    del_x:  .res 1          ; tile the scan continues from next frame
+    del_y:  .res 1          ; tile the scan continues from next frame 
 .segment "CODE"
 ;;code from the book
 ; FamiStudio config.
@@ -126,6 +151,7 @@ reset:                             ; Reset label
 
     INX             ; X = 0 (FF + 1 = 0 )
     STX PPU_CTRL    ; Disable NMI
+    STX ppu_ctrl_copy
     STX PPU_MASK    ; Disable rendering
     STX $4010       ; Disable DMC IRQ
     STX $4015       ; Disable APU channels
@@ -137,8 +163,7 @@ reset:                             ; Reset label
     LDA #$00
     STA sfx_channel
     STA nmi_flag                ; no NMI has happened yet
-
-    JSR ResetGame
+    STA big_update_flags
 
     ;; code from the book
     LDA #1
@@ -149,6 +174,9 @@ reset:                             ; Reset label
     LDY #.hibyte(sounds)
     JSR famistudio_sfx_init
     ;;
+    
+    JSR ResetGame
+    
 
 wait_vblank:                       ; Wait for the PPU to start
     BIT PPU_STATUS        ; Reads the PPU-status; bit 7 = VBlank on/off
@@ -168,6 +196,7 @@ reset_scroll:
 enable_rendering:
     LDA #%10000000	; Enable NMI
 	STA PPU_CTRL
+    STA ppu_mask_copy
 	LDA #%00011110	; Enable Sprites
     STA ppu_mask_copy
 	STA PPU_MASK
@@ -188,7 +217,7 @@ enable_rendering:
 checkWaitFrame:
     LDA nmi_flag                ; load nmi flags in A
     AND #WAIT_RENDER_FRAME      ; check if we need to wait a frame to enable rendering
-    BEQ checkEnableRendering    ; if not check if rendering needs to be enabled
+    BEQ checkStartFinish        ; if not check if rendering needs to be enabled
 
     ;; disable wait frame flag
     LDA nmi_flag
@@ -198,19 +227,32 @@ checkWaitFrame:
     ;; skip other to first update
     JMP earlyUpdate
 
-checkEnableRendering:
-    ;; check if rendering needs to be enabled
-    LDA nmi_flag
-    AND #ENABLE_RENDERING   ; check if ENABLE_RENDERING flag is set
-    BEQ earlyUpdate         ; if not, go to first update
+checkStartFinish:
+    LDA reset_flags
+    AND #START_FINISH
+    BEQ checkResetFinish
 
-    ;; disable enable frame flag
+    ;; disable start finish flag
+    LDA reset_flags
+    AND #(START_FINISH ^ $FF)
+    STA reset_flags
+
+    JMP setEnableRenderingFlag
+
+checkResetFinish:
+    LDA reset_flags
+    AND #RESET_FINISH
+    BEQ earlyUpdate
+    
+    ;; disable reset finish flag
+    LDA reset_flags
+    AND #(RESET_FINISH ^ $FF)
+    STA reset_flags
+
+setEnableRenderingFlag:
     LDA nmi_flag
-    AND #(ENABLE_RENDERING ^ $FF)
+    ORA #ENABLE_RENDERING
     STA nmi_flag
-
-    ;; enable rendering
-    JSR EnableRendering
 
 earlyUpdate:
     
@@ -235,14 +277,20 @@ updateGameplay:
     AND #PAUSED_FLAG               ; check bit 0 of the flags is set
     BNE end                        ; Game paused skip all other code
 
+    JSR HandleDelete               ; Deletes shit in an area
+
+    LDA flags                      ; Load the flags
+    AND #DELETING_FLAG             ; Check if currently deleting shit
+    BNE end                        ; Thing are beeing deleted fack al the other shit
+
     JSR HanldeWorldMovement        ; Handels the movement in the world
     JSR HandleBuild                ; Handels Build Logic
     JSR HandleHUD                  ; Handels the Update/logic of HUD
+    JSR HandleCostDisplay       ; Handles the displaying of the cost indicator
 
     JSR UpdateWorkers
     ; TODO: implement these  
     ; JSR PlaceWorker
-    ; JSR SelectArea
     ; JSR HandleDestroy
 
 lateUpdate:
@@ -375,7 +423,7 @@ attributeLoop:
     skipRight:
     JSR UpdateCursorInHud           ; Updates the cursor to be on the correct Hud Button
     JSR UpdateCostDisplay           ; Updates the Cost display to the correct selected "item"
-    
+
     LDA #A_BUTTON                   ; Load the bitmask in A
     JSR CheckButtonPressed          ; Check if button was pressed
     BCC endHandleHud                ; Carry clear so no new press
@@ -392,12 +440,16 @@ attributeLoop:
     ORA #IS_BUILDING_FLAG           ; Set is building flag 
     STA flags                       ; Store the new flag
     JSR ResetCursorPos              ; Reset the cursor to the grid
-    JMP endHandleHud                ; Skip to end
+    
+    JMP endHandleHud                ; Skip To end
 
     AddDebugAmount:                 ; Add the debug amount of coins to money 
        LDX #$00                     ; Set the offset to 0
        LDA #DEBUG_COIN_AMOUNT       ; Load the debug amount
        JSR AddMoney                 ; Subroutine from money
+
+       LDA #HUD_UPDATE_MONEY
+       JSR SetHudUpdateFlag
 
     endHandleHud:
         JSR UpdateCursor            ; Update the OAM_copy with new pos
@@ -421,7 +473,7 @@ attributeLoop:
     SBC cost + 1                    ; Subtract cost from money (byte 1)
     LDA money + 2                   ; Load money (byte 2)
     SBC #0                          ; byte 2: cost has no byte here, so subtract 0 plus the borrow
-    BCC endhandleBuild              ; carry clear -> money < cost so we cant afford
+    BCC failedBuild                 ; carry clear -> money < cost so we cant afford
 
     JSR Build                       ; Handel the specific build logic of the selected item 
 
@@ -431,6 +483,11 @@ attributeLoop:
     BCC endhandleBuild              ; No new press skip Rotate logic
 
     JSR Rotate                      ; Rotate teh selected item
+    JMP endhandleBuild
+    
+    failedBuild:
+        LDA #SFX_FAILED_INPUT       ; Select failed effect
+        JMP play_sfx                ; play selected effect
 
     endhandleBuild:
         RTS                         ; Return
@@ -468,6 +525,174 @@ attributeLoop:
         RTS                         ; Return
 .endproc
 
+.proc HandleDelete
+    LDA selected_building_mode      ; Load the selected building
+    CMP #DESTROY_STATE              ; Check if this item is selected 
+    BNE done                        ; Not In destroy state so skip the build/rotate logic
+    
+    LDA flags
+    AND #IS_BUILDING_FLAG           ; only on the grid, not while browsing the HUD
+    BEQ done                        ; Still in Hud so not yet deleting
+
+    LDA flags                       ; Load the flags
+    AND #DELETING_FLAG              ; Check the delete flag
+    BNE delete                      ; Deleting flag set so start deleting
+
+    JSR HandleAreaSelection         ; Handle the selection of the deletion area
+    BCC done                        ; Carry clear so not the second corner set no deletion yet
+
+    JSR InitDeleteArea
+
+    LDA flags                       ; Load the flags
+    ORA #DELETING_FLAG              ; Delete flag enablen
+    STA flags                       ; Store the flags
+delete:
+    JMP DeleteStep                  ; Do the actual deletions of things
+done:
+    RTS                             ; Return
+.endproc
+
+.proc DeleteStep
+    JSR LoadDeleteBounds            ; bounds again every frame (temp does not survive frames)
+
+nextTile:
+    LDA temp+3                      ; Load the Max Y
+    CMP del_y                       ; Check if del y > max y
+    BCC finished                    ; del_y > max y: whole area done
+
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
+    JSR FindConveyor                ; Check if tile is a conveyor
+    BCS hitConveyor                 ; Convayor found go to delete it
+
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
+    JSR FindFactory                 ; Check if tile is factory
+    BCS hitFactory                  ; Factory found go delete it
+
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
+    JSR FindRefinery                ; Check if tile is refinery
+    BCS hitRefinery                 ; Refinery found go delete it
+
+    JSR AdvanceDeleteTile           ; Go to next tile
+    JMP nextTile                    ; Jump back to top because nothing got deleted
+
+hitConveyor:
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
+    JSR RemoveConveyor              ; carry clear = removed
+    BCS retry                       ; PPU queue full: same tile again next frame
+    JMP removed                     ; go to removed
+
+hitFactory:
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
+    JSR RemoveFactory                ; carry clear = removed
+    BCS retry                       ; PPU queue full: same tile again next frame
+    JMP removed
+
+hitRefinery:
+    LDA del_x                       ; Load the X pos of delete tile
+    LDX del_y                       ; Load the Y pos of the delete tile
+    JSR RemoveRefinery                ; carry clear = removed
+    BCS retry                       ; PPU queue full: same tile again next frame
+    ; TODO: remove refinery
+removed:
+    JSR AdvanceDeleteTile           ; Somethng got removed advance to the next tile
+retry:
+    RTS                             ; Return
+
+finished:
+    LDA flags                       ; load the flags
+    AND #(DELETING_FLAG ^ $FF)      ; disable deleting flag
+    AND #(IS_BUILDING_FLAG ^ $FF)   ; Disable the is building flag
+    AND #(BUILD_MENU_FLAG ^ $FF)    ; Disable the build menu    
+    STA flags                       ; Store the new flags
+    JSR ResetCursorAdons            ; reset the OAM_COPY corner tiles
+    JMP InitDeleteArea              ; Use init as a reset
+.endproc
+
+.proc InitDeleteArea                ; Set the tile to delete in the top left corner
+    JSR LoadDeleteBounds            ; Get min and max of x and y
+    LDA temp+0                      ; load min x
+    STA del_x                       ; store the min x
+    LDA temp+2                      ; load the min y
+    STA del_y                       ; Store the min y
+    RTS                             ; Return
+.endproc
+
+;; Reads the selection rectangle from the corner sprites.
+;; OUT: temp+0 = min x, temp+1 = max x, temp+2 = min y, temp+3 = max y
+;; registers used: A, X, Y
+.proc LoadDeleteBounds
+    LDY #1                          ; sprite 1: (corner1 x, corner1 y)
+    JSR GetCornerPos                ; A = tile x, X = tile y
+    STA temp+0                      ; Store x
+    STA temp+1                      ; Store x
+    STX temp+2                      ; Store y
+    STX temp+3                      ; Store y
+
+    LDY #2                          ; sprite 2: (corner2 x, corner2y), the other diagonal
+    JSR GetCornerPos                ; A = tile x, X = tile y
+    CMP temp+0                      ; check if x > old x
+    BCS newMaxX                     ; x >= first x: it is the right side
+    STA temp+0                      ; otherwise it is the left side
+    JMP doY
+newMaxX:
+    STA temp+1                      ; store the max x
+
+doY:
+    CPX temp+2                      ; Compare the y pos
+    BCS newMaxY                     ; y >= first y: it is the bottom side
+    STX temp+2                      ; otherwise it is the top side
+    RTS                             ; Return
+newMaxY:                        
+    STX temp+3                      ; store the max y
+    RTS                             ; return
+.endproc
+
+
+
+.proc AdvanceDeleteTile             ; uses the bounds that LoadDeleteBounds put in temp
+    INC del_x                       ; Increment the tile to delete x pos
+    LDA temp+1                      ; max x
+    CMP del_x                       ; compare the max with the current x to delete
+    BCS done                        ; max x >= del_x: still in this row
+    LDA temp+0                      ; min x
+    STA del_x                       ; back to the left edge
+    INC del_y                       ; next row
+done:
+    RTS
+.endproc
+
+;; Returns Carry flag: 0 => not done, 1 => area has been selected
+.proc HandleAreaSelection           ; Handles the selection of the area to be deleted
+    LDA #A_BUTTON                   ; Load A bitmask
+    JSR CheckButtonPressed          ; Check if a is pressed
+    BCC notPressed                  ; Carry clear => not pressed 
+
+    LDA oam_copy + OAM_CORNER1      ; Load the y pos of the first corner
+    CMP #$FF                        ; check if it is #FF
+    BNE confirm                     ; if it is not the first corner has been set so jump to confirm the area to delete
+
+    LDA cursor_y                    ; Load the cursor y pos
+    JSR TileYToOamY                 ; Convert the tile y to an adress
+    STA oam_copy + OAM_CORNER1      ; Store the y address in the oam_copy at byte 1 of corner1
+    LDA cursor_x                    ; Load the cursor x pos
+    JSR TileXToPixelX               ; Convert the tile x pos to an adress 
+    STA oam_copy + OAM_CORNER1 + 3  ; Store the x address in the oam_copy at byte 3 of corner1
+    JSR UpdateCursor                ; Update the cursor to draw the corners te right way
+notPressed:
+    CLC                             ; Clear the carry because the second corner has not been set
+    RTS                             ; Return
+
+confirm:                            ; corner 2 = the cursor, nothing to store
+    SEC                             ; Set de carry because second corner got set
+    RTS                             ; Return
+.endproc
+
+
 ;; check if the game needs to start
 .proc HandleStartGame
     ;; check if the start button is pressed
@@ -484,15 +709,12 @@ handlePress:
     RTS
 
 startGame:
-    JSR DisableRendering    ; disable rendering
+    ; JSR DisableRendering    ; disable rendering
     
-    ;; enable rendering next frame
-    LDA nmi_flag                                ; load nmi flags in A
-    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME) ; or in the desired flags
-    STA nmi_flag                                ; store new flags in nmi flags
+    LDA big_update_flags
+    ORA #START_GAME
+    STA big_update_flags
 
-    JSR StartGame   ; initialise everything for starting the game
-    
     ;; disable title screen flag
     LDA flags                   ; load game flags in A
     AND #(TITLE_SCREEN ^ $FF)   ; disable TITLE_SCREEN flag
@@ -505,37 +727,76 @@ startGame:
     ;; check if start button is pressed
     LDA #START_BUTTON       ; Load bitmask in A
     JSR CheckButtonPressed  ; Check for new press of start button
-    BCC endPaused           ; Carry clear so no new press
+    BCC endPausedToggle           ; Carry clear so no new press
 
     ;; disable rendering for 1 frame
-    JSR DisableRendering
-    LDA nmi_flag
-    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
-    STA nmi_flag
+    ;JSR DisableRendering
+    LDA big_update_flags
+    ORA #UPDATE_POPUP
+    STA big_update_flags
 
     ; Toggle paused flag
-    LDA flags        ; Load flags
-    EOR #PAUSED_FLAG ; Flip (Paused flag)
-    STA flags        ; Save new state
+    LDA flags                         ; Load flags
+    EOR #PAUSED_FLAG                  ; Flip (Paused flag)
+    AND #(PAUSE_MENU_SELECTION ^ $FF) ; Set this flag to 0 to start at contiune
+    STA flags                         ; Save new state
 
     AND #PAUSED_FLAG    ; test the flag we just stored
     BNE now_paused
 
-    LDA #CLOSE_POPUP
-    JSR SetupPopupScreen
-
-    LDA #SFX_BUTTON_UNPRESSED   ; Load the SFX index
-    JSR play_sfx              ; Uses A to know witch SFX to play
-    JMP endPaused
+    JMP closePopup       ; Jump to logic to close the popup
 
     now_paused:
         LDA #SHOW_PAUSE_SCREEN
         JSR SetupPopupScreen
+        JSR UpdateCursorInPausedMenu ; Set the cursor in the popup   
         
-        LDA #SFX_BUTTON_PRESSED   ; Load the SFX index
-        JSR play_sfx              ; Uses A to know witch SFX to play
+        LDA #SFX_BUTTON_PRESSED      ; Load the SFX index
+        JSR play_sfx                 ; Uses A to know witch SFX to play
 
-    endPaused:                               ; End of the HandlePaused logic
+    endPausedToggle:                 ; End of the HandlePaused toggle logic
+
+    LDA flags                        
+    AND #PAUSED_FLAG
+    BEQ endPaused
+
+    JSR MoveCursorInPauzeMenu
+    LDA #A_BUTTON
+    JSR CheckButtonPressed
+    BCC endPaused                   
+
+    LDA flags                       ; Load th flags
+    AND #PAUSE_MENU_SELECTION       ; Check the PAUSE_MENU_SELECTION
+    BNE backToStartLogic            ; Flag was set so QUIT
+
+    LDA flags                       ; Load flags
+    EOR #PAUSED_FLAG                ; Flip (Paused flag)
+    STA flags                       ; Store the new state
+
+    closePopup:
+        JSR DisableRendering
+        LDA nmi_flag
+        ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
+        STA nmi_flag
+
+        LDA #CLOSE_POPUP
+        JSR SetupPopupScreen
+
+
+        LDA #SFX_BUTTON_UNPRESSED   ; Load the SFX index
+        JSR play_sfx                ; Uses A to know witch SFX to play
+
+        JMP endPaused               ; Jump to the and of the toggle logic
+
+    backToStartLogic: 
+        JSR DisableRendering
+        LDA nmi_flag
+        ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
+        STA nmi_flag
+        PLA                       ; Remove last return adress
+        PLA                       ; remove second part of last return address
+        JMP ResetGame
+    endPaused:                    ; and of pause menu
         RTS
 .endproc
 
@@ -607,19 +868,10 @@ startGame:
 
     @conveyor:
     CMP #CONVEYOR_STATE
-    BNE @areaSelect
+    BNE @factory
     LDA #COST_CONVEYOR_BYTE1
     STA cost
     LDA #COST_CONVEYOR_BYTE2
-    STA cost + 1
-    RTS
-
-    @areaSelect:
-    CMP #AREA_SELECT_STATE
-    BNE @factory
-    LDA #COST_AREA_SELECT_BYTE1
-    STA cost
-    LDA #COST_AREA_SELECT_BYTE2
     STA cost + 1
     RTS
 
@@ -717,70 +969,141 @@ startGame:
 .endproc
 
 
+;; IN: A => x index to check,  X => y index to check
+.proc CheckCollision
+    STA temp                        ; store x index
+    STX temp+1                      ; store y index
+
+    JSR FindConveyor                ; is there already a conveyor on this tile?
+    BCS failed                        ; yes: can not build here
+
+    LDA temp                    ; the tile column under the cursor
+    LDX temp+1                      ; the tile row under the cursor
+    JSR FindFactory                 ; is there already a factory on this tile?
+    BCS failed                        ; yes: can not build here
+
+    LDA temp                    ; the tile column under the cursor
+    LDX temp+1                      ; the tile row under the cursor
+    JSR FindRefinery                ; is there already a refinery on this tile?
+    BCS failed                        ; yes: can not build here
+
+    LDA temp                    ; the tile column under the cursor
+    LDX temp+1                      ; the tile row under the cursor
+    JSR FindResourceNode            ; is there a resource node on this tile?
+    BCS failed                        ; yes: can not build here
+    
+    RTS                             ; Return
+    failed:
+        LDA #SFX_FAILED_INPUT       ; Load the SFX index
+        JSR play_sfx                ; Uses A to know witch SFX to play
+        SEC
+        RTS                         ; Retun
+.endproc
+
 .proc HandleDepositBuild            ;TODO: add the build logic of deposit here 
+    LDA cursor_x
+    LDX cursor_y
+    JSR CheckCollision              ; Check for colisions
+    BCS done                        ; check failed
+
 
     done:
         RTS                         ; Return
 .endproc
 
 .proc HandleConveyorBuild           ; MAIN LOOP: builds a conveyor on the cursor tile when the build button was pressed
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    JSR FindConveyor                ; is there already a conveyor on this tile?
-    BCS done                        ; yes: can not build here
+    LDA cursor_x
+    LDX cursor_y
+    JSR CheckCollision              ; Check for colisions
+    BCS done                        ; check failed
 
-    ; TODO: also refuse when a factory or refinery is on this tile
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceConveyor               ; add it to the list, the NMI draws it
+    BCS done                        ; Max conveyors reached
     JSR SubCostFromMoney            ; Subtract the cost from money
 
-    done:
-        RTS                         ; Return
+    LDA #HUD_UPDATE_MONEY
+    JSR SetHudUpdateFlag
+
+done:
+    RTS                            ; return to Main
 .endproc
 
 .proc HandleFactoryBuild            ; MAIN LOOP: builds a factory on the cursor tile when the build button was pressed
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
-    JSR FindConveyor                ; is there already a factory on this tile?
-    
+    JSR FindConveyor                ; is there already a conveyor on this tile?
     BCS done                        ; yes: can not build here
 
-    ; TODO: also refuse when a factory or refinery is on this tile
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindFactory                 ; is there already a factory on this tile?
+    BCS done                        ; yes: can not build here
+
+    LDA cursor_x                    ; the tile column under the cursor
+    LDX cursor_y                    ; the tile row under the cursor
+    JSR FindRefinery                ; is there already a refinery on this tile?
+    BCS done                        ; yes: can not build here
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceFactory                ; add it to the list, the NMI draws it
+    BCS done
     JSR SubCostFromMoney            ; Subtract the cost from money
     done:
         RTS                         ; return to Main
 .endproc
 
 .proc HandleRefineryBuild           ;TODO: Make place function that works outside NMI
-    LDA cursor_x                    ; the tile column under the cursor
-    LDX cursor_y                    ; the tile row under the cursor
-    ;JSR FindRefinery              ; Is there already a refinery here
-    JSR FindConveyor                ; is there already a factory on this tile?
-
-    BCS done
+    LDA cursor_x
+    LDX cursor_y
+    JSR CheckCollision              ; Check for colisions
+    BCS done                        ; check failed
 
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
-    JSR PlaceRefinery              ; TODO: FIX THIS FUNCTION
+    JSR PlaceRefinery               ; TODO: FIX THIS FUNCTION
     JSR SubCostFromMoney            ; Subtract the cost from money
+
+    LDA #HUD_UPDATE_MONEY
+    JSR SetHudUpdateFlag
 
     done:
         RTS                         ; Return
 .endproc
 
 .proc HandleCollectionBuild         ;TODO: add the build logic of Collection here 
+    LDA cursor_x
+    LDX cursor_y
+    JSR CheckCollision              ; Check for colisions
+    BCS done                        ; check failed
 
     done:
         RTS                         ; Return
 .endproc
 
-.proc HandleCostDisplay            ; Determens wheter the cost should be displayed or not    
+
+
+.proc HandleWorkerAssignment
+    LDA #A_BUTTON
+    JSR CheckButtonPressed
+    BCC end
+    ; only assign to deposit
+    ; when check if ontop of deposit => yes show linked area
+    ; No area => unable to link to deposit
+    ; 
+
+    ;; Memory table
+    ; Byte 0 deposit index
+    ; Byte 1 tile index (current position)
+    ; Byte 2 resource index (destination position)
+    end:
+        RTS                         ; Return
+.endproc
+
+.proc HandleCostDisplay             ; Determens wheter the cost should be displayed or not    
     LDA flags
     AND #BUILD_MENU_FLAG
     BEQ unDisplayCost              ; Not in build menu mode so hide the cost
@@ -789,13 +1112,17 @@ startGame:
     CMP #DEBUG_COIN_STATE
     BEQ unDisplayCost              ; Debug coin is selected so hide the cost 
 
-    JSR ShowCost                   ; Show the cost (cost value gets set outside of NMI)
+    LDA #HUD_UPDATE_COST
+    JSR SetHudUpdateFlag
+
     RTS
     
     unDisplayCost:                 ; Hide the cost (no longer in Menu or on debug item)
-        JSR HideCost
+        LDA #HUD_HIDE_COST
+        JSR SetHudUpdateFlag
         RTS
 .endproc
+
 
 
 ; INTERRUPTROUTINES
@@ -806,11 +1133,73 @@ startGame:
     TYA                         ; save Y
     PHA                         ; ...
 
-    JSR TransferOamData
-
+    ;; check if this nmi should be skipped
     LDA nmi_flag
     AND #SKIP_NMI
-    BNE skipNMI
+    BEQ checkEnableRendering    ; if not, check if rendering should be enabled
+
+    DisableFlags SKIP_NMI, nmi_flag
+    JMP skipNMI ; skip this nmi
+
+checkEnableRendering:
+    ;; check if rendering needs to be enabled
+    LDA nmi_flag
+    AND #ENABLE_RENDERING       ; check if ENABLE_RENDERING flag is set
+    BEQ bigUpdate   ; if not, go to first update
+
+    ;; disable enable frame flag
+    DisableFlags ENABLE_RENDERING, nmi_flag
+
+    ;; enable rendering
+    JSR EnableRendering
+
+    JMP lateUpdate
+
+    ;; check if a big update needs to be done
+bigUpdate:
+    LDA big_update_flags    ; load big update flags in A
+    BEQ earlyUpdate         ; if flags are all 0, no big update necessary
+
+    ;; disable nmi and rendering for big update
+    JSR DisableNMI
+    JSR DisableRendering
+
+    @checkStartGame:
+        ;; check if game should start
+        LDA big_update_flags
+        AND #START_GAME
+        BEQ @checkResetGame
+
+        DisableFlags START_GAME, big_update_flags
+        JSR StartGame
+
+    @checkResetGame:
+        ;; check if game should reset
+        LDA big_update_flags
+        AND #RESET_GAME
+        BEQ @checkUpdatePopup
+
+        DisableFlags RESET_GAME, big_update_flags
+        JSR ResetGame
+        
+    @checkUpdatePopup:
+        ;; check if popup should update
+        LDA big_update_flags
+        AND #UPDATE_POPUP
+        BEQ endBigUpdate
+
+        DisableFlags UPDATE_POPUP, big_update_flags
+        JSR UpdatePopupScreen
+
+endBigUpdate:
+    ;; next nmi should be skipped to make sure its a proper nmi
+    SetFlags (ENABLE_RENDERING | SKIP_NMI), nmi_flag
+
+    JSR EnableNMI
+    JMP skipNMI
+
+earlyUpdate:
+    JSR TransferOamData
 
 handleUpdate:
     LDA flags
@@ -819,24 +1208,22 @@ handleUpdate:
 
     ;; updates that only need to happen during the title screen
 updateTitleScreen:
+    INC r_seed
     JSR UpdateTitleScreen
     JMP lateUpdate
 
     ;; updates that only need to happen during gameplay
 updateGameplay:
     JSR UpdatePopupScreen
-    
-    ;; TODO Check with viktor if this is needed and not the all hud update 
-    LDA #(MONEY_AMOUNT_ITEM | FOOD_AMOUNT_ITEM)
-    JSR UpdateItemAmount
-    
-    JSR HandleCostDisplay       ; Handles the displaying of the cost indicator
+    JSR UpdateHud
+
+SkipHudUpdate:
     JSR FlushPpuQueue           ; send the PPU writes that the main loop queued (conveyor tiles)
     
     JSR DrawConveyor            ; palette writes, returns PPUCTRL bit 4 in A
     ORA #%10000000              ; PPUCTRL bit 7: keep NMI enabled (OR in your other PPUCTRL bits)
+    STA ppu_ctrl_copy
     STA PPU_CTRL                ; must come after the palette writes
-
 
     ;; all updates that needs to be done at the end
 lateUpdate:
@@ -852,11 +1239,11 @@ skipNMI:
     PLA                         ; restore X
     TAX                         ; ...
     PLA                         ; restore A
-    
     RTI                         ; Return from NMI-interrupt
+
 .endproc
 
-irq:                               ; IRA INTERUPT
+irq:                               ; IRQ INTERUPT
     RTI                    ; Return from IRQ-interrupt
 
 

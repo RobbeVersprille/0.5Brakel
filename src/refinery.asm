@@ -2,12 +2,23 @@
 .import TransferOamData, oam_copy ; importing OAM
 .import QueueTileWrite
 .import SpawnItem
+.import rect2_pos, rect2_dims, IsOverlappingRect
 
-.export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery
+.import FindConveyor
+
+.export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery, RemoveRefinery, TakeRefineryInput, DrawAllRefineriesInRect
 .exportzp refinery_dir
 
 ;macros
 DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
+
+;lookup tables for the x and y step per direction (right, down, left, up)
+;used for the output tile position of the refinery
+RefineryOutDx:
+    .byte $01, $00, $FF, $00          ; x step per direction (right, down, left, up)
+RefineryOutDy:
+    .byte $00, $01, $00, $FF          ; y step per direction
+
 .segment "ZEROPAGE"          ; Zero page variables
 
 refinery_index: .res 1                    ; Reserve 1 byte for refinery index
@@ -16,13 +27,17 @@ refinery_tile_y: .res 1                 ; y position of the refinery tile
 refinery_dir: .res 1                      ; the direction of the refinery
 refinery_find_x: .res 1
 refinery_find_y: .res 1
+refinery_out_x: .res 1
+refinery_out_y: .res 1
+refinery_out_item: .res 1
+
+incoming_item: .res 1
 
 .segment "BSS"              ; BSS variables
 
 refinery_wheat: .res MAX_REFINERIES       ; Reserve 1 byte for wheat ingredient
 refinery_wood: .res MAX_REFINERIES        ; Reserve 1 byte for wood ingredient
 refinery_stone: .res MAX_REFINERIES       ; Reserve 1 byte for stone ingredient
-refinery_output: .res MAX_REFINERIES      ; Reserve 1 byte for output
 refinery_x: .res MAX_REFINERIES             ; x position
 refinery_y: .res MAX_REFINERIES             ; y position
 refinery_state: .res MAX_REFINERIES         ; the state of the refinery
@@ -71,7 +86,6 @@ refineryInitLoop:                    ; Loop through all refinery slots
     STA refinery_wheat, X                ; Reset wheat inventory
     STA refinery_wood, X                 ; Reset wood inventory
     STA refinery_stone, X                ; Reset stone inventory
-    STA refinery_output, X               ; Reset output potion
     STA refinery_x, X
     STA refinery_y, X
 
@@ -139,8 +153,10 @@ found:                                ; X = the free slot
     STA refinery_x, X                 ; save the refinery's X position
     LDA refinery_tile_y
     STA refinery_y, X                 ; save the refinery's Y position
-    LDA #IS_PLACED
-    STA refinery_state, X             ; the slot is in use now
+    LDA refinery_dir                  ; the direction it is placed with
+    AND #DIRECTION_MASK               ; keep bits 0-1
+    ORA #IS_PLACED                    ; + bit 7: the slot is in use
+    STA refinery_state, X             ; save state (placed + direction)
     CLC                               ; carry clear = placed
     RTS                               ; return to caller
 queueFull:
@@ -157,4 +173,218 @@ queueFull:
     STA refinery_dir                  ; save new direction
 
     RTS                               ; return
+.endproc
+
+;; draws all refineries that overlap with a specified rectangle
+;; @param rect1_pos: position of rect to compare to
+;; @param rect1_dims: dimensions of rect to compare to
+;; registers used: A, X, Y
+.proc DrawAllRefineriesInRect
+    ;; setup dimensions for refineries
+    LDA #$00            ; load 0 in A
+    TAY                 ; y needs to be zero to start incrementing so transfer it already
+    STA rect2_dims      ; store 0 in x dimension
+    STA rect2_dims + 1  ; store 0 in y dimension
+
+    ;; check if there are any refineries in the list by looking at the first refinery
+loopRefinery:
+    LDA refinery_state, Y   ; load state of refinery in A
+    AND #IS_PLACED          ; check if refinery is placed
+    BEQ end                 ; if not, all refineries are checked so go to end
+
+    LDA refinery_x, Y   ; load refinery x position in A
+    STA rect2_pos       ; store it as x pos of second rect
+    STA refinery_tile_x ; store it in refinery tile for getting address later
+    LDA refinery_y, Y   ; load refinery y position in A
+    STA rect2_pos + 1   ; store it as y pos of second rect
+    STA refinery_tile_y ; store it in refinery tile for getting address later
+
+    JSR IsOverlappingRect   ; check if refinery overlaps the rect to draw
+    BCC skipRefinery        ; if not, skip this refinery
+
+    ;; the refinery is in the rect so draw it
+    JSR PositionToAddress   ; get address of refinery in vram
+    STX PPU_ADDR            ; store high byte of vram addr
+    STA PPU_ADDR            ; store low byte of vram addr
+
+    LDA refinery_state, Y       ; get refinery state
+    AND #DIRECTION_MASK         ; keep only direction bits
+    CLC                         ; clear carry for arithmetic
+    ADC #REFINERY_TILE_RIGHT    ; add the first refinery tile to the direction
+
+    STA PPU_DATA    ; store refinery tile in vram
+
+skipRefinery:
+    INY
+    JMP loopRefinery
+
+end:
+    RTS
+.endproc
+
+;----------------------------------------------------------------------
+; TakeRefineryInput - Add the incoming item to the refinery's inventory
+; IN: A = incoming item ID, X = refinery index (you can get this from FindRefinery)
+; OUT: carry clear = item added, carry set = item not added (invalid item)
+; Does not touch the PPU. Changes A and X.
+;----------------------------------------------------------------------
+.proc TakeRefineryInput
+    STA incoming_item
+    LDX refinery_index
+
+    ;check the incoming item and add it to the refinery's inventory
+    CMP #ITEM_WHEAT
+    BEQ addWheat
+
+    CMP #ITEM_WOOD
+    BEQ addWood
+
+    CMP #ITEM_STONE
+    BEQ addStone
+
+    ;item can't be used in refinery.
+    CLC ; carry set = item not added (invalid item)
+    RTS
+
+    addWheat:
+        LDA refinery_wheat, X
+        CMP #MAX_INVENTORY
+        BCS done
+        INC refinery_wheat, X
+        LDY #ITEM_FOOD ; Load the item ID for food
+        JSR CreateOutputItem ; Spawn the wheat item in the refinery
+        SEC
+        RTS
+
+    addWood:
+        LDA refinery_wood, X
+        CMP #MAX_INVENTORY
+        BCS done
+        INC refinery_wood, X
+        LDY #ITEM_PLANK ; Load the item ID for planks
+        JSR CreateOutputItem ; Spawn the wood item in the refinery
+        SEC
+        RTS
+
+    addStone:
+        LDA refinery_stone, X
+        CMP #MAX_INVENTORY
+        BCS done
+        INC refinery_stone, X
+        LDY #ITEM_SAND ; Load the item ID for sand
+        JSR CreateOutputItem ; Spawn the Sand item in the 
+        SEC
+        RTS
+
+    done:
+        SEC
+        RTS
+
+.endproc
+
+.proc DeleteSprite
+    LDA #$00
+    STA oam_copy, Y ; Delete the sprite from OAM
+    RTS
+.endproc
+
+.proc CreateOutputItem
+    
+    STY refinery_out_item             ; keep the item id (Y is needed as table index)
+    LDA refinery_state, X             ; state of this refinery
+    AND #DIRECTION_MASK               ; bits 0-1 = its direction
+    TAY                               ; Y = index in the step tables
+
+    LDA refinery_x, X                 ; x of the refinery
+    CLC                               ; clear carry before adding
+    ADC RefineryOutDx, Y              ; one tile further in its direction ($FF = -1)
+    STA refinery_out_x                ; x of the tile in front of it
+    LDA refinery_y, X                 ; y of the refinery
+    CLC                               ; clear carry before adding
+    ADC RefineryOutDy, Y              ; one tile further in its direction
+    STA refinery_out_y                ; y of the tile in front of it
+
+    LDA refinery_out_x                ; is there a conveyor on that tile?
+    LDX refinery_out_y                ; ...
+    JSR FindConveyor                  ; carry set = yes
+    BCC noConveyor                    ; no: nothing to spawn on
+
+    LDA refinery_out_x                ; x position
+    LDX refinery_out_y                ; y position
+    LDY refinery_out_item             ; the item id
+    JSR SpawnItem                     ; carry clear = spawned, carry set = refused
+    BCC useMaterials
+
+    RTS                               ; return to caller
+    noConveyor:
+        SEC                               ; carry set = refused
+        RTS                               ; return to caller
+
+    useMaterials:
+        
+        LDA incoming_item
+        CMP #ITEM_WOOD
+        BNE checkStone
+        DEC refinery_wood
+        RTS
+
+        checkStone:
+            LDA incoming_item
+            CMP #ITEM_STONE
+            BNE checkWheat
+            DEC refinery_stone 
+            RTS
+        
+        checkWheat:
+            LDA incoming_item
+            CMP #ITEM_WHEAT
+            BNE done
+            DEC refinery_wheat
+
+    done:
+        RTS
+
+.endproc
+
+;----------------------------------------------------------------------
+;RemoveRefinery - Remove the refinery from the tile (and the PPU)
+; IN: A = x (tile column), X = y (tile row), Y = refinery index (you can get this from FindRefinery)
+; OUT: carry clear = removed, carry set = there was no refinery there (or the PPU queue was full: nothing changed)
+;----------------------------------------------------------------------
+.proc RemoveRefinery
+    STA refinery_tile_x
+    STX refinery_tile_y
+
+    JSR FindRefinery
+    BCC noRefinery ; no refinery found, nothing to remove
+    STX refinery_index
+    
+    LDY #EMPTY_TILE                   ; Y = the tile to write: the empty tile
+    JSR PositionToAddress             ; A = low byte, X = high byte of its PPU address
+    JSR QueueTileWrite                ; the NMI will write it
+    BCS noRefinery                    ; queue full: nothing was changed
+
+    JSR ResetRefinery                 ; reset the refinery's inventory and state
+    CLC                               ; carry clear = removed
+    RTS                               ; return to caller
+    noRefinery:
+        SEC ; carry set = no refinery found
+        RTS ; return to caller
+.endproc
+
+.proc ResetRefinery
+    LDY refinery_index
+    LDA #$00                     ; reset value
+
+    STA refinery_wheat, Y                ; Reset wheat inventory
+    STA refinery_wood, Y                 ; Reset wood inventory
+    STA refinery_stone, Y                ; Reset stone inventory
+    STA refinery_dir, Y                  ; Reset direction
+    STA refinery_state, Y                ; Reset state
+
+    LDA #$FF
+
+    STA refinery_x, Y
+    STA refinery_y, Y
+    RTS
 .endproc

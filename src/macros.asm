@@ -60,3 +60,23 @@
     EOR #to_toggle  ; xor with flag to toggle
     STA flags       ; store back into flags
 .endmacro
+
+;; sets the bits in a specific variable
+;; @param to_enable: bitmask to set
+;; @param flags: variable of the flags
+;; registers used: A
+.macro SetFlags to_enable, flags
+    LDA flags
+    ORA #to_enable
+    STA flags
+.endmacro
+
+;; disables the bits in a specific variable
+;; @param to_disable: bitmask to set
+;; @param flags: variable of the flags
+;; registers used: A
+.macro DisableFlags to_disable, flags
+    LDA flags
+    AND #(to_disable ^ $FF)
+    STA flags
+.endmacro

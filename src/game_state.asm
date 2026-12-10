@@ -19,25 +19,40 @@
 
 .include "constants.asm"
 
-.export ResetGame, StartGame
+.export ResetGame, StartGame, reset_flags
 
 .import InitOamData, InitPpuQueue, InitScroll, InitButtonData
 .import InitConveyor, InitFactory, InitRefinery
 .import InitText, InitNumbers, InitPopupScreen, InitHud, InitTitleScreen, InitCursor
 .import InitMoney, InitWorkers
 
+.import InitPseudoRandom
+
+.import famistudio_music_play
+
 .import ShowHud, ShowTitleScreen, SetupTitleScreen, LoadPalette
+.import ppu_mask_copy, ppu_ctrl_copy
 
 .importzp selected_building_mode, flags
 
+.import InitResourceNodes
+
+
 .segment "BSS"
 temp:   .res 1
+
+reset_flags: .res 1
+
 
 .segment "CODE"
 
 ;; resets everything to the state as if the game just turned on
 ;; registers used: A, X, Y
 .proc ResetGame
+    LDA reset_flags
+    ORA #RESET_WAIT
+    STA reset_flags
+
     LDA #EMPTY_TILE
     JSR ClearNametables
 
@@ -48,7 +63,7 @@ initialiseReset:
     LDA #$00        
     JSR InitButtonData          ; Expects A = 0
     STA selected_building_mode
-    
+    STA flags
     LDA #TITLE_SCREEN
     STA flags
 
@@ -69,13 +84,28 @@ initialiseReset:
     JSR SetupTitleScreen
     JSR ShowTitleScreen
 
+    LDA reset_flags
+    ORA #RESET_FINISH
+    AND #(RESET_WAIT ^ $FF)
+    STA reset_flags
+    
+    LDA #0  ;; TODO: Load the title screen song here
+    JSR famistudio_music_play
+
     RTS
 
 .endproc
 
+
+
 ;; resets everything so the gameplay can start
 ;; registesr used: A, X, Y
 .proc StartGame
+
+    LDA reset_flags
+    ORA #START_WAIT
+    STA reset_flags
+
     LDA #EMPTY_TILE
     JSR ClearNametables
 
@@ -86,6 +116,8 @@ initialiseGame:
     JSR InitOamData
     JSR InitPpuQueue            ; empty queue for the PPU writes of the main loop
     JSR LoadPalette
+
+    JSR InitPseudoRandom        ; Set the random seed based on the frames spend on the start menu
 
     ;; initialise the rest of the game
     JSR InitCursor
@@ -102,8 +134,17 @@ initialiseGame:
 
     ; reset scroll
     JSR InitScroll
+    JSR InitResourceNodes       ; Init the resource nodes
 
     JSR ShowHud
+
+    LDA reset_flags
+    ORA #START_FINISH
+    AND #(START_WAIT ^ $FF)
+    STA reset_flags
+    
+    LDA #0
+    JSR famistudio_music_play
 
     RTS
 .endproc
