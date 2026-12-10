@@ -16,7 +16,7 @@
 .export workers_size
 .export InitWorkers, AddWorker, FillOAM, UpdateWorkers
 
-.import oam_copy, temp, food, HandleGameOver
+.import oam_copy, temp, food, HandleGameOver, SetHudUpdateFlag
 
 .segment "ZEROPAGE"
 
@@ -138,6 +138,9 @@ copyWorker:
     STA workers_brain, X        ; store it in workers_brain at the end
 
     INC workers_size    ; increment amount of workers stored
+
+    LDA #HUD_UPDATE_WORKERS
+    JMP SetHudUpdateFlag
 
 end:
     RTS
@@ -283,6 +286,10 @@ end:
     LDA #$00
 end:
     STA food
+
+    LDA #HUD_UPDATE_FOOD
+    JSR SetHudUpdateFlag
+
     RTS
 .endproc
 
