@@ -22,6 +22,7 @@
 
 .import FindRefinery
 .import FindConveyor
+.import FindDeposit
 
 .export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory
 .export factory_state       ;
@@ -392,6 +393,11 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     LDA factory_check_tile_x
     LDX factory_check_tile_y
     JSR FindRefinery                ; is there a refinery on this tile?
+    BCS done                        ; yes: carry set = blocked
+
+    LDA factory_check_tile_x
+    LDX factory_check_tile_y
+    JSR FindDeposit                 ; is there a deposit on this tile?
     BCS done                        ; yes: carry set = blocked
 
     LDA factory_check_tile_x
