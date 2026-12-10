@@ -741,7 +741,7 @@ none:
     LDY item_cur                      ; Y = the item
     LDA item_type,Y                   ; A = its item id
     JSR TakeRefineryInput             ; the refinery handles the incoming item
-    BCS waits                         ; refused: the item waits on the belt
+    BCC waits                         ; refused: the item waits on the belt
     LDX item_cur                      ; X = the item
     JSR RemoveItem                      ; make its sprite disappear and free the slot
 waits:
