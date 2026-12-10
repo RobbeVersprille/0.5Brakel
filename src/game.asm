@@ -40,6 +40,9 @@
 .import DisableRendering, EnableRendering, ppu_mask_copy, reset_flags
 .import DisableNMI, EnableNMI, ppu_ctrl_copy
 
+.import current_worker_x, current_worker_y, current_worker_deposit, current_worker_brain
+.import AddWorker
+
 ;; ------------------
 ;; | BUTTON IMPORTS |
 ;; ------------------
@@ -518,8 +521,13 @@ attributeLoop:
 
     CheckCollection:     
     CMP #COLLECTION_STATE           ; Check if this item is selected 
-    BNE endBuild                    ; no: check next item
+    BNE CheckWorker                 ; no: check next item
     JMP HandleCollectionBuild       ; Handle the build logic for this item
+
+    CheckWorker:
+    CMP #WORKER_STATE               ; Check if this item is selected 
+    BNE endBuild                    ; no: check next item
+    JMP HandleWorkerAssignment      ; Handle the build logic for this item
 
     endBuild:
         RTS                         ; Return
@@ -1099,6 +1107,21 @@ done:
     ; Byte 0 deposit index
     ; Byte 1 tile index (current position)
     ; Byte 2 resource index (destination position)
+
+    LDA cursor_x
+    JSR TileXToPixelX
+    STA current_worker_x
+    
+    LDA cursor_y
+    JSR TileXToPixelX
+    STA current_worker_y
+
+    LDA #$00
+    STA current_worker_deposit
+    STA current_worker_brain
+
+    JSR AddWorker
+
     end:
         RTS                         ; Return
 .endproc

@@ -13,7 +13,7 @@
 .include "constants.asm"
 .include "macros.asm"
 
-.export workers_size
+.export workers_size, current_worker_x, current_worker_y, current_worker_deposit, current_worker_brain
 .export InitWorkers, AddWorker, FillOAM, UpdateWorkers
 
 .import oam_copy, temp, food, HandleGameOver, SetHudUpdateFlag
@@ -74,6 +74,8 @@ resources: .word $18E0
     INX                 ; increment byte index
     CPX #MAX_WORKERS    ; check if end is reached
     BNE @loop           ; if not, continue looping
+
+    RTS
 
     LDA #$00
     STA current_worker_x
@@ -240,6 +242,10 @@ end:
     LDA #$00
     STA worker_tick
 
+    ;; check if all food is gone
+    LDA food    ; load food in A
+    BEQ end     ; check if its 0, if so, dont fill oam and just go to the end
+
     ;; since timer got reset to 0, skip ticking the timer
     JMP FillOAM
 
@@ -304,6 +310,7 @@ end:
 
 checkResource:
     LDA workers_brain, X
+    STA current_worker_brain
     AND #HAS_RESOURCE       ; check if the worker has a resource
     BEQ getResourcePosition ; if so, move to deposit
 
