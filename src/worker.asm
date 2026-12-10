@@ -222,6 +222,10 @@ end:
 .endproc
 
 .proc UpdateWorkers
+    ;; check if there are any workers to update
+    LDA workers_size
+    BEQ end
+
     ;; check if the workers need to consume food this frame
     LDA worker_tick
     AND #CONSUME_FOOD
@@ -265,7 +269,7 @@ updateOAM:
     JMP FillOAM
 
 end:
-    ; RTS
+    RTS
 .endproc
 
 .proc ConsumeFood
