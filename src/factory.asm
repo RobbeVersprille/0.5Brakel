@@ -165,7 +165,6 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     recipeComplete:              ; All three categories satisfied
     ;TODO: MAKE POTIONS
     JSR FactoryCreatePotion      ; Create potion sprite if recipe is valid
-    SEC
     RTS
 
     invalidRecipe:               ; If any ingredient is zero, the recipe is invalid
@@ -176,10 +175,12 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 
 .proc FactoryCreatePotion   ; Create potion sprite
 
-    STY factory_out_item              ; keep the item id (Y is needed as table index)
-    STX factory_index
+    STX factory_index                 ; Save the current factory slot
+    LDA #ITEM_POTION                  ; Set the output item to potion
+    STA factory_out_item              ; Save the output item ID
+
     LDA factory_state, X              ; state of this factory
-    AND #FACTORY_DIRECTION_MASK               ; bits 0-1 = its direction
+    AND #FACTORY_DIRECTION_MASK       ; bits 0-1 = its direction
     TAY                               ; Y = index in the step tables
 
     LDA factory_x, X                  ; x of the refinery
@@ -204,12 +205,12 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     
     LDX factory_index
     JSR UseMaterials
-    CLC
+    SEC
     RTS
     
     noConveyor:
     refused:
-        SEC
+        CLC
         RTS     ; return to caller
 
 .endproc                     ; End subroutine
@@ -666,7 +667,7 @@ refused:
 
 .proc TakeFactoryInput        ; Take input from conveyor belt and add to factory inventory
     STA factory_input_item          ; Save the incoming item ID to the factory input item variable
-    LDX factory_index               ; Load the current factory index
+    STX factory_index               ; Load the current factory index
 
     ;ADD TO INVENTORY
     CMP #ITEM_PLANK                  ; Check if the item is plank
@@ -678,7 +679,7 @@ refused:
     CMP #ITEM_WHEAT                  ; Check if the item is wheat
     BEQ addWheat                     ; If it is, branch to add wheat
 
-    SEC
+    CLC
     RTS
 
     addPlank:                        ; Add plank to factory inventory
@@ -705,6 +706,6 @@ refused:
     ; DELETE SPRITE
     deleteSprite:                        ; Delete the sprite coming into the factory
     ;JSR FactoryDeleteMaterials       ; Call the FactoryDeleteMaterials subroutine to remove the sprite
-
+    SEC
     RTS                          ; Return from subroutine
 .endproc                     ; End subroutine
