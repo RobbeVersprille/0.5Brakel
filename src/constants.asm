@@ -104,6 +104,13 @@ ITEM_PLANK  = $04
 ITEM_SAND   = $05
 ITEM_FOOD   = $06
 
+ITEM_WOOD_PRICE = 5
+ITEM_STONE_PRICE = 5
+ITEM_WHEAT_PRICE = 5
+ITEM_PLANK_PRICE = 20
+ITEM_SAND_PRICE = 20
+ITEM_POTION_PRICE = 99
+
 ;; ==============================================
 ;;  CONVEYOR CONSTANTS
 ;; ==============================================

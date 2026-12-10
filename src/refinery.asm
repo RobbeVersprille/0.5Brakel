@@ -8,9 +8,6 @@
 .export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery, RemoveRefinery, RefineryTakeInput
 .exportzp refinery_dir
 
-;macros
-DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
-
 ;lookup tables for the x and y step per direction (right, down, left, up)
 ;used for the output tile position of the refinery
 RefineryOutDx:
@@ -153,7 +150,7 @@ found:                                ; X = the free slot
     LDA refinery_tile_y
     STA refinery_y, X                 ; save the refinery's Y position
     LDA refinery_dir                  ; the direction it is placed with
-    AND #DIRECTION_MASK               ; keep bits 0-1
+    AND #FACTORY_DIRECTION_MASK               ; keep bits 0-1
     ORA #IS_PLACED                    ; + bit 7: the slot is in use
     STA refinery_state, X             ; save state (placed + direction)
     CLC                               ; carry clear = placed
@@ -168,7 +165,7 @@ queueFull:
     LDA refinery_dir                  ; load current direction
     CLC                               ; clear carry before adding
     ADC #$01                          ; next direction
-    AND #DIRECTION_MASK               ; wrap 3 -> 0
+    AND #FACTORY_DIRECTION_MASK               ; wrap 3 -> 0
     STA refinery_dir                  ; save new direction
 
     RTS                               ; return
@@ -246,7 +243,7 @@ queueFull:
     
     STY refinery_out_item             ; keep the item id (Y is needed as table index)
     LDA refinery_state, X             ; state of this refinery
-    AND #DIRECTION_MASK               ; bits 0-1 = its direction
+    AND #FACTORY_DIRECTION_MASK               ; bits 0-1 = its direction
     TAY                               ; Y = index in the step tables
 
     LDA refinery_x, X                 ; x of the refinery

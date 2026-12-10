@@ -580,10 +580,10 @@ hitRefinery:
     JMP removed
 
 hitSellingPoint:
-    LDA del_x
-    LDX del_y
-    JSR RemoveSellingPoint
-    BCS retry
+    LDA del_x                       ; x position of delete tile
+    LDX del_y                       ; y position of delete tile
+    JSR RemoveSellingPoint          ; carry clear = removed
+    BCS retry                       ; PPU queue full: same tile again next frame 
 
 removed:
     JSR AdvanceDeleteTile           ; Somethng got removed advance to the next tile
@@ -1064,6 +1064,7 @@ startGame:
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceSellingPoint           ; TODO: FIX THIS FUNCTION
     BCS done
+
     JSR SubCostFromMoney            ; Subtract the cost from money
 
     done:

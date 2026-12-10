@@ -1,9 +1,9 @@
 .include "constants.asm"
 .import QueueTileWrite
+.import AddMoney
+
 
 .export InitSellingPoint, FindSellingPoint, PlaceSellingPoint, RotateSellingPoint, RemoveSellingPoint
-
-DIRECTION_MASK = %00000011
 
 .segment "ZEROPAGE"
 
@@ -22,9 +22,6 @@ selling_point_y: .res MAX_SELLING_POINTS
 selling_point_state: .res MAX_SELLING_POINTS
     IS_PLACED = %10000000
 .segment "CODE"
-
-;TODO: RemoveSellingPoint
-;TODO: SellItem
 
 .proc InitSellingPoint
     LDX #$00    ; index
@@ -96,7 +93,7 @@ selling_point_state: .res MAX_SELLING_POINTS
 
     findFree:
         LDA selling_point_state, X      
-        BPL found                       ; if empty, go to next
+        BPL found                       ; if IS_PLACED is clear, slot is free
         INX
         CPX #MAX_SELLING_POINTS         ; reached end of list?
         BNE findFree
@@ -121,7 +118,7 @@ selling_point_state: .res MAX_SELLING_POINTS
         LDA selling_point_tile_y
         STA selling_point_y, X          ; save y position
         LDA selling_point_dir
-        AND #DIRECTION_MASK
+        AND #FACTORY_DIRECTION_MASK
         ORA #IS_PLACED
         STA selling_point_state, X      ; save the state (direction and is_placed)
         CLC                             ; clear the carry (placed)
@@ -136,34 +133,41 @@ selling_point_state: .res MAX_SELLING_POINTS
     LDA selling_point_dir           ; load direction
     CLC                             ; clear carry before adding
     ADC #$01                        ; next direction
-    AND #DIRECTION_MASK             ; wrap 3 -> 0
+    AND #FACTORY_DIRECTION_MASK             ; wrap 3 -> 0
     STA selling_point_dir           ; save new direction
 
     RTS
 .endproc
 
+;----------------------------------------------------------------------
+; RemoveSellingPoint - Remove the selling point from the tile (and the PPU)
+; IN: A = x (tile column), X = y (tile row), Y = selling point index (you can get this from FindSellingPoint)
+; OUT: carry clear = removed, carry set = there was no refinery there (or the PPU queue was full: nothing changed)
+;----------------------------------------------------------------------
 .proc RemoveSellingPoint
     STA selling_point_tile_x
     STX selling_point_tile_y
     STY selling_point_index
 
-    JSR FindSellingPoint
-    BCC noSellingPoint
+    JSR FindSellingPoint        
+    BCC noSellingPoint          ; no selling point here, skip
 
-    LDY #EMPTY_TILE
-    JSR PositionToAddress
+    STX selling_point_index
+
+    LDY #EMPTY_TILE             ; empty tile to write
+    JSR PositionToAddress       ; A = low byte, X = high byte
     JSR QueueTileWrite
-    BCS noSellingPoint
+    BCS noSellingPoint          ; queue was full
 
-    LDA #$00
-    STA selling_point_state
-    LDA selling_point_tile_x
-    CLC
-    RTS
+    LDA #$00                    ; value to reset selling point state 
+    LDY selling_point_index
+    STA selling_point_state, Y     
+    CLC                         ; removed, set carry
+    RTS                         ; return
 
     noSellingPoint:
-        SEC
-        RTS
+        SEC             ; fail, indicated by set carry
+        RTS             ; return
 .endproc
 
 .proc PositionToAddress
@@ -185,4 +189,30 @@ selling_point_state: .res MAX_SELLING_POINTS
     ORA selling_point_tile_x               ; + the column = low byte
 
     RTS                               ; return to caller
+.endproc
+
+;----------------------------------------------------------------------
+; SellItem - sell the incoming item and add the coins/food to the player
+; IN: A = Item_ID
+; OUT: carry clear = item sold and coins/food added to player
+;      carry set = item could not be sold and was voided
+;----------------------------------------------------------------------
+.proc SellItem
+
+    CMP #ITEM_PLANK
+    BEQ sellPlanks
+
+    CMP #ITEM_SAND
+    BEQ sellSand
+
+    CMP #ITEM_POTION
+    BEQ sellPotion
+
+    sellPlanks:
+
+    sellSand:
+
+    sellPotion:
+
+    RTS     ; return
 .endproc
