@@ -14,6 +14,7 @@
 .export UpdateCursorInPausedMenu
 .export MoveCursorInWorld
 .export MoveCursorInPauzeMenu
+.export MoveCursorToGameOver
 .export ResetCursorPos
 .export TileYToOamY, TileXToPixelX
 .export ResetCursorAdons
@@ -27,10 +28,13 @@
 
 .import SelectableItemTable             ; From HUD
 .import SelectablePauseItemTable        ; From popup
+.import SelectableGameoverItemTable     ; From gameover
 .import oam_copy
 .importzp conveyor_dir                  ; zp variable for conveyor direction
-.importzp refinery_dir                  ; zp variable for refinery direction
-.importzp selling_point_dir                  ; zp variable for selling point direction
+.importzp refinery_dir                  ; zp variable for refinary direction
+.importzp factory_dir                   ; zp variable for factory direction
+.importzp selling_point_dir             ; zp variable for selling point direction
+
 
 .importzp selected_building_mode, flags ; vars from ram
 
@@ -57,7 +61,7 @@
 .endproc
 
 .proc UpdateCursor                  ; Updates the cursor x an y pos in the oam copy for its position on the grid
-    LDX #START_ADDRESS_CURSOR_OAM   ; Load the start index in oam_copy
+    LDX #OAM_CURSOR                 ; Load the start index in oam_copy
     LDA cursor_y                    ; y index of cursor location
     JSR TileYToOamY                 ; Convert index to coord
     STA oam_copy, X                 ; Store the Y pos in oam_copy
@@ -203,6 +207,31 @@ endMoveInWorld:
         RTS                         ; Return
 .endproc
 
+.proc MoveCursorToGameOver
+    JSR ResetCursorAdons
+    LDA SelectableGameoverItemTable ; Select the data from the popup SelectableItemTable
+    TAY                             ; Store the data in Y register
+
+    LSR                             ; left shift
+    LSR                             ; left shift
+    LSR                             ; left shift
+    LSR                             ; left shift
+    LSR                             ; Shift out x pos only keeping y pos (3 high bits)     
+    
+    CLC                             ; Clear the carry
+    ADC #POPUP_POS_Y                ; Add the popup Y Pos
+
+    STA cursor_y                    ; Store Y pos in the cursor_y
+    TYA                             ; reload the data from the HUD SelectableItemTable stored in Y
+    AND #%00011111                  ; AND to keep only the lower 5 bits
+    CLC                             ; Clear the carry
+    ADC #POPUP_POS_X                ; Add the popup x pos
+
+    STA cursor_x                    ; Store the new X pos
+    JSR UpdateCursor                ; Update the cursor
+    RTS
+.endproc
+
 .proc ResetCursorPos                ; Resets the cursor position
     LDA #CURSOR_START_POS_Y         ; Load the default value for the cursor Y Index
     STA cursor_y                    ; Reset cursor_y to center ich of screen
@@ -220,6 +249,10 @@ endMoveInWorld:
     LDA flags                         ; Save new state
     AND #PAUSED_FLAG                  ; test the flag we just stored
     BNE skipBuild                     ; currently paused so skip the cursor building sprite
+    
+    LDA flags                         ; Save new state
+    AND #GAME_OVER_FLAG               ; test the flag we just stored
+    BNE skipBuild                     ; currently game over so skip the cursor building sprite
 
     LDA flags                       ; Load flags
     AND #IS_BUILDING_FLAG           ; Check if building
@@ -274,9 +307,7 @@ endMoveInWorld:
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsFactory:         ; Set Sprite as factory
-            LDA #HUD_FACTORY_TILE       ; TODO SET Factory and rotation sprite instead of this
-            STA oam_copy, X
-            JMP endBuildModes
+            JMP UpdateCursorAddons
         SetSpriteAsRefinery:        ; Set Sprite as refinery
             LDA #REFINERY_TILE_RIGHT
             CLC
@@ -300,16 +331,104 @@ endMoveInWorld:
 
     endBuildModes:    
         INX                         ; Increment X
+    setPallet:
         LDA #GHOST_PALLETTE         ; Set cursor palet to ghost pallet
         STA oam_copy, X             ; Store that pallet
     end:
         RTS                         ; Return
 .endproc
 
-.proc UpdateCursorAddons            ; entered with JMP, X = byte 1; ends with X = byte 2
-    TXA
-    PHA
+FactoryCursorTable:
+    ; 0 deg
+    .byte FACTORY_0_TOP0_TILE,    FACTORY_0_TOP1_TILE
+    .byte FACTORY_0_TOP2_TILE,    FACTORY_0_BOTTOM0_TILE
+    .byte FACTORY_0_BOTTOM1_TILE, FACTORY_0_BOTTOM2_TILE
 
+    ; 90 deg 
+    .byte FACTORY_90_TOP0_TILE,    FACTORY_90_TOP1_TILE,    FACTORY_90_TOP2_TILE
+    .byte FACTORY_90_BOTTOM0_TILE, FACTORY_90_BOTTOM1_TILE, FACTORY_90_BOTTOM2_TILE
+
+    ; 180 deg 
+    .byte FACTORY_180_TOP0_TILE,    FACTORY_180_TOP1_TILE
+    .byte FACTORY_180_TOP2_TILE,    FACTORY_180_BOTTOM0_TILE
+    .byte FACTORY_180_BOTTOM1_TILE, FACTORY_180_BOTTOM2_TILE
+
+    ; 270 deg 
+    .byte FACTORY_270_TOP0_TILE,    FACTORY_270_TOP1_TILE,    FACTORY_270_TOP2_TILE
+    .byte FACTORY_270_BOTTOM0_TILE, FACTORY_270_BOTTOM1_TILE, FACTORY_270_BOTTOM2_TILE
+
+; Writes the 6 factory ghost sprites into oam_copy, starting at OAM_CURSOR.
+; The tiles come from FactoryCursorTable (6 per rotation, reading order); the position
+; of every sprite is walked: x += 8 per column, and after the last column x is reset
+
+; Uses: temp + 0 (width), temp + 1 (columns left in this row), temp + 2 (base pixel x),
+;       temp + 3 (current OAM y), temp + 4 (current pixel x), temp + 5 (end index / helper)
+.proc SetCursorAsFactory
+    LDA cursor_x                ; tile x
+    JSR TileXToPixelX           ; A = pixel x
+    STA temp + 2                ; base pixel x (start of every row)
+    STA temp + 4                ; current pixel x
+    LDA cursor_y                ; tile y
+    JSR TileYToOamY             ; A = OAM y (pixel y - 1)
+    STA temp + 3                ; current OAM y
+
+    LDA factory_dir             ; rotation 0-3
+    AND #$01                    ; 0 for 0 / 180 deg, 1 for 90 / 270 deg
+    CLC                         ; clear carry before ADC
+    ADC #$02                    ; width = 2 or 3 columns
+    STA temp                    ; store the width
+    STA temp + 1                ; columns left in the first row
+
+    LDA factory_dir             ; rotation 0-3
+    ASL                         ; * 2
+    STA temp + 5                ; keep dir * 2
+    ASL                         ; * 4
+    CLC                         ; clear carry before ADC
+    ADC temp + 5                ; * 6 = first tile of this rotation
+    TAY                         ; Y = index into FactoryCursorTable
+    CLC                         ; clear carry before ADC
+    ADC #$06                    ; + 6 sprites
+    STA temp + 5                ; end index
+
+    LDX #OAM_CURSOR             ; X = offset into oam_copy
+@loop:
+    LDA temp + 3                ; current OAM y
+    STA oam_copy, X             ; OAM byte 0: y
+    INX                         ; next OAM byte
+    LDA FactoryCursorTable, Y   ; tile id
+    STA oam_copy, X             ; OAM byte 1: tile
+    INX                         ; next OAM byte
+    LDA #GHOST_PALLETTE         ; every factory ghost sprite uses the ghost palette
+    STA oam_copy, X             ; OAM byte 2: attributes
+    INX                         ; next OAM byte
+    LDA temp + 4                ; current pixel x
+    STA oam_copy, X             ; OAM byte 3: x
+    INX                         ; next OAM sprite
+    INY                         ; next tile in the table
+
+    DEC temp + 1                ; one column less in this row
+    BEQ @newRow                 ; row is full, go to the next row
+    LDA temp + 4                ; current pixel x
+    CLC                         ; clear carry before ADC
+    ADC #$08                    ; next column (8 pixels)
+    STA temp + 4                ; store it
+    JMP @next                   ; check if all sprites are done
+@newRow:
+    LDA temp + 2                ; base pixel x
+    STA temp + 4                ; x back to the first column
+    LDA temp + 3                ; current OAM y
+    CLC                         ; clear carry before ADC
+    ADC #$08                    ; next row (8 pixels)
+    STA temp + 3                ; store it
+    LDA temp                    ; width
+    STA temp + 1                ; reset the column counter
+@next:
+    CPY temp + 5                ; reached the end index?
+    BCC @loop                   ; no, write the next sprite
+    RTS                         ; done
+.endproc
+
+.proc SetCursorAsArea
     LDA oam_copy + OAM_CORNER1
     CMP #$FF
     BNE show                        ; corner 1 placed
@@ -344,7 +463,28 @@ show:
     JSR SwapTempY                   ; sprite 0 (cursor): (curx, cury), opposite = corner 1
     LDX #OAM_CURSOR
     JSR WriteCornerSprite
+    done:
+    RTS
+.endproc
 
+.proc UpdateCursorAddons            ; entered with JMP, X = byte 1; ends with X = byte 2
+    TXA
+    PHA
+
+    LDA selected_building_mode  ; Load the selected building mode
+    CMP #FACTORY_STATE
+    BEQ SetFactoryCursor
+
+    CMP #DESTROY_STATE
+    BEQ SetDestroyCursor
+    JMP done
+
+    SetFactoryCursor:
+        JSR SetCursorAsFactory
+        JMP done
+
+    SetDestroyCursor:
+        JSR SetCursorAsArea
 done:
     PLA
     TAX

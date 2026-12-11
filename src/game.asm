@@ -71,6 +71,7 @@
 .import UpdateCursor
 .import UpdateCursorInHud
 .import UpdateCursorInPausedMenu
+.import MoveCursorToGameOver
 
 .import TileYToOamY, TileXToPixelX, GetCorner1
 
@@ -119,6 +120,7 @@
         START_GAME      = %00000001
         RESET_GAME    = %00000010
         UPDATE_POPUP    = %00000100
+    game_over_delay: .res 1
 
 
 .segment "BSS"
@@ -274,8 +276,14 @@ earlyUpdate:
     handleSpecificUpdate:
         LDA flags
         AND #TITLE_SCREEN
+        BNE updateTitleScreen
+        
+        LDA flags
+        AND #GAME_OVER_FLAG
         BEQ updateGameplay
 
+        JSR HandleGameOverInput
+        JMP end
 updateTitleScreen:
     JSR UpdateTitleScreen
     JSR HandleStartGame
@@ -301,9 +309,6 @@ updateGameplay:
     JSR HandleCostDisplay       ; Handles the displaying of the cost indicator
 
     JSR UpdateWorkers
-    ; TODO: implement these  
-    ; JSR PlaceWorker
-    ; JSR HandleDestroy
 
 lateUpdate:
     JSR UpdateConveyor               ; once per frame
@@ -790,7 +795,9 @@ startGame:
     now_paused:
         LDA #SHOW_PAUSE_SCREEN
         JSR SetupPopupScreen
+        JSR ResetCursorAdons
         JSR UpdateCursorInPausedMenu ; Set the cursor in the popup   
+
         
         LDA #SFX_BUTTON_PRESSED      ; Load the SFX index
         JSR play_sfx                 ; Uses A to know witch SFX to play
@@ -841,10 +848,41 @@ startGame:
         RTS
 .endproc
 
+.proc HandleGameOverInput
+    LDA game_over_delay             ; still waiting?
+    BEQ @check                      ; no, the delay is over
+    DEC game_over_delay             ; one frame less
+    RTS                             ; ignore the A button for now
+
+@check:
+    LDA #A_BUTTON
+    JSR CheckButtonPressed
+    BCC done
+
+    JSR DisableRendering
+    LDA nmi_flag
+    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
+    STA nmi_flag
+    PLA                             ; Remove last return address
+    PLA                             ; remove second part of last return address
+    JMP ResetGame
+
+done:
+    RTS
+.endproc
 .proc HandleGameOver
     LDA flags
-    ORA #PAUSED_FLAG
+    ORA #GAME_OVER_FLAG
     STA flags
+
+    JSR MoveCursorToGameOver
+
+    LDA #GAME_OVER_DELAY            ; 64 frames
+    STA game_over_delay             ; start the countdown
+
+    JSR famistudio_music_stop
+    LDA #SFX_DEATH
+    JSR play_sfx
 
     ;; disable rendering for 1 frame
     JSR DisableRendering
@@ -1097,7 +1135,7 @@ done:
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceFactory                ; add it to the list, the NMI draws it
-    BCS done
+    BCS failed
     JSR SubCostFromMoney            ; Subtract the cost from money
 
     LDA #HUD_UPDATE_MONEY
@@ -1105,6 +1143,11 @@ done:
 
     done:
         RTS                         ; return to Main
+
+    failed:
+        LDA #SFX_FAILED_INPUT       ; Load the SFX index
+        JSR play_sfx                ; Uses A to know witch SFX to play
+        RTS                         ; Retun
 .endproc
 
 .proc HandleRefineryBuild           ;TODO: Make place function that works outside NMI

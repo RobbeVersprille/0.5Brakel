@@ -28,6 +28,7 @@
 .export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory
 .export factory_state       ;
 .export FactoryDraw, DrawAllFactoriesInRect
+.exportzp factory_dir
 
 ;lookup table
 FactoryOutDx:
