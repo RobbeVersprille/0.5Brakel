@@ -279,7 +279,7 @@ endMoveInWorld:
             LDA #HUD_FACTORY_TILE   
             STA oam_copy, X
             JSR UpdateCursorAddons
-            JMP endBuildModes
+            JMP setPallet
         SetSpriteAsRefinery:        ; Set Sprite as refinery
             LDA #REFINERY_TILE_RIGHT
             CLC
@@ -303,6 +303,7 @@ endMoveInWorld:
 
     endBuildModes:    
         INX                         ; Increment X
+    setPallet:
         LDA #GHOST_PALLETTE         ; Set cursor palet to ghost pallet
         STA oam_copy, X             ; Store that pallet
     end:
@@ -310,7 +311,8 @@ endMoveInWorld:
 .endproc
 
 .proc SetCursorAsFactory
-RTS
+
+    RTS
 .endproc
 
 .proc SetCursorAsArea
