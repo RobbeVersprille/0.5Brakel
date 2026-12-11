@@ -25,7 +25,6 @@
 ;; ----------------------------------------------
 CURSOR_START_POS_Y = $0B
 CURSOR_START_POS_X = $0F
-START_ADDRESS_CURSOR_OAM = $00;
 
 ;; ----------------------------------------------
 ;; BUTTON/CONTROLLER CONSTANTS

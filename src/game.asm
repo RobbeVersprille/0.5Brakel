@@ -790,7 +790,9 @@ startGame:
     now_paused:
         LDA #SHOW_PAUSE_SCREEN
         JSR SetupPopupScreen
+        JSR ResetCursorAdons
         JSR UpdateCursorInPausedMenu ; Set the cursor in the popup   
+
         
         LDA #SFX_BUTTON_PRESSED      ; Load the SFX index
         JSR play_sfx                 ; Uses A to know witch SFX to play
