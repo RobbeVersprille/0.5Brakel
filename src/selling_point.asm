@@ -44,6 +44,7 @@
 
 .export InitSellingPoint, FindSellingPoint, PlaceSellingPoint, RotateSellingPoint, RemoveSellingPoint
 .export SellItem
+.exportzp selling_point_dir
 
 .segment "ZEROPAGE"
 

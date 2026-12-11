@@ -29,6 +29,9 @@
 .import SelectablePauseItemTable        ; From popup
 .import oam_copy
 .importzp conveyor_dir                  ; zp variable for conveyor direction
+.importzp refinery_dir                  ; zp variable for refinery direction
+.importzp selling_point_dir                  ; zp variable for selling point direction
+
 .importzp selected_building_mode, flags ; vars from ram
 
 .import corner1_x
@@ -276,10 +279,14 @@ endMoveInWorld:
             JMP endBuildModes
         SetSpriteAsRefinery:        ; Set Sprite as refinery
             LDA #REFINERY_TILE_RIGHT
+            CLC
+            ADC refinery_dir
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsCollection:      ; Set Sprite as collection
-            LDA #PLACEHOLDER_TILE
+            LDA #SELLING_POINT_TILE_RIGHT
+            CLC
+            ADC selling_point_dir
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsWorker:          ; Set Sprite as worker
