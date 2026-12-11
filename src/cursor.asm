@@ -14,6 +14,7 @@
 .export UpdateCursorInPausedMenu
 .export MoveCursorInWorld
 .export MoveCursorInPauzeMenu
+.export MoveCursorToGameOver
 .export ResetCursorPos
 .export TileYToOamY, TileXToPixelX
 .export ResetCursorAdons
@@ -27,6 +28,7 @@
 
 .import SelectableItemTable             ; From HUD
 .import SelectablePauseItemTable        ; From popup
+.import SelectableGameoverItemTable     ; From gameover
 .import oam_copy
 .importzp conveyor_dir                  ; zp variable for conveyor direction
 .importzp refinery_dir                  ; zp variable for refinary direction
@@ -205,6 +207,31 @@ endMoveInWorld:
         RTS                         ; Return
 .endproc
 
+.proc MoveCursorToGameOver
+    JSR ResetCursorAdons
+    LDA SelectableGameoverItemTable ; Select the data from the popup SelectableItemTable
+    TAY                             ; Store the data in Y register
+
+    LSR                             ; left shift
+    LSR                             ; left shift
+    LSR                             ; left shift
+    LSR                             ; left shift
+    LSR                             ; Shift out x pos only keeping y pos (3 high bits)     
+    
+    CLC                             ; Clear the carry
+    ADC #POPUP_POS_Y                ; Add the popup Y Pos
+
+    STA cursor_y                    ; Store Y pos in the cursor_y
+    TYA                             ; reload the data from the HUD SelectableItemTable stored in Y
+    AND #%00011111                  ; AND to keep only the lower 5 bits
+    CLC                             ; Clear the carry
+    ADC #POPUP_POS_X                ; Add the popup x pos
+
+    STA cursor_x                    ; Store the new X pos
+    JSR UpdateCursor                ; Update the cursor
+    RTS
+.endproc
+
 .proc ResetCursorPos                ; Resets the cursor position
     LDA #CURSOR_START_POS_Y         ; Load the default value for the cursor Y Index
     STA cursor_y                    ; Reset cursor_y to center ich of screen
@@ -222,6 +249,10 @@ endMoveInWorld:
     LDA flags                         ; Save new state
     AND #PAUSED_FLAG                  ; test the flag we just stored
     BNE skipBuild                     ; currently paused so skip the cursor building sprite
+    
+    LDA flags                         ; Save new state
+    AND #GAME_OVER_FLAG               ; test the flag we just stored
+    BNE skipBuild                     ; currently game over so skip the cursor building sprite
 
     LDA flags                       ; Load flags
     AND #IS_BUILDING_FLAG           ; Check if building
@@ -277,7 +308,6 @@ endMoveInWorld:
             JMP endBuildModes
         SetSpriteAsFactory:         ; Set Sprite as factory
             JMP UpdateCursorAddons
-            JMP setPallet
         SetSpriteAsRefinery:        ; Set Sprite as refinery
             LDA #REFINERY_TILE_RIGHT
             CLC

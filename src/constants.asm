@@ -19,6 +19,7 @@
     ROTATE_FLAG          = %00010000 ; bit 4 = rotate selected item
     TITLE_SCREEN         = %00100000 ; bit 5 = title screen is playing
     DELETING_FLAG        = %01000000 ; bit 6 = deleting of shit is happening
+    GAME_OVER_FLAG            = %10000000 ; bit 7 = Game is game over
 
 ;; ----------------------------------------------
 ;; CURSOR CONSTANTS
@@ -197,6 +198,8 @@ HUD_HIDE_COST       = %00000010
 HUD_UPDATE_FOOD     = %00000100
 HUD_UPDATE_WORKERS  = %00001000
 HUD_UPDATE_MONEY    = %00010000
+
+GAME_OVER_DELAY = 32                ; frames to wait before A is accepted
 
 .enum
     WORKER_AMOUNT_ITEM
