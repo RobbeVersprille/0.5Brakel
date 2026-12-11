@@ -111,9 +111,9 @@ ITEM_WHEAT_PRICE = 5
 ITEM_PLANK_PRICE = 20
 ITEM_SAND_PRICE = 20
 ITEM_POTION_PRICE = 99
+ITEM_FOOD_PRICE = 10
 
 ITEM_FOOD_ADD_AMOUNT = 5
-
 MAX_FOOD = 99
 
 ;; ==============================================

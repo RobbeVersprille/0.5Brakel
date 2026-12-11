@@ -273,19 +273,27 @@ selling_point_state: .res MAX_SELLING_POINTS
     sellFood:
         LDA food                        ; load the food variable imported from HUD
 
+        CMP #MAX_FOOD                   ; if already max amount of food
+        BEQ sellFoodForCoins            ; sell the food for money
+
         CLC                             ; clear carry before adding
         ADC #ITEM_FOOD_ADD_AMOUNT       ; add the amount of food to the variable
         CMP #MAX_FOOD                   ; check if new amount exceeds limit
         BCS limitFood                   ; yes: go to limit food
 
         STA food                        ; no: store new amount
-        JMP done                        
-        limitFood:
+        JMP done
 
-        LDA #MAX_FOOD                   ; get max amount
-        STA food                        ; store max amount in food
-        JMP done                        
+        limitFood:
+            LDA #MAX_FOOD                   ; get max amount
+            STA food                        ; store max amount in food
+            JMP done                        
         
+        sellFoodForCoins:
+            LDA #ITEM_FOOD_PRICE
+            JSR AddMoney                ; add amount stored in constants
+            JMP done
+
     sellPotion:
         LDA #ITEM_POTION_PRICE
         JSR AddMoney                    ; add amount stored in constants
