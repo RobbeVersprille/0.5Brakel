@@ -25,7 +25,7 @@
 .include "macros.asm"
 
 .export InitPopupScreen, UpdatePopupScreen, SetupPopupScreen
-.export SelectablePauseItemTable
+.export SelectablePauseItemTable, SelectableGameoverItemTable
 
 .importzp string_table_ptr
 .import string_table_size, nametable_offset

@@ -39,6 +39,8 @@
 
 .include "constants.asm"
 
+.import SetHudUpdateFlag
+
 .export money, cost
 .export InitMoney, AddMoney, SubMoney, SubCostFromMoney
 
@@ -60,7 +62,11 @@ MoneyVariablesEnd:
     INX                                         ; increment index
     CPX #(MoneyVariablesEnd - MoneyVariables)   ; check if index < MONEY_BYTES
     BNE @loop                                   ; while index < MONEY_BYTES keep looping
-
+    LDA #01
+    LDX #1
+    JSR AddMoney
+    LDA #HUD_UPDATE_MONEY
+    JSR SetHudUpdateFlag
     RTS
 
 .endproc
