@@ -1131,7 +1131,7 @@ done:
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceFactory                ; add it to the list, the NMI draws it
-    BCS done
+    BCS failed
     JSR SubCostFromMoney            ; Subtract the cost from money
 
     LDA #HUD_UPDATE_MONEY
@@ -1139,6 +1139,11 @@ done:
 
     done:
         RTS                         ; return to Main
+
+    failed:
+        LDA #SFX_FAILED_INPUT       ; Load the SFX index
+        JSR play_sfx                ; Uses A to know witch SFX to play
+        RTS                         ; Retun
 .endproc
 
 .proc HandleRefineryBuild           ;TODO: Make place function that works outside NMI
