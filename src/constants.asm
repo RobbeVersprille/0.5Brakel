@@ -199,7 +199,7 @@ HUD_UPDATE_FOOD     = %00000100
 HUD_UPDATE_WORKERS  = %00001000
 HUD_UPDATE_MONEY    = %00010000
 
-GAME_OVER_DELAY = 32                ; frames to wait before A is accepted
+GAME_OVER_DELAY = $FF                ; frames to wait before A is accepted
 
 .enum
     WORKER_AMOUNT_ITEM

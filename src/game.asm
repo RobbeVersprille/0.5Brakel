@@ -880,6 +880,10 @@ done:
     LDA #GAME_OVER_DELAY            ; 64 frames
     STA game_over_delay             ; start the countdown
 
+    JSR famistudio_music_stop
+    LDA #SFX_DEATH
+    JSR play_sfx
+
     ;; disable rendering for 1 frame
     JSR DisableRendering
     LDA nmi_flag
