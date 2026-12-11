@@ -38,9 +38,10 @@
 .include "constants.asm"
 .import QueueTileWrite
 .import AddMoney
-
+.import SetHudUpdateFlag
 
 .export InitSellingPoint, FindSellingPoint, PlaceSellingPoint, RotateSellingPoint, RemoveSellingPoint
+.export SellItem
 
 .segment "ZEROPAGE"
 
@@ -235,7 +236,7 @@ selling_point_state: .res MAX_SELLING_POINTS
 ;      carry set = item could not be sold and was voided
 ;----------------------------------------------------------------------
 .proc SellItem
-
+    LDX #$00
     CMP #ITEM_PLANK
     BEQ sellPlanks
 
@@ -254,7 +255,7 @@ selling_point_state: .res MAX_SELLING_POINTS
     CMP #ITEM_WHEAT
     BEQ sellWheat
 
-    SEC 
+    CLC 
     RTS
 
     sellPlanks:
@@ -262,29 +263,32 @@ selling_point_state: .res MAX_SELLING_POINTS
         JSR AddMoney
         JMP done
     sellSand:
-        LDA #ITEM_PLANK_PRICE
+        LDA #ITEM_SAND_PRICE
         JSR AddMoney
         JMP done
     sellFood:
         ;TODO: add food to player. 
         JMP done
     sellPotion:
-        LDA #ITEM_PLANK_PRICE
+        LDA #ITEM_POTION_PRICE
         JSR AddMoney
         JMP done
     sellWood:
-        LDA #ITEM_PLANK_PRICE
+        LDA #ITEM_WOOD_PRICE
         JSR AddMoney
         JMP done
     sellStone:
-        LDA #ITEM_PLANK_PRICE
+        LDA #ITEM_STONE_PRICE
         JSR AddMoney
         JMP done
     sellWheat:
-        LDA #ITEM_PLANK_PRICE
+        LDA #ITEM_WHEAT_PRICE
         JSR AddMoney
 
     done:
-        CLC
+        LDA #HUD_UPDATE_MONEY
+        JSR SetHudUpdateFlag
+
+        SEC
         RTS     ; return
 .endproc
