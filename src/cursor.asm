@@ -284,7 +284,7 @@ endMoveInWorld:
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsCollection:      ; Set Sprite as collection
-            LDA #SELLING_POINT_TILE_RIGHT
+            LDA #SELLING_9POINT_TILE_RIGHT
             CLC
             ADC selling_point_dir
             STA oam_copy, X
