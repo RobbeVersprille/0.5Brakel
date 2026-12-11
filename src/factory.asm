@@ -725,6 +725,10 @@ refused:
     LDX #$00    ; load first factory index
 
 loopFactories:
+    LDA factory_state, X
+    AND #IS_PLACED
+    BEQ skipFactory
+    
     LDA factory_x, X    ; load x pos of factory in A
     STA rect2_pos       ; store in x postition of second rect
     LDA factory_y, X    ; load y pos of factory in A
