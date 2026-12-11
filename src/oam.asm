@@ -7,13 +7,18 @@
 ;; InitOamData: Initialises variables used by oam
 ;; registers used: A, X
 
+;; ClearOAM:
+;;  clears all bytes in the oam copy
+;;  @param X: byte index to start from
+;;  registers used: A, X
+
 ;; @param: nothing
 ;; @return: nothing
 ;; TransferOamData: loads the full page at oam_copy into ppu oam data
 ;; registers used: A
 
 .export oam_copy
-.export InitOamData, TransferOamData
+.export InitOamData, TransferOamData, ClearOAM
 
 OAMDMA = $4014
 
@@ -25,8 +30,16 @@ oam_copy: .res 256
 .segment "CODE"
 
 .proc InitOamData
-    LDA #$00    ; load reset value into a
-    TAX         ; transfer value 0 to x to use as counter
+    LDX #$00        ; load index to start clearing in X
+    JMP ClearOAM    ; clear all oam bytes
+.endproc
+
+;; clears all bytes in the oam copy
+;; @param X: byte index to start from
+;; registers used: A, X
+.proc ClearOAM
+    LDA #$00        ; load reset value in A
+
 @loop:
     STA oam_copy, X ; store reset value in oam_copy at index of X
     INX             ; increment counter

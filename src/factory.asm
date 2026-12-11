@@ -18,14 +18,23 @@
 .import oam_copy ; importing OAM
 .import QueueTileWrite, QueueHasRoom ; PPU write queue (ppuqueue.asm): the NMI sends what we queue
 
+.import rect2_pos, rect2_dims, IsOverlappingRect
 .import SpawnItem
 
 .import FindRefinery
 .import FindConveyor
+.import FindDeposit
 
 .export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory
 .export factory_state       ;
-.export FactoryDraw
+.export FactoryDraw, DrawAllFactoriesInRect
+
+;lookup table
+FactoryOutDx:
+    .byte $02, $00, $FF, $02        ; x offset per rotation (0, 90, 180, 270)
+factoryOutDy:
+    .byte $02, $02, $00, $FF        ; y offset per rotation
+
 
 .segment "ZEROPAGE"          ; Zero page variables
 
@@ -52,6 +61,10 @@ factory_find_x: .res 1
 factory_find_y: .res 1
 
 placed_factories: .res 1                       ; Reserve 1 byte for the number of placed factories
+
+factory_out_item: .res 1
+factory_out_x: .res 1
+factory_out_y: .res 1
 
 .segment "BSS"
 
@@ -154,32 +167,54 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     recipeComplete:              ; All three categories satisfied
     ;TODO: MAKE POTIONS
     JSR FactoryCreatePotion      ; Create potion sprite if recipe is valid
+    RTS
 
     invalidRecipe:               ; If any ingredient is zero, the recipe is invalid
+    CLC
     RTS                          ; Return from subroutine
+    
 .endproc                     ; End subroutine
 
 .proc FactoryCreatePotion   ; Create potion sprite
-    LDY #$00                     ; Start looking for an empty slot in OAM to place the potion sprite
-    findEmptyOAMSlot:            ; Loop to find an empty OAM slot
-    LDA oam_copy, Y             ; load the Y position of the sprite at offset Y
-    BEQ foundEmptySlot          ; zero means this OAM slot is empty
 
-    INY                         ; step to the next sprite (4 bytes per sprite)
-    INY                         ; ...
-    INY                         ; ...
-    INY                         ; ...
+    STX factory_index                 ; Save the current factory slot
+    LDA #ITEM_POTION                  ; Set the output item to potion
+    STA factory_out_item              ; Save the output item ID
 
-    BNE findEmptyOAMSlot        ; Y wraps to 0 after 64 sprites, so we stop when OAM is full
-    RTS                         ; OAM is full, so no potion can be created!
+    LDA factory_state, X              ; state of this factory
+    AND #BUILDING_DIRECTION_MASK       ; bits 0-1 = its direction
+    TAY                               ; Y = index in the step tables
 
+    LDA factory_x, X                  ; x of the refinery
+    CLC                               ; clear carry before adding
+    ADC FactoryOutDx, Y              ; one tile further in its direction ($FF = -1)
+    STA factory_out_x                 ; x of the tile in front of it
+    LDA factory_y, X                  ; y of the refinery
+    CLC                               ; clear carry before adding
+    ADC factoryOutDy, Y              ; one tile further in its direction
+    STA factory_out_y                 ; y of the tile in front of it
 
-    foundEmptySlot:            ; Found an empty OAM slot
-    LDA factory_y, X          ; Load the Y position of the factory
-    STA oam_copy, Y           ; make the potion sprite appear at the factory's Y position
-                              ; This also prevents the sprite from being deleted
-    JSR UseMaterials          ; Call the UseMaterials subroutine to decrement the factory's inventory
-    RTS                          ; Return from subroutine
+    LDA factory_out_x                 ; is there a conveyor on that tile?
+    LDX factory_out_y                 ; ...
+    JSR FindConveyor                  ; carry set = yes
+    BCC noConveyor                    ; no: nothing to spawn on
+
+    LDA factory_out_x                 ; x position
+    LDX factory_out_y                 ; y position
+    LDY factory_out_item              ; the item id
+    JSR SpawnItem                     ; carry clear = spawned, carry set = refused
+    BCS refused
+    
+    LDX factory_index
+    JSR UseMaterials
+    SEC
+    RTS
+    
+    noConveyor:
+    refused:
+        CLC
+        RTS     ; return to caller
+
 .endproc                     ; End subroutine
 
 .proc FactoryDeleteMaterials   ; Delete the used materials
@@ -238,7 +273,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STX factory_draw_hi              ; Save the high byte
 
     LDA factory_dir
-    AND #FACTORY_DIRECTION_MASK
+    AND #BUILDING_DIRECTION_MASK
 
     CMP #ROT_0                   ; Is the factory at 0 degrees?
     BEQ drawRotation0            ; Draw normal orientation
@@ -359,6 +394,11 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     LDA factory_check_tile_x
     LDX factory_check_tile_y
     JSR FindRefinery                ; is there a refinery on this tile?
+    BCS done                        ; yes: carry set = blocked
+
+    LDA factory_check_tile_x
+    LDX factory_check_tile_y
+    JSR FindDeposit                 ; is there a deposit on this tile?
     BCS done                        ; yes: carry set = blocked
 
     LDA factory_check_tile_x
@@ -628,13 +668,13 @@ refused:
     LDA factory_dir                  ; load current direction
     CLC                               ; clear carry before adding
     ADC #$01                          ; next direction  
-    AND #FACTORY_DIRECTION_MASK       ; wrap 3 -> 0
+    AND #BUILDING_DIRECTION_MASK       ; wrap 3 -> 0
     STA factory_dir                  ; save new direction
 .endproc                     ; End subroutine
 
 .proc TakeFactoryInput        ; Take input from conveyor belt and add to factory inventory
     STA factory_input_item          ; Save the incoming item ID to the factory input item variable
-    LDX factory_index               ; Load the current factory index
+    STX factory_index               ; Load the current factory index
 
     ;ADD TO INVENTORY
     CMP #ITEM_PLANK                  ; Check if the item is plank
@@ -646,14 +686,8 @@ refused:
     CMP #ITEM_WHEAT                  ; Check if the item is wheat
     BEQ addWheat                     ; If it is, branch to add wheat
 
-    CMP #ITEM_WOOD                   ; Check if the item is wood
-    JMP deleteSprite                 ; If it is, delete the sprite (not used in factory)
-
-    CMP #ITEM_STONE                  ; Check if the item is stone
-    JMP deleteSprite                 ; If it is, delete the sprite (not used in factory)
-
-    CMP #ITEM_FOOD                   ; Check if the item is food
-    JMP deleteSprite                 ; If it is, delete the sprite (not used in factory)
+    CLC
+    RTS
 
     addPlank:                        ; Add plank to factory inventory
     LDA factory_plank, X
@@ -678,7 +712,164 @@ refused:
 
     ; DELETE SPRITE
     deleteSprite:                        ; Delete the sprite coming into the factory
-    JSR FactoryDeleteMaterials       ; Call the FactoryDeleteMaterials subroutine to remove the sprite
-
+    ;JSR FactoryDeleteMaterials       ; Call the FactoryDeleteMaterials subroutine to remove the sprite
+    SEC
     RTS                          ; Return from subroutine
 .endproc                     ; End subroutine
+
+;; draws all factories that overlap with a rectangle again
+;; @param rect1_pos: position of the rectangle to compare with
+;; @param rect2_dims: dimensions of the rectangle to compare with
+;; registers used: A, X, Y
+.proc DrawAllFactoriesInRect
+    LDX #$00    ; load first factory index
+
+loopFactories:
+    LDA factory_x, X    ; load x pos of factory in A
+    STA rect2_pos       ; store in x postition of second rect
+    LDA factory_y, X    ; load y pos of factory in A
+    STA rect2_pos + 1   ; store in y position of second rect
+
+    LDA factory_width, X    ; load width of factory in A
+    STA rect2_dims          ; store in x dimension of second rect
+    LDA factory_height, X   ; load height of factory in A
+    STA rect2_dims + 1      ; store in y dimension of second rect
+
+    JSR IsOverlappingRect   ; check if the factory is overlapping the rectangle
+    BCC skipFactory         ; if carry clear, its not overlapping so skip this factory
+
+    TXA ; transfer X to A
+    PHA ; push current factory index
+
+    JSR ForceDrawFactory    ; draw this factory
+    
+    PLA ; pop current factory index
+    TAX ; transfer to X
+
+skipFactory:
+    INX                 ; increment factory index
+    CPX #MAX_FACTORIES  ; compare to total amount of factories
+    BNE loopFactories   ; keep looping if they are not equal
+
+    RTS
+.endproc
+
+;; TODO:
+;; This is identical to FactoryDraw except it draws to vram immediatly
+;; instead of to ppu queue, this is used in DrawAllFactoriesInRect since
+;; rendering is disabled so we are not limited to vblank cycles
+.proc ForceDrawFactory
+    LDY factory_y, X                 ; Y = tile row of this factory
+    LDA factory_x, X                 ; A = tile column of this factory
+    JSR PositionToAddress            ; A = low byte, X = high byte
+    STA factory_draw_lo              ; Save the low byte
+    STX factory_draw_hi              ; Save the high byte
+
+    LDA factory_dir
+    AND #BUILDING_DIRECTION_MASK
+
+    CMP #ROT_0                   ; Is the factory at 0 degrees?
+    BEQ drawRotation0            ; Draw normal orientation
+
+    CMP #ROT_90                  ; Is the factory at 90 degrees?
+    BEQ drawRotation90           ; Draw rotated orientation
+
+    CMP #ROT_180                 ; Is the factory at 180 degrees?
+    BEQ drawRotation180          ; Draw rotated orientation
+
+    JMP drawRotation270          ; Otherwise draw at 270 degrees
+
+    drawRotation0:              ; Draw factory at 0 degrees
+        JSR newRow
+        LDA #FACTORY_0_TOP0_TILE
+        JSR drawTile
+        LDA #FACTORY_0_TOP1_TILE
+        JSR drawTile
+        JSR newRow
+        LDA #FACTORY_0_TOP2_TILE
+        JSR drawTile
+        LDA #FACTORY_0_BOTTOM0_TILE
+        JSR drawTile
+        JSR newRow
+        LDA #FACTORY_0_BOTTOM1_TILE
+        JSR drawTile
+        LDA #FACTORY_0_BOTTOM2_TILE
+        JSR drawTile
+        RTS
+
+    drawRotation90:             ; Draw factory at 90 degrees
+        JSR newRow
+        LDA #FACTORY_90_TOP0_TILE
+        JSR drawTile
+        LDA #FACTORY_90_TOP1_TILE
+        JSR drawTile
+        LDA #FACTORY_90_TOP2_TILE
+        JSR drawTile
+        JSR newRow
+        LDA #FACTORY_90_BOTTOM0_TILE
+        JSR drawTile
+        LDA #FACTORY_90_BOTTOM1_TILE
+        JSR drawTile
+        LDA #FACTORY_90_BOTTOM2_TILE
+        JSR drawTile
+        RTS
+
+    drawRotation180:            ; Draw factory at 180 degrees
+        JSR newRow
+        LDA #FACTORY_180_TOP0_TILE
+        JSR drawTile
+        LDA #FACTORY_180_TOP1_TILE
+        JSR drawTile
+        JSR newRow
+        LDA #FACTORY_180_TOP2_TILE
+        JSR drawTile
+        LDA #FACTORY_180_BOTTOM0_TILE
+        JSR drawTile
+        JSR newRow
+        LDA #FACTORY_180_BOTTOM1_TILE
+        JSR drawTile
+        LDA #FACTORY_180_BOTTOM2_TILE
+        JSR drawTile
+        RTS
+
+    drawRotation270:            ; Draw factory at 270 degrees
+        JSR newRow
+        LDA #FACTORY_270_TOP0_TILE
+        JSR drawTile
+        LDA #FACTORY_270_TOP1_TILE
+        JSR drawTile
+        LDA #FACTORY_270_TOP2_TILE
+        JSR drawTile
+        JSR newRow
+        LDA #FACTORY_270_BOTTOM0_TILE
+        JSR drawTile
+        LDA #FACTORY_270_BOTTOM1_TILE
+        JSR drawTile
+        LDA #FACTORY_270_BOTTOM2_TILE
+        JSR drawTile
+        RTS
+
+    newRow:                         ; start a row: cursor = start of the row, then move the row start down
+        LDA factory_draw_hi
+        STA factory_cursor_hi       ; the next tile goes at the start of this row
+        LDA factory_draw_lo
+        STA factory_cursor_lo
+
+        CLC                                 ; Clear carry
+        ADC #$20                            ; Move down one nametable row (A = factory_draw_lo)
+        STA factory_draw_lo                 ; Store updated low address
+        LDA factory_draw_hi                 ; Load current high address
+        ADC #$00                            ; Add carry if necessary
+        STA factory_draw_hi                 ; Store updated high address
+        RTS
+
+    drawTile:                      ; IN: A = tile. Queue it at the cursor, then move the cursor 1 tile right
+        TAY                         ; QueueTileWrite wants the tile in Y
+        LDA factory_cursor_lo       ; A = address low byte
+        LDX factory_cursor_hi       ; X = address high byte
+        INC factory_cursor_lo       ; next tile (a row never crosses a 256 byte boundary while it is on screen)
+        STX PPU_ADDR
+        STA PPU_ADDR
+        STY PPU_DATA
+        RTS
+.endproc

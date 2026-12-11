@@ -29,7 +29,9 @@
 
 .importzp string_table_ptr
 .import string_table_size, nametable_offset
-.import DrawTextTable
+.import rect1_pos, rect1_dims
+.import DrawTextTable, ClearOAM
+.import DrawAllConveyorsInRect, DrawAllRefineriesInRect, DrawAllFactoriesInRect
 
 
 
@@ -54,60 +56,95 @@ write_address:  .res 2  ; address to write to in ppu
 .endproc
 
 ;; Sets everything up so UpdatePopupScreen can be called
-;; @param A: popup type
+;; @param A: popup flags
 ;; registers used: A, X, Y
 .proc SetupPopupScreen
-    STA popup_state
-
-    ;; check if pause screen needs to be showed
-checkPauseShow:
-    CMP #SHOW_PAUSE_SCREEN  ; compare value in A to SHOW_PAUSE_SCREEN state
-    BNE checkGameoverShow   ; check next state if they are not equal
-    
-    JMP SetupPauseScreen ; go to show pause screen subroutine
+    ORA popup_state ; or other flags into new flags
+    STA popup_state ; store new flags into popup_state
 
     ;; check if gameover screen needs to be shown
 checkGameoverShow:
-    CMP #SHOW_GAMEOVER_SCREEN   ; compare value in A to show gameover screen state
-    BNE end                     ; check next state if they are not equal
+    AND #SHOW_GAMEOVER_SCREEN   ; check if SHOW_GAMEOVER_SCREEN flag is set
+    BEQ checkPauseShow          ; check next state if the flag is not set
 
-    JMP SetupGameoverScreen  ; go to show game over screen subroutine
+    LDA popup_state             ; load current state in A
+    ORA #SHOW_POPUP_BACKGROUND  ; or with show background flag
+    STA popup_state             ; store new flags
+
+    JSR SetupGameoverScreen     ; setup text table variables to show
+    JMP end                     ; immediatly go to the end of subroutine
+
+    ;; check if pause screen needs to be shown
+checkPauseShow:
+    LDA popup_state         ; load flags into A
+    AND #SHOW_PAUSE_SCREEN  ; check if SHOW_PAUSE_SCREEN flags are set
+    BEQ end                 ; go to end if flag is not set
+    
+    LDA popup_state             ; load current state in A
+    ORA #SHOW_POPUP_BACKGROUND  ; or with show background flag
+    STA popup_state             ; store new flags
+
+    JSR SetupPauseScreen ; setup text table variables to show
 
 end:
+    JSR ClearSprites
+
+    LDA popup_state         ; load popup state flags in A
+    ORA #IS_VALID_UPDATE    ; set valid update flag to signal an update next nmi
+    STA popup_state         ; store flags again
+
     RTS
 .endproc
 
-;; handles the state that was set
+;; handles the flags that were set
 ;; This needs to be called inside of each NMI
 ;; registers used A, X, Y
 .proc UpdatePopupScreen
-    LDA popup_state ; load state in A
-    BNE handleState ; if A is not 0, it has a valid state to handle
+    LDA popup_state         ; load flags in A
+    AND #IS_VALID_UPDATE    ; check if the update is valid
+    BEQ end                 ; if update is not valid, go to end (happens if either no flags were set or setup was interrupted)
 
-    RTS ; early return if no state is set
+checkClosePopup:
+    LDA popup_state                 ; load popup state flags
+    AND #CLOSE_POPUP                ; check if close popup flag is set
+    BEQ checkShowPopupBackground    ; if not, check next flag
 
-handleState:
-    ;; reset popup state
-    LDX #IDLE_POPUP_SCREEN
-    STX popup_state
+    JSR ClosePopupScreen    ; close the popup screen
+    JMP end                 ; go to the end of subroutine
 
-    ;; check if popup screen needs to be closed
-checkClose:
-    CMP #CLOSE_POPUP    ; compare value in A to close popup state
-    BNE showPopupScreen ; if value is not equal, it needs to show the popup
+checkShowPopupBackground:
+    LDA popup_state             ; load flags in A
+    AND #SHOW_POPUP_BACKGROUND  ; check if show popup background flag is set
+    BEQ checkShowItems          ; if not check next flag
 
-closePopupScreen:
-    ;; draw an empty tile in the backdrop
-    LDA #EMPTY_TILE
-    JMP DrawBackdrop
+    ;; disable show background flag
+    LDA popup_state                     ; load flags in A
+    AND #(SHOW_POPUP_BACKGROUND ^ $FF)  ; disable show background flag
+    STA popup_state                     ; store flags back
 
-showPopupScreen:
-    ;; draw an empty hud tile in the backdrop
-    LDA #EMPTY_HUD_TILE
-    JSR DrawBackdrop
+    LDA #EMPTY_HUD_TILE ; load backdrop tile
+    JMP DrawBackdrop    ; draw backdrop
 
-    ;; draw all text in the text table specified in SetupPopupScreen
-    JMP DrawTextTable
+checkShowItems:
+    LDA popup_state                                 ; load flags in A
+    AND #(SHOW_GAMEOVER_SCREEN | SHOW_PAUSE_SCREEN) ; check if any of the item update flags are set
+    BEQ end                                         ; if not, go to end
+
+    JSR DrawTextTable   ; draw the text that was set up by SetupPopupScreen
+
+end:
+    ;; clear all update flags
+    LDA #$00        ; load 0 in A
+    STA popup_state ; store in flags to clear
+
+    RTS
+.endproc
+
+;; clears all sprites except for the cursor sprites
+;; regisers used: A, X
+.proc ClearSprites
+    LDX #$20        ; load first oam byte after all the cursor sprites in X
+    JMP ClearOAM    ; clear all sprites in oam starting from X
 .endproc
 
 ;; sets up the pause popup screen
@@ -128,6 +165,15 @@ showPopupScreen:
     ;; setup variables for displaying gamover item table
     SetupTextTable GameoverItemTable, GAMEOVER_ITEM_TABLE_SIZE, POPUP_NAMETABLE_OFFSET
     RTS
+.endproc
+
+;; clears the vram positions of the popup
+;; registers used: A, X, Y
+.proc ClosePopupScreen
+    LDA #EMPTY_TILE
+    JSR DrawBackdrop
+
+    JMP RefillRect
 .endproc
 
 ;; draws a backdrop color to ppu vram
@@ -173,6 +219,27 @@ drawColumn:
     BNE drawRow ; if amount of rows did not reach 0, keep looping
 
     PLA ; pop tile index from stack
+    RTS
+.endproc
+
+.proc RefillRect
+
+    ;; setup rect1 with popup rectangle
+    LDA #POPUP_POS_X
+    STA rect1_pos
+    LDA #POPUP_POS_Y
+    STA rect1_pos + 1
+    LDA #POPUP_WIDTH
+    STA rect1_dims
+    LDA #POPUP_HEIGHT
+    STA rect1_dims + 1
+
+    ;; draw all buildings that got overwritten by the popup screen
+    JSR DrawAllConveyorsInRect
+    JSR DrawAllRefineriesInRect
+    JSR DrawAllFactoriesInRect
+
+end:
     RTS
 .endproc
 

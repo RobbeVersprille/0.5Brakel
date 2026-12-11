@@ -13,13 +13,13 @@ CONVEYOR_LIGHT    = $10                    ; light grey
 CONVEYOR_BLACK    = $0F                    ; black
 
 ;TODO RENAME THESE VARIABLES
-CURSOR_COLOR2     = $30
-CURSOR_COLOR3     = $28
-CURSOR_COLOR4     = $3C
+CURSOR_COLOR2     = $30                     ; White: Foam / Cursor
+CURSOR_COLOR3     = $28                     ; Yellow: Beer
+CURSOR_COLOR4     = $3C                     ; Cyan/Blue: Glass
 
-GHOST_COLOR2      = $21
-GHOST_COLOR3      = $11
-GHOST_COLOR4      = $02
+GHOST_COLOR2      = $21                     ; Light blue
+GHOST_COLOR3      = $11                     ; Blue
+GHOST_COLOR4      = $02                     ; Dark blue
 
 .segment "CODE"                       ; palette lives in PRG-ROM
 
@@ -68,37 +68,33 @@ PaletteData:
 
 .macro StaticTiles                    ; tiles that never animate 
     ; add every non-animated tile here (grass, font, UI, buildings)
-    .byte $E7,$81,$81,$00,$00,$81,$81,$E7,$00,$00,$00,$00,$00,$00,$00,$00 ; Cursor sprite
-    
-    ; .byte $00,$00,$00,$07,$0F,$1F,$0F,$17,$FF,$FF,$F8,$F7,$EC,$DB,$CC,$D7 ; Tree trunk meta tile
-    ; .byte $18,$1F,$1F,$1F,$1F,$3F,$3F,$7F,$D8,$D8,$D8,$D8,$D8,$B8,$B0,$70 ; Tree trunk meta tile
-    ; .byte $00,$00,$00,$E0,$F0,$F8,$F0,$E8,$FF,$FF,$1F,$EF,$37,$DB,$33,$EB ; Tree trunk meta tile
-    ; .byte $18,$F8,$F8,$FC,$FC,$FC,$FE,$FE,$1B,$1B,$1B,$1D,$0D,$0D,$06,$06 ; Tree trunk meta tile
+    .byte $07,$0F,$1C,$3B,$3C,$3F,$3F,$38,$07,$08,$13,$24,$33,$28,$27,$27 ; Tree trunk meta tile (top left)
+    .byte $38,$38,$38,$78,$70,$70,$FC,$63,$27,$27,$27,$47,$4F,$4F,$9F,$63 ; Tree trunk meta tile (bottom left)
+    .byte $E0,$F0,$38,$DC,$3C,$FC,$FC,$1C,$E0,$10,$C8,$24,$CC,$14,$E4,$E4 ; Tree trunk meta tile (top right)
+    .byte $1C,$1E,$0E,$0E,$06,$06,$77,$8E,$E4,$E2,$F2,$F2,$FA,$FA,$F9,$8E ; Tree trunk meta tile (bottom right)
 
-    ; .byte $00,$01,$0B,$2B,$2F,$2F,$37,$37,$FF,$FF,$F5,$F5,$F5,$FD,$FD,$FD ; Wheat Field meta tile
-    ; .byte $3F,$3F,$2F,$2F,$3D,$3D,$00,$00,$FD,$DD,$D9,$D9,$DB,$DB,$FF,$FF ; Wheat Field meta tile
-    ; .byte $00,$00,$30,$74,$74,$F8,$DC,$DC,$FF,$FF,$EF,$EF,$EF,$EF,$EB,$EB ; Wheat Field meta tile
-    ; .byte $EC,$EC,$E8,$F8,$FC,$88,$00,$00,$7B,$7B,$77,$77,$33,$7F,$FF,$FF ; Wheat Field meta tile    
+    .byte $00,$01,$0B,$2B,$2F,$2F,$37,$37,$00,$01,$01,$21,$25,$2D,$35,$35 ; Wheat Field meta tile (top left)
+    .byte $3F,$3F,$2F,$2F,$3D,$3D,$00,$00,$3D,$5D,$D9,$D9,$DB,$DB,$FF,$7F ; Wheat Field meta tile (bottom left)
+    .byte $00,$00,$30,$74,$74,$F8,$DC,$DC,$00,$00,$20,$64,$64,$E8,$C8,$C8 ; Wheat Field meta tile (top right)
+    .byte $EC,$EC,$E8,$F8,$FC,$88,$00,$00,$68,$7A,$77,$77,$33,$7F,$FF,$FE ; Wheat Field meta tile (bottom right)
 
-    ; .byte $00,$00,$18,$19,$3D,$3D,$39,$06,$FF,$E7,$C2,$D1,$B1,$B9,$B9,$C0 ; Rocks meta tile
-    ; .byte $0F,$1F,$1F,$1F,$1F,$00,$00,$00,$EE,$DF,$D7,$DB,$DF,$E0,$FF,$FF ; Rocks meta tile
-    ; .byte $00,$00,$E0,$F8,$F8,$F8,$F8,$F8,$FF,$1F,$07,$C3,$B3,$F3,$F3,$F3 ; Rocks meta tile
-    ; .byte $60,$98,$B8,$30,$00,$00,$00,$00,$67,$03,$33,$37,$4F,$FF,$FF,$FF ; Rocks meta tile
+    .byte $00,$18,$3D,$2E,$4E,$46,$46,$3F,$00,$18,$25,$37,$73,$7B,$7F,$39 ; Rocks meta tile (top left)
+    .byte $11,$20,$28,$24,$20,$1F,$00,$00,$1E,$3F,$37,$3B,$3F,$1F,$00,$00 ; Rocks meta tile (bottom left)
+    .byte $00,$E0,$F8,$3C,$4C,$0C,$0C,$0C,$00,$E0,$18,$C4,$B4,$F4,$F4,$F4 ; Rocks meta tile (top right)
+    .byte $98,$FC,$CC,$C8,$B0,$00,$00,$00,$F8,$64,$74,$F8,$B0,$00,$00,$00 ; Rocks meta tile (bottom right)
 
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
-    .res 16*17, $00 ; padding: 17 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
+    .res 16*2, $00 ; padding: 17 tiles so the space tile lands on $20 (ASCII), digits on $30, font on $61
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
-
-    
-    .byte $DB,$81,$00,$81,$81,$00,$81,$DB,$00,$00,$00,$00,$00,$00,$00,$00   ; Area select tile as cursor
-    .byte $C0,$80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00   ; Corner top left
-    .res 16, $00    ; padding
-    .res 16, $00    ; padding
     
     .byte $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00   ; space tile/empty HUD tile
     
+    .byte $E7,$81,$81,$00,$00,$81,$81,$E7,$00,$00,$00,$00,$00,$00,$00,$00 ; Cursor sprite
+    .byte $DB,$81,$00,$81,$81,$00,$81,$DB,$00,$00,$00,$00,$00,$00,$00,$00   ; Area select tile as cursor
+    .byte $C0,$80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00   ; Corner top left
+
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
-    .res 16 *4, $00    ; padding
+    .res 16 *1, $00    ; padding
     ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ;
 
     
@@ -232,6 +228,16 @@ PaletteData:
 .byte $81,$7F,$6E,$FA,$DE,$76,$7F,$81,$81,$FE,$D3,$5F,$7B,$CB,$FE,$81 ; Refinery A <
 .byte $99,$7E,$5A,$7E,$7E,$5A,$7E,$C3,$E7,$7E,$66,$5A,$5A,$66,$7E,$BD ; Refinery A ^
 
+.byte $FF,$E4,$F6,$FF,$FF,$BE,$9C,$FF,$FF,$9F,$BD,$FC,$FC,$F5,$E7,$FF ; Deposit point tile A >
+.byte $FF,$9F,$BF,$FD,$F9,$FF,$BD,$99,$FF,$F9,$FD,$BF,$9F,$FF,$C3,$E7 ; Deposit point tile A v
+.byte $FF,$27,$6F,$FF,$FF,$7D,$39,$FF,$FF,$F9,$BD,$3F,$3F,$AF,$E7,$FF ; Deposit point tile A <
+.byte $99,$BD,$FF,$9F,$BF,$FD,$F9,$FF,$E7,$C3,$FF,$F9,$FD,$BF,$9F,$FF ; Deposit point tile A ^
+
+.byte $FF,$E1,$6D,$2D,$2D,$6D,$E1,$FF,$FF,$3F,$BF,$FF,$FF,$BF,$3F,$FF ; selling point A >
+.byte $C3,$E7,$FF,$81,$BD,$BD,$81,$FF,$BD,$99,$FF,$FF,$FF,$FF,$FF,$FF ; selling point A v
+.byte $FF,$87,$B6,$B4,$B4,$B6,$87,$FF,$FF,$FC,$FD,$FF,$FF,$FD,$FC,$FF ; selling point A <
+.byte $FF,$81,$BD,$BD,$81,$FF,$E7,$C3,$FF,$FF,$FF,$FF,$FF,$FF,$99,$BD ; selling point A ^
+
 StaticTiles                           ; Expand StaticTiles macro here for CHR0
 
 ; factory tiles
@@ -283,6 +289,16 @@ StaticTiles                           ; Expand StaticTiles macro here for CHR0
 .byte $99,$7E,$6E,$7A,$5E,$76,$7E,$BD,$E7,$7E,$52,$5E,$7A,$4A,$7E,$C3 ; Refinery B v
 .byte $81,$7E,$DA,$FF,$FF,$DA,$7E,$81,$81,$FF,$67,$5A,$5A,$67,$FF,$81 ; Refinery B <
 .byte $BD,$7E,$6E,$7A,$5E,$76,$7E,$99,$C3,$7E,$52,$5E,$7A,$4A,$7E,$E7 ; Refinery B ^
+
+.byte $FF,$F6,$B7,$FD,$FD,$B7,$BE,$FF,$FF,$8D,$FC,$FE,$FE,$FC,$C5,$FF ; Deposit point tile B >
+.byte $FF,$9B,$FF,$FF,$D9,$FF,$E7,$BD,$FF,$FD,$BD,$BD,$BF,$FF,$99,$C3 ; Deposit point tile B v
+.byte $FF,$6F,$ED,$BF,$BF,$ED,$7D,$FF,$FF,$B1,$3F,$7F,$7F,$3F,$A3,$FF ; Deposit point tile B <
+.byte $BD,$E7,$FF,$9B,$FF,$FF,$D9,$FF,$C3,$99,$FF,$FD,$BD,$BD,$BF,$FF ; Deposit point tile B ^
+
+.byte $FF,$61,$2D,$AD,$AD,$2D,$61,$FF,$FF,$BF,$FF,$7F,$7F,$FF,$BF,$FF ; selling point B >
+.byte $99,$C3,$FF,$81,$BD,$BD,$81,$FF,$E7,$BD,$FF,$FF,$FF,$FF,$FF,$FF ; selling point B v
+.byte $FF,$86,$B4,$B5,$B5,$B4,$86,$FF,$FF,$FD,$FF,$FE,$FE,$FF,$FD,$FF ; selling point B <
+.byte $FF,$81,$BD,$BD,$81,$FF,$C3,$99,$FF,$FF,$FF,$FF,$FF,$FF,$BD,$E7 ; selling point B ^
 
 StaticTiles                           ; Expand StaticTiles macro here for CHR1
 

@@ -123,9 +123,9 @@ end:
     STA money, X    ; store value back into money
 
     ;; increment byte index and check if still valid
-    INX             ; increment byte index
-    CMP MONEY_BYTES ; check if byte index is still valid (< MONEY_BYTES)
-    BEQ end         ; if byte index is not valid, go to end
+    INX                 ; increment byte index
+    CPX #MONEY_BYTES    ; check if byte index is still valid (< MONEY_BYTES)
+    BEQ end             ; if byte index is not valid, go to end
 
     ;; decrement next byte by 1
     LDA money, X    ; load next byte into A
