@@ -6,15 +6,42 @@
 
 ;; -----------------------VARIABLES------------------------
 
+;; workers_size: amount of workers that are stored
+;; current_worker_x: x position of the current worker
+;; current_worker_y: y position of the current worker
+;; current_worker_deposit: index of the workers deposit
+;; current_worker_resource: index of the workers resource
+
 ;; ----------------------SUBROUTINES-----------------------
+
+;; InitWorkers:
+;;  initialises all variables in worker
+;;  registers used: A, X
+
+;; AddWorkerAtDeposit:
+;;  adds a worker to the list if there is enough space
+;;  @param current_worker_x: x position to load
+;;  @param current_worker_y: y position to load
+;;  @param current_worker_deposit: index of the deposit in the deposit list
+;;  @param current_worker_brain: index of the resource to get
+;;  registers used: A, X
+
+;; RemoveWorkerAtDeposit:
+;;  removes all workers that have a link to
+;;  @param A: index of deposit
+;;  registers used A, X, Y
+
+;; UpdateWorkers:
+;;  updates all the workers
+;;  registers used: A, X, Y
 
 ;; =========================================================
 
 .include "constants.asm"
 .include "macros.asm"
 
-.export workers_size, current_worker_x, current_worker_y, current_worker_deposit, current_worker_brain
-.export InitWorkers, AddWorker, FillOAM, UpdateWorkers
+.export workers_size, current_worker_x, current_worker_y, current_worker_deposit, current_worker_resource
+.export InitWorkers, AddWorkerAtDeposit, RemoveWorkersAtDeposit, UpdateWorkers
 
 .import oam_copy, food, ppu_ctrl_copy, HandleGameOver, SetHudUpdateFlag
 .import Deposit_x, Deposit_y, TakeDepositInput, ResourceNodeTable
@@ -91,7 +118,7 @@ resources: .word $18E0
 ;; @param current_worker_deposit: index of the deposit in the deposit list
 ;; @param current_worker_brain: index of the resource to get
 ;; registers used: A, X
-.proc AddWorker
+.proc AddWorkerAtDeposit
     LDX workers_size    ; load amount of worker workers stored in X (use as index later)
     CPX #MAX_WORKERS    ; compare to max amount of workers that can be stored
     BEQ end             ; if they are equal, dont add worker and to to end
@@ -187,13 +214,12 @@ loop:
     JSR RemoveWorker    ; call remove worker
     LDX worker_temp     ; load byte index back into X
 
-    ;; dont increment byte index because removing a worker causes another worker
+    ;; dont increment worker index because removing a worker causes another worker
     ;; to be loaded in this slot that hasnt been checked yet so recheck this index
     JMP loop
 
 loopTail:
-    ;; increment X by 4
-    INX
+    INX ; increment worker index
 
     ;; keep looping, valid check is done at the beginning of loop
     JMP loop
@@ -202,6 +228,8 @@ end:
     RTS
 .endproc
 
+;; updates all the workers
+;; registers used: A, X, Y
 .proc UpdateWorkers
     ;; check if there are any workers to update
     LDA workers_size
@@ -215,11 +243,11 @@ end:
     STA PPU_CTRL        ; store into the ppu control
 
     ;; check if the workers need to consume food this frame
-    LDA worker_tick
-    AND #CONSUME_FOOD
-    BEQ checkUpdate
+    LDA worker_tick     ; load worker tick in A
+    AND #CONSUME_FOOD   ; check if consume food flag is enabled
+    BEQ checkUpdate     ; if not, go to update
 
-    JSR ConsumeFood
+    JSR ConsumeFood ; consume food
 
     ;; reset the tick timer after consuming food
     LDA #$00
@@ -229,29 +257,29 @@ end:
     LDA food    ; load food in A
     BEQ end     ; check if its 0, if so, dont fill oam and just go to the end
 
-    ;; since timer got reset to 0, skip ticking the timer
+    ;; since timer got reset to 0, skip ticking the timer and updating the workers
     JMP FillOAM
 
     ;; check if the workers need to update this frame
 checkUpdate:
-    LDA worker_tick
-    AND #UPDATE_WORKERS
-    CMP #UPDATE_WORKERS
-    BEQ setupUpdate
+    LDA worker_tick     ; load the worker tick in A
+    AND #UPDATE_WORKERS ; keep only the update worker bits
+    CMP #UPDATE_WORKERS ; check if all bits in the mask are set
+    BEQ setupUpdate     ; if so, setup an update
 
-    JMP nextTick
+    JMP nextTick        ; else, just tick the timer without updating the workers
 
 setupUpdate:
     LDX #$00    ; load worker index to use as index
 
 updateWorker:
-    CPX workers_size
-    BEQ nextTick
+    CPX workers_size    ; check if worker index is still a valid index
+    BEQ nextTick        ; if not, stop updating the workers and tick the counter
 
     JSR UpdateSingleWorker
 
-    INX
-    JMP updateWorker
+    INX                 ; increment the worker index
+    JMP updateWorker    ; update loop update workers, valid index gets checked at the beginning of the loop
 
 nextTick:
     ;; tick count gets automatically reset when consume food bit is set
@@ -265,57 +293,58 @@ end:
 .endproc
 
 .proc ConsumeFood
-    LDA food
-    SEC
-    SBC workers_size
-    BPL end
+    LDA food            ; load amount of food left in storage
+    SEC                 ; set the carry for decrementing food
+    SBC workers_size    ; decrement with the amount of workers that exist
+    BPL end             ; if the amount of food is still a positive value, go to end of subroutine
 
-    JSR HandleGameOver
+    JSR HandleGameOver  ; food is <= 0, so the player gameovered
 
-    LDA #$00
+    LDA #$00            ; load 0 in A to make food not display a negative number
 
 end:
-    STA food
+    STA food            ; store new food value in food
 
-    LDA #HUD_UPDATE_FOOD
-    JSR SetHudUpdateFlag
+    LDA #HUD_UPDATE_FOOD    ; notify the hud to update its food amount
+    JSR SetHudUpdateFlag    ; setup the update flag
 
     RTS
 .endproc
 
 .proc UpdateSingleWorker
     ;; setup worker components
-    LDA workers_x, X
-    STA current_worker_x
-    LDA workers_y, X
-    STA current_worker_y
-    LDA workers_brain, X
-    STA current_worker_brain
+    LDA workers_x, X            ; load x component in A
+    STA current_worker_x        ; store x component in current worker
+    LDA workers_y, X            ; load y component in A
+    STA current_worker_y        ; store y component in current worker
+    LDA workers_brain, X        ; load worker brain in A
+    STA current_worker_brain    ; store worker brain in current worker
 
+    ;; check if the worker already has a resource or not
 checkResource:
-    LDA workers_assignment
-    STA current_worker_assignment
-    AND #HAS_RESOURCE       ; check if the worker has a resource
-    BEQ getResourcePosition ; if so, move to deposit
+    LDA workers_assignment          ; load the assignment of the worker
+    STA current_worker_assignment   ; store it in the current worker assignment
+    AND #HAS_RESOURCE               ; check if worker has a resource
+    BEQ getResourcePosition         ; if not, move to the resource position
 
     getDepositPosition:
-        LDA current_worker_assignment
-        AND #DEPOSIT_MASK
-        TAY
+        LDA current_worker_assignment   ; load worker assignment in A
+        AND #DEPOSIT_MASK               ; keep only the deposit index bits
+        TAY                             ; transfer to Y to use as index
 
-        LDA Deposit_x, Y
+        LDA Deposit_x, Y    ; load x position of deposit in A
         ASL
         ASL
-        ASL
-        STA destination_x
+        ASL                 ; *8 to get pixel index
+        STA destination_x   ; store in x position of destination
         
-        LDA Deposit_y, Y
+        LDA Deposit_y, Y    ; load y position of deposit in A
+        ASL 
         ASL
-        ASL
-        ASL
-        STA destination_y
+        ASL                 ; *8 to get pixel index
+        STA destination_y   ; store in x position of destination
     
-        JMP checkDestReached
+        JMP checkDestReached    ; go to check if destination is reached
 
     getResourcePosition:
         LDA current_worker_assignment   ; load the assingment in A
@@ -338,48 +367,53 @@ checkResource:
         ASL 
         ASL
         ASL                 ; *8 to get pixel position
+        ASL                 ; *2 since resources are locked to a 2x2 tile grid
         STA destination_x   ; store in worker x destination
         
-        LDA ResourceNodeTable, Y    ; load y position of resource node in A
+        LDA ResourceNodeTable + 1, Y    ; load y position of resource node in A
         ASL
         ASL
         ASL                 ; *8 to get pixel position
+        ASL                 ; *2 since resources are locked to a 2x2 tile grid
         STA destination_y   ; store in worker y destination
 
 checkDestReached:
-    LDA destination_x
-    CMP current_worker_x
-    BNE moveWorkerX
+    LDA destination_x       ; load the x position of destination in A
+    CMP current_worker_x    ; compare to the current x pos of the worker
+    BNE moveWorkerX         ; if its not equal, update the x position of the worker
 
-    LDA destination_y
-    CMP current_worker_y
-    BNE moveWorkerY
+    LDA destination_y       ; load the y position of destination in A
+    CMP current_worker_y    ; compare to the current x pos of the worker
+    BNE moveWorkerY         ; if its not equal update the y position of the worker
     
+    ;; the destination is reached
     handleDestReached:
-        LDA current_worker_assignment
-        AND #HAS_RESOURCE
-        BEQ toggleHasResource
+        LDA current_worker_assignment   ; load the worker assgnment in A
+        AND #HAS_RESOURCE               ; check if the worker has a resource
+        BEQ toggleHasResource           ; if not, just toggle the has resource bit
 
+        ;; save the worker index from X onto the stack
         TXA
         PHA
 
         ;; get deposit index and store it in X
     getDepositIndex:
         LDA current_worker_assignment   ; get worker assignment in A
-        AND #DEPOSIT_MASK               ; only keep index of deposit
+        AND #DEPOSIT_MASK               ; keep only index of deposit
         TAX                             ; transfer to x to use as argument
         
         ;; get resource type and store it in A
     getResourceType:
-        LDA current_worker_assignment
-        AND #RESOURCE_MASK
-        STA worker_temp
+        LDA current_worker_assignment   ; get worker assgnment in A
+        AND #RESOURCE_MASK              ; keep only the resource index bits
         
-        ;; shift 4 times to get proper index
+        ;; shift 4 times to get proper resource index
         LSR
         LSR
         LSR 
         LSR
+
+        STA worker_temp ; store the proper resource index in A
 
         ;; multiply by 3 to get byte offset
         ASL             ; *2
@@ -393,59 +427,57 @@ checkDestReached:
         JSR TakeDepositInput            ; put the resource into the deposit
         BCC end                         ; if input was not accepted, stop the update
 
+        ;; pop the worker index from the stack and store it in X
         PLA
         TAX
 
+    ;; toggle the has resource flag for the current worker
     toggleHasResource:
         ToggleFlag HAS_RESOURCE, current_worker_assignment
-        JMP updateComponents
+        JMP updateComponents    ; skip updating the position for this update cycle
 
 moveWorkerX:
-    LDA destination_x
-    CMP current_worker_x
-    BCC subMovementX
-    BEQ moveWorkerY
+    LDA destination_x       ; load the x destination in A
+    CMP current_worker_x    ; compare to the current worker x position
+    BCC subMovementX        ; if the worker x position is greater than the destination, move the worker down
+    BEQ moveWorkerY         ; if they are equal, update the y position
 
     addMovementX:
-        INC current_worker_x
+        INC current_worker_x    ; increment the position of the current worker
         
         ;; set flip sprite flag
-        LDA current_worker_brain
-        ORA #FLIP_SPRITE
-        STA current_worker_brain
+        SetFlags FLIP_SPRITE, current_worker_brain
 
-        JMP moveWorkerY
+        JMP moveWorkerY ; update the worker y position
 
     subMovementX:
-        DEC current_worker_x
+        DEC current_worker_x    ; decrement the position of the current worker
 
         ;; disable flip sprite flag
-        LDA current_worker_brain
-        AND #(FLIP_SPRITE ^ $FF)
-        STA current_worker_brain
+        DisableFlags FLIP_SPRITE, current_worker_brain
 
 moveWorkerY:
-    LDY destination_y
-    CPY current_worker_y
-    BCC subMovementY
-    BEQ updateComponents
+    LDA destination_y       ; load the destination y position in A
+    CMP current_worker_y    ; compare to the current worker y position
+    BCC subMovementY        ; if the worker position is greater than the destination, move the worker down
+    BEQ updateComponents    ; if they are equal, skip moving and update the components
 
     addMovementY:
-        INC current_worker_y
-        JMP updateComponents
+        INC current_worker_y    ; increment the worker y position
+        JMP updateComponents    ; go to update component
 
     subMovementY:
-        DEC current_worker_y
+        DEC current_worker_y    ; decrement the worker y position
 
 updateComponents:
-    LDA current_worker_x
-    STA workers_x, X
-    LDA current_worker_y
-    STA workers_y, X
-    LDA current_worker_assignment
-    STA workers_assignment, X
-    LDA current_worker_brain
-    STA workers_brain, X
+    LDA current_worker_x            ; load the worker x position in A
+    STA workers_x, X                ; store it in the worker at index X
+    LDA current_worker_y            ; load the worker y position in A
+    STA workers_y, X                ; store it in the worker at index X
+    LDA current_worker_assignment   ; load the worker assignment in A
+    STA workers_assignment, X       ; store it in the worker at index X
+    LDA current_worker_brain        ; load the worker brain in A
+    STA workers_brain, X            ; store it in the worker at index X
 
 end:
     RTS

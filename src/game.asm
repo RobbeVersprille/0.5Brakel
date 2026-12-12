@@ -49,8 +49,8 @@
 .import DisableRendering, EnableRendering, ppu_mask_copy, reset_flags
 .import DisableNMI, EnableNMI, ppu_ctrl_copy
 
-.import current_worker_x, current_worker_y, current_worker_deposit, current_worker_brain
-.import AddWorker
+.import current_worker_x, current_worker_y, current_worker_deposit, current_worker_resource
+.import AddWorkerAtDeposit
 
 ;; ------------------
 ;; | BUTTON IMPORTS |
@@ -1210,11 +1210,11 @@ done:
     JSR TileXToPixelX
     STA current_worker_y
 
-    LDA #$00
+    LDA #$01
     STA current_worker_deposit
-    STA current_worker_brain
+    STA current_worker_resource
 
-    JSR AddWorker
+    JSR AddWorkerAtDeposit
 
     end:
         RTS                         ; Return
