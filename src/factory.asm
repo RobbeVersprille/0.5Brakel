@@ -23,10 +23,12 @@
 
 .import FindRefinery
 .import FindConveyor
+.import FindDeposit
 
 .export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory
 .export factory_state       ;
 .export FactoryDraw, DrawAllFactoriesInRect
+.exportzp factory_dir
 
 ;lookup table
 FactoryOutDx:
@@ -181,7 +183,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STA factory_out_item              ; Save the output item ID
 
     LDA factory_state, X              ; state of this factory
-    AND #FACTORY_DIRECTION_MASK       ; bits 0-1 = its direction
+    AND #BUILDING_DIRECTION_MASK       ; bits 0-1 = its direction
     TAY                               ; Y = index in the step tables
 
     LDA factory_x, X                  ; x of the refinery
@@ -272,7 +274,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STX factory_draw_hi              ; Save the high byte
 
     LDA factory_dir
-    AND #FACTORY_DIRECTION_MASK
+    AND #BUILDING_DIRECTION_MASK
 
     CMP #ROT_0                   ; Is the factory at 0 degrees?
     BEQ drawRotation0            ; Draw normal orientation
@@ -393,6 +395,11 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     LDA factory_check_tile_x
     LDX factory_check_tile_y
     JSR FindRefinery                ; is there a refinery on this tile?
+    BCS done                        ; yes: carry set = blocked
+
+    LDA factory_check_tile_x
+    LDX factory_check_tile_y
+    JSR FindDeposit                 ; is there a deposit on this tile?
     BCS done                        ; yes: carry set = blocked
 
     LDA factory_check_tile_x
@@ -662,7 +669,7 @@ refused:
     LDA factory_dir                  ; load current direction
     CLC                               ; clear carry before adding
     ADC #$01                          ; next direction  
-    AND #FACTORY_DIRECTION_MASK       ; wrap 3 -> 0
+    AND #BUILDING_DIRECTION_MASK       ; wrap 3 -> 0
     STA factory_dir                  ; save new direction
 .endproc                     ; End subroutine
 
@@ -719,6 +726,10 @@ refused:
     LDX #$00    ; load first factory index
 
 loopFactories:
+    LDA factory_state, X
+    AND #IS_PLACED
+    BEQ skipFactory
+    
     LDA factory_x, X    ; load x pos of factory in A
     STA rect2_pos       ; store in x postition of second rect
     LDA factory_y, X    ; load y pos of factory in A
@@ -760,7 +771,7 @@ skipFactory:
     STX factory_draw_hi              ; Save the high byte
 
     LDA factory_dir
-    AND #FACTORY_DIRECTION_MASK
+    AND #BUILDING_DIRECTION_MASK
 
     CMP #ROT_0                   ; Is the factory at 0 degrees?
     BEQ drawRotation0            ; Draw normal orientation

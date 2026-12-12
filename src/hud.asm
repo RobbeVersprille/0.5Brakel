@@ -30,11 +30,12 @@
 .include "constants.asm"
 .include "macros.asm"
 
+.export food
 .export ShowHud, InitHud, SetHudUpdateFlag, UpdateHud
 .export SelectableItemTable
 
 .importzp string_ptr
-.import money, cost, number, number_size, string_size
+.import money, cost, number, number_size, string_size, workers_size
 .import ConvertNumberToDecimal, DrawText
 
 ;; ========================================================
@@ -80,10 +81,10 @@ HUD_ATTRIBUTE_HEIGHT    = (HUD_HEIGHT / ATTR_DIM) + 1   ; +1 since attributes of
 ;; registers used: A
 .proc InitHud
 
-    LDA #67
+    LDA #50
     STA food
 
-    LDA #69
+    LDA #$00
     STA workers
 
     RTS
@@ -463,15 +464,15 @@ setPPUAddr:
 checkWorker:
     CPY #WORKER_AMOUNT_ITEM
     BNE checkMoney
-    JMP DrawWorkerAmount
+    JSR DrawWorkerAmount
 checkMoney:
     CPY #MONEY_AMOUNT_ITEM
     BNE checkFood
-    JMP DrawMoneyAmount
+    JSR DrawMoneyAmount
 checkFood:
     CPY #FOOD_AMOUNT_ITEM
     BNE end
-    JMP DrawFoodAmount
+    JSR DrawFoodAmount
 end:
     RTS
 .endproc

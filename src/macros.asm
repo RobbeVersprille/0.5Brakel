@@ -51,6 +51,16 @@
     .endscope
 .endmacro
 
+;; toggles a flag in a variable
+;; @param to_toggle: bitmask of flag to toggle
+;; @param flags: variable with flags
+;; registers used: A
+.macro ToggleFlag to_toggle, flags
+    LDA flags       ; load flags in A
+    EOR #to_toggle  ; xor with flag to toggle
+    STA flags       ; store back into flags
+.endmacro
+
 ;; sets the bits in a specific variable
 ;; @param to_enable: bitmask to set
 ;; @param flags: variable of the flags
