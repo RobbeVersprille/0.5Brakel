@@ -16,8 +16,8 @@
 .export workers_size, current_worker_x, current_worker_y, current_worker_deposit, current_worker_brain
 .export InitWorkers, AddWorker, FillOAM, UpdateWorkers
 
-.import oam_copy, temp, food, ppu_ctrl_copy, HandleGameOver, SetHudUpdateFlag
-.import Deposit_x, Deposit_y, TakeDepositInput
+.import oam_copy, food, ppu_ctrl_copy, HandleGameOver, SetHudUpdateFlag
+.import Deposit_x, Deposit_y, TakeDepositInput, ResourceNodeTable
 
 .segment "ZEROPAGE"
 
@@ -27,30 +27,31 @@ WORKER_SPRITE       = WORKER_TILE
 
 SIZE_OF_WORKER = 4
 
+worker_temp:        .res 1
 workers_size:       .res 1              ; amount of workers currently stored
 workers_x:          .res MAX_WORKERS    ; every workers x position
 workers_y:          .res MAX_WORKERS    ; every workers y position
 workers_assignment: .res MAX_WORKERS    ; locations of resource and deposit, and if the worker has a resource
 workers_brain:      .res MAX_WORKERS    ; every workers brain flags + resource index
 
-current_worker:             ; start of the current worker to handle
-current_worker_x:           .res 1  ; x pos of worker to handle
-current_worker_y:           .res 1  ; y pos of worker to handle
+current_worker:                     ; start of the current worker to handle
+    current_worker_x:           .res 1  ; x pos of worker to handle
+    current_worker_y:           .res 1  ; y pos of worker to handle
 
-current_worker_deposit:             ; alias name for assignment byte => used when adding a worker to give the caller an easier time =)
-current_worker_assignment:  .res 1  ; what the worker is supposed to do and where to go.
-    DEPOSIT_MASK    = %00000111     ; mask to get deposit bits. max amount of deposits is 16
-    RESOURCE_MASK   = %00011000     ; mask to get resource bits. max amount of resources is 4
-    HAS_RESOURCE    = %10000000     ; flag to know if the worker has a resource or not
+    current_worker_deposit:             ; alias name for assignment byte => used when adding a worker to give the caller an easier time =)
+    current_worker_assignment:  .res 1  ; what the worker is supposed to do and where to go.
+        DEPOSIT_MASK    = %00001111     ; mask to get deposit bits. max amount of deposits is 16
+        RESOURCE_MASK   = %00110000     ; mask to get resource bits. max amount of resources is 4
+        HAS_RESOURCE    = %10000000     ; flag to know if the worker has a resource or not
 
-current_worker_resource:        ; alias name for brain byte => used when adding a worker to give the caller an easier time =)
-current_worker_brain:   .res 1  ; worker flags and index of resource
-    FLIP_SPRITE     = %01000000 ; must be bit 6 as this corresponds to flip horizontally in OAM
+    current_worker_resource:        ; alias name for brain byte => used when adding a worker to give the caller an easier time =)
+    current_worker_brain:   .res 1  ; worker flags and index of resource
+        FLIP_SPRITE     = %01000000 ; must be bit 6 as this corresponds to flip horizontally in OAM
 
-destination_x:  .res 1
-destination_y:  .res 1
-render_offset:  .res 1
-worker_tick:    .res 1  ; internal timer for syncronizing worker behavior
+destination_x:  .res 1          ; x location the worker that is being proccessed needs to move to
+destination_y:  .res 1          ; y location the worker that is being proccessed needs to move to
+render_offset:  .res 1          ; first worker to write to oam gets incremented every frame
+worker_tick:    .res 1          ; internal timer for syncronizing worker behavior
     UPDATE_WORKERS  = %00000011 ; every odd frame, update all workers
     SPRITE_TABLE    = %00001000 ; every 16 frames, the sprites swap
     CONSUME_FOOD    = %10000000 ; after 128 frames, every worker should consume food
@@ -105,7 +106,8 @@ copyWorker:
     LDA current_worker_resource ; load resource index in A
     ASL
     ASL
-    ASL                         ; shift 3 times to align resource index to RESOURCE_MASK
+    ASL
+    ASL                         ; shift 4 times to align resource index to RESOURCE_MASK
     ORA current_worker_deposit  ; or in the deposit position
     STA workers_assignment, X   ; store this in the workers assignment byte
 
@@ -180,10 +182,10 @@ loop:
     CMP current_worker_deposit  ; compare to the deposit that will be removed
     BNE loopTail                ; if not, check next worker
 
-    STX temp            ; keep track of byte index in temp variable
+    STX worker_temp     ; keep track of byte index in temp variable
     TXA                 ; transfer byte index into A for function parameter
     JSR RemoveWorker    ; call remove worker
-    LDX temp            ; load byte index back into X
+    LDX worker_temp     ; load byte index back into X
 
     ;; dont increment byte index because removing a worker causes another worker
     ;; to be loaded in this slot that hasnt been checked yet so recheck this index
@@ -271,6 +273,7 @@ end:
     JSR HandleGameOver
 
     LDA #$00
+
 end:
     STA food
 
@@ -305,6 +308,7 @@ checkResource:
         ASL
         ASL
         STA destination_x
+        
         LDA Deposit_y, Y
         ASL
         ASL
@@ -314,10 +318,33 @@ checkResource:
         JMP checkDestReached
 
     getResourcePosition:
-        LDA resources
-        STA destination_x
-        LDA resources + 1
-        STA destination_y
+        LDA current_worker_assignment   ; load the assingment in A
+        AND #RESOURCE_MASK              ; only keep the resource index bits
+
+        ;; shift right 4 times to get actual index
+        LSR
+        LSR
+        LSR
+        LSR
+
+        ;; multiply by 3 to get index byte offset for resource node
+        STA worker_temp ; keep track of index to add to A  
+        ASL             ; *2
+        CLC             ; clear carry for arithmetic
+        ADC worker_temp ; add the worker index to get * 3
+        TAY             ; transfer to y to use as index
+
+        LDA ResourceNodeTable, Y    ; load x position of resource node in A
+        ASL 
+        ASL
+        ASL                 ; *8 to get pixel position
+        STA destination_x   ; store in worker x destination
+        
+        LDA ResourceNodeTable, Y    ; load y position of resource node in A
+        ASL
+        ASL
+        ASL                 ; *8 to get pixel position
+        STA destination_y   ; store in worker y destination
 
 checkDestReached:
     LDA destination_x
@@ -328,27 +355,50 @@ checkDestReached:
     CMP current_worker_y
     BNE moveWorkerY
     
-handleDestReached:
-    LDA current_worker_assignment
-    AND #HAS_RESOURCE
-    BEQ toggleHasResource
+    handleDestReached:
+        LDA current_worker_assignment
+        AND #HAS_RESOURCE
+        BEQ toggleHasResource
 
-    TXA
-    PHA
+        TXA
+        PHA
 
-    LDA current_worker_assignment   ; get worker assignment in A
-    AND #DEPOSIT_MASK               ; only keep index of deposit
-    TAX                             ; transfer to x to use as argument
-    LDA #$00                        ; load resource index in A to use as argument
-    JSR TakeDepositInput            ; put the resource into the deposit
-    BCC end                         ; if input was not accepted, stop the update
+        ;; get deposit index and store it in X
+    getDepositIndex:
+        LDA current_worker_assignment   ; get worker assignment in A
+        AND #DEPOSIT_MASK               ; only keep index of deposit
+        TAX                             ; transfer to x to use as argument
+        
+        ;; get resource type and store it in A
+    getResourceType:
+        LDA current_worker_assignment
+        AND #RESOURCE_MASK
+        STA worker_temp
+        
+        ;; shift 4 times to get proper index
+        LSR
+        LSR
+        LSR 
+        LSR
 
-    PLA
-    TAX
+        ;; multiply by 3 to get byte offset
+        ASL             ; *2
+        CLC             ; clear carry for arithmetic
+        ADC worker_temp ; add index to get *3
 
-toggleHasResource:
-    ToggleFlag HAS_RESOURCE, current_worker_assignment
-    JMP updateComponents
+        TAY                             ; transfer to y to use as index
+        LDA ResourceNodeTable + 2, Y    ; load resource id in A (+2 to skip x and y position)
+    
+    putResourceInDeposit:
+        JSR TakeDepositInput            ; put the resource into the deposit
+        BCC end                         ; if input was not accepted, stop the update
+
+        PLA
+        TAX
+
+    toggleHasResource:
+        ToggleFlag HAS_RESOURCE, current_worker_assignment
+        JMP updateComponents
 
 moveWorkerX:
     LDA destination_x
@@ -407,7 +457,7 @@ end:
     INC render_offset       ; increment for next frame
 
     LDA workers_size    ; load amount of workers in A
-    STA temp            ; keep that in an extra register for decrementing the loop later
+    STA worker_temp     ; keep that in an extra register for decrementing the loop later
     CMP render_offset   ; compare to the render offset of next frame
     BNE setupLoop       ; if they are not equal just start with the sprite loading
 
@@ -447,8 +497,8 @@ loop:
     LDY #$00    ; reset the worker byte index
 
 checkLoop:
-    DEC temp    ; decrement amount to load
-    BNE loop    ; if that did not reach zero, keep looping
+    DEC worker_temp ; decrement amount to load
+    BNE loop        ; if that did not reach zero, keep looping
 
 end:
     RTS
