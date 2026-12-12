@@ -83,7 +83,7 @@ found:
 ; OUT: A = x coordinate, X = y coordinate
 ;---------------------------------------------------------------------
 .proc GetDepositCoordsByIndex
-    TAY                 ; Y = deposit slot index
+    TXY                 ; Y = deposit slot index
 
     LDA deposit_y, Y    ; A = y coordinate
     TAX                 ; X = y coordinate
@@ -91,6 +91,15 @@ found:
     
     RTS
 .endproc
+
+;---------------------------------------------------------------------
+; GetDepositResourceByIndex - retrieve the resource slot of a deposit by its index
+; IN:  X = deposit slot
+; OUT: A = resource slot
+;---------------------------------------------------------------------
+.proc GetDepositResourceByIndex
+    LDA deposit_resource_slot, X    ; A = resource slot
+    RTS
 
 ;---------------------------------------------------------------------
 ; InitDeposit - clear all deposit slots and their FIFO metadata
