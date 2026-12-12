@@ -93,7 +93,6 @@
 .export DrawAllConveyorsInRect
 .import FindFactory, TakeFactoryInput ; factory.asm
 .import FindRefinery, TakeRefineryInput ; refinery.asm
-;.import FindSellingPoint, TakeSellingPointInput ; the selling point (collection) module
 
 .import FindFactory, TakeFactoryInput ; factory.asm
 .import FindRefinery, TakeRefineryInput ; refinery.asm
@@ -1021,7 +1020,7 @@ found:
     BEQ done                          ; no
     LDA conveyor_list + CONVEYOR_ENTRY_X ; the first conveyor in the list
     LDX conveyor_list + CONVEYOR_ENTRY_Y ; ...
-    LDY debug_type                    ; the item type of this one
+    LDY #$02                    ; the item type of this one
     JSR SpawnItem                     ; (refused when its belt is busy: then the same type is tried next time)
     BCS done                          ; refused
     INC debug_type                    ; next type next time

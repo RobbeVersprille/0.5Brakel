@@ -30,6 +30,7 @@
 .import SelectablePauseItemTable        ; From popup
 .import SelectableGameoverItemTable     ; From gameover
 .import oam_copy
+.importzp deposit_dir                   ; zp variable for deposit direction
 .importzp conveyor_dir                  ; zp variable for conveyor direction
 .importzp refinery_dir                  ; zp variable for refinary direction
 .importzp factory_dir                   ; zp variable for factory direction
@@ -297,9 +298,11 @@ endMoveInWorld:
 
 
         SetSpriteAsDeposit:         ; Set Sprite as Deposit
-            LDA #PLACEHOLDER_TILE
+            LDA #DEPOSIT_TILE_RIGHT
+            CLC
+            ADC deposit_dir
             STA oam_copy, X
-            JMP endBuildModes        
+            JMP endBuildModes      
         SetSpriteAsConveyor:        ; Set Sprite as conveyors
             LDA #CONVEYER_RIGHT
             CLC
