@@ -33,9 +33,15 @@
 .import DrawTextTable, ClearOAM
 .import DrawAllConveyorsInRect, DrawAllRefineriesInRect, DrawAllFactoriesInRect
 
+POPUP_COLOR_PALETTE = %10101010
 
+POPUP_ATTR_POS_X    = POPUP_POS_X / ATTR_DIM
+POPUP_ATTR_POS_Y    = POPUP_POS_Y / ATTR_DIM
+POPUP_ATTR_WIDTH    = POPUP_WIDTH / ATTR_DIM
+POPUP_ATTR_HEIGHT   = POPUP_HEIGHT / ATTR_DIM
 
-.segment "ZEROPAGE"
+POPUP_ATTRTABLE_OFFSET  = (POPUP_ATTR_POS_Y * SCREEN_ATTR_WIDTH) + POPUP_ATTR_POS_X
+POPUP_ATTRTABLE_POS     = ATTRIBUTE_0 + POPUP_ATTRTABLE_OFFSET
 
 .segment "BSS"
 popup_state:    .res 1  ; byte containing flags for pause screen
@@ -123,7 +129,10 @@ checkShowPopupBackground:
     STA popup_state                     ; store flags back
 
     LDA #EMPTY_HUD_TILE ; load backdrop tile
-    JMP DrawBackdrop    ; draw backdrop
+    JSR DrawBackdrop    ; draw backdrop
+
+    LDA #POPUP_COLOR_PALETTE
+    JSR FillAttributeTable
 
 checkShowItems:
     LDA popup_state                                 ; load flags in A
@@ -172,6 +181,9 @@ end:
 .proc ClosePopupScreen
     LDA #EMPTY_TILE
     JSR DrawBackdrop
+
+    LDA #START_COLOR_PALETTE_CLEAR
+    JSR FillAttributeTable
 
     JMP RefillRect
 .endproc
@@ -238,6 +250,46 @@ drawColumn:
     JSR DrawAllConveyorsInRect
     JSR DrawAllRefineriesInRect
     JSR DrawAllFactoriesInRect
+
+end:
+    RTS
+.endproc
+
+;; fills the attribute table with a specific tile
+;; @param A: palette quad
+;; registers used: A, X, Y
+.proc FillAttributeTable
+    LDX #>POPUP_ATTRTABLE_POS
+    STX PPU_ADDR
+    LDX #<POPUP_ATTRTABLE_POS
+    STX PPU_ADDR
+    STX write_address
+
+    LDY #POPUP_ATTR_HEIGHT
+
+loopRow:
+    LDX #POPUP_ATTR_WIDTH
+
+loopCol:
+    STA PPU_DATA
+    DEX
+    BNE loopCol
+
+    DEY
+    BEQ end 
+
+    TAX
+
+    LDA #>POPUP_ATTRTABLE_POS
+    STA PPU_ADDR
+    LDA #SCREEN_ATTR_WIDTH
+    CLC
+    ADC write_address
+    STA write_address
+    STA PPU_ADDR
+
+    TXA
+    JMP loopRow
 
 end:
     RTS
