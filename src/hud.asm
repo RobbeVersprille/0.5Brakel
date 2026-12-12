@@ -42,7 +42,7 @@
 ;;  LOCAL HUD CONSTANTS
 ;; ========================================================
 
-HUD_BACKGROUND_PALETTE_FIRST_ROW    = %10100000 ; color palette for the first row of the hud
+HUD_BACKGROUND_PALETTE_FIRST_ROW    = %10100101 ; color palette for the first row of the hud
 HUD_BACKGROUND_PALETTE              = %10101010 ; color palette for the rest of the hud
 
 HUD_ATTR_POS_X = HUD_POS_X / ATTR_DIM
