@@ -1,17 +1,24 @@
-; PUBLIC FUNCTIONS:
-;   InitFactory - call once on reset to initialize factory variables
-;   UpdateFactory - call from main loop
-;   PlaceFactory - IN:  A = tile x , X = tile y , the same as PlaceConveyor.
-;                  OUT: carry clear = placed, X = the factory's slot
-;                  carry set   = refused, nothing was changed.
-;                  Changes A, X, Y.
-;   RemoveFactory - IN: A = x (tile column), X = y (tile row), Y = factory index (you can get this from FindFactory)
-;                   OUT: carry clear = removed, carry set = there was no factory there (or the PPU queue was full: nothing changed)
-;   RotateFactory - IN: none. 
-;                   OUT: none. 
-;                   Changes A.
-;   TakeFactoryInput - IN: A = item ID, incoming sprites are deleted and added to inventory.
+;---------------------------------------------------------------------
+; SUBROUTINES:
+;   InitFactory         - call once on reset to initialize factory variables
+;
+;   UpdateFactory       - call from main loop
+;
+;   PlaceFactory        - IN:  A = tile x , X = tile y , the same as PlaceConveyor.
+;                       OUT: carry clear = placed, X = the factory's slot
+;                       carry set   = refused, nothing was changed.
+;                       Changes A, X, Y.
+;
+;   RemoveFactory       - IN: A = x (tile column), X = y (tile row), Y = factory index (you can get this from FindFactory)
+;                       OUT: carry clear = removed, carry set = there was no factory there (or the PPU queue was full: nothing changed)
+;
+;   RotateFactory       - IN: none. 
+;                       OUT: none. 
+;                       Changes A.
+;
+;   TakeFactoryInput    - IN: A = item ID, incoming sprites are deleted and added to inventory.
 ;   
+;---------------------------------------------------------------------
 
 .include "constants.asm"
 
