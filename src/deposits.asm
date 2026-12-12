@@ -8,7 +8,7 @@
 .export PlaceDeposit, RotateDeposit                    ; placement
 .export FindDeposit                                    ; search and retrieve
 .export RemoveDeposit, TakeDepositInput                ; removal and worker input
-.exportzp deposit_dir                                  ; current placement direction
+.export deposit_dir                                  ; current placement direction
 
 DIRECTION_MASK = %00000011                             ; two bits store one of four directions
 IS_PLACED = %10000000                                  ; bit 7 means this deposit slot is in use
@@ -19,8 +19,6 @@ DepositOutDy:                                          ; y step for right, down,
     .byte $00, $01, $00, $FF                           ; one tile in the selected direction
 
 .segment "ZEROPAGE"                                    ; frequently used deposit variables
-
-deposit_dir: .res 1                                    ; direction for the next deposit placement
 
 .segment "BSS"                                         ; persistent deposit data
 
@@ -43,6 +41,7 @@ deposit_x: .res MAX_DEPOSITS                           ; x position of each depo
 deposit_y: .res MAX_DEPOSITS                           ; y position of each deposit
 deposit_state: .res MAX_DEPOSITS                       ; placed flag and direction for each deposit
 deposit_queue: .res MAX_DEPOSITS * DEPOSIT_QUEUE_SIZE  ; eight FIFO slots per deposit
+deposit_dir: .res 1                                    ; direction for the next deposit placement
 
 .segment "CODE"                                        ; deposit routines
 
@@ -119,7 +118,7 @@ initLoop:
 
 ;---------------------------------------------------------------------
 ; PlaceDeposit - place a deposit at the supplied tile coordinates
-; IN:  A = x tile column, X = y tile row, Y = resource slot to use for this deposit
+; IN:  A = x tile column, X = y tile row
 ; OUT: carry clear = placed and X = slot; carry set = placement failed
 ;---------------------------------------------------------------------
 .proc PlaceDeposit
