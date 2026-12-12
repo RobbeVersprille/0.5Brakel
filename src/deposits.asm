@@ -20,11 +20,15 @@ DepositOutDy:                                          ; y step for right, down,
 
 .segment "ZEROPAGE"                                    ; frequently used deposit variables
 
+deposit_dir: .res 1                                    ; direction for the next deposit placement
+
+.segment "BSS"                                         ; persistent deposit data
+
+; Temporary deposit variables
 deposit_index: .res 1                                  ; current deposit slot
 deposit_tile_x: .res 1                                 ; tile column used by place/remove
 deposit_tile_y: .res 1                                 ; tile row used by place/remove
 deposit_new_resource: .res 1                           ; resource node assigned to the new deposit
-deposit_dir: .res 1                                    ; direction for the next deposit placement
 deposit_find_x: .res 1                                 ; x coordinate searched by FindDeposit
 deposit_find_y: .res 1                                 ; y coordinate searched by FindDeposit
 deposit_out_x: .res 1                                  ; output conveyor column
@@ -32,10 +36,9 @@ deposit_out_y: .res 1                                  ; output conveyor row
 deposit_out_item: .res 1                               ; item being spawned
 incoming_item: .res 1                                  ; item received from a worker
 deposit_queue_offset: .res 1                           ; offset inside one deposit's queue
+
+; Persistent deposit data
 deposit_queue_head: .res MAX_DEPOSITS                  ; oldest item in each deposit queue
-
-.segment "BSS"                                         ; persistent deposit data
-
 deposit_items: .res MAX_DEPOSITS                       ; number of queued items in each deposit
 deposit_x: .res MAX_DEPOSITS                           ; x position of each deposit
 deposit_y: .res MAX_DEPOSITS                           ; y position of each deposit
