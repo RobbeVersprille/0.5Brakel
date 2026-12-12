@@ -1077,7 +1077,6 @@ ready:
     ASL A                             ; ...
     ASL A                             ; ...
     ASL A                             ; ... = PPUCTRL background pattern table select
-    ASL A
     RTS                               ; return to caller
 .endproc
 
