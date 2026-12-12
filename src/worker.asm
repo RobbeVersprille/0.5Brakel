@@ -189,6 +189,9 @@ swapComponents:
     LDA #$00
     STA render_offset
 
+    LDA #HUD_UPDATE_WORKERS
+    JMP SetHudUpdateFlag
+
 end:
     RTS
 .endproc
