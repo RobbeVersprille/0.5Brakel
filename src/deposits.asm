@@ -5,7 +5,8 @@
 .import FindConveyor                                   ; check the conveyor in front of a deposit
 
 .export InitDeposit, UpdateDeposit                     ; initialise and update deposits
-.export PlaceDeposit, RotateDeposit, FindDeposit       ; placement and lookup
+.export PlaceDeposit, RotateDeposit                    ; placement
+.export FindDeposit, GetDepositCoordsByIndex           ; search and retrieve
 .export RemoveDeposit, TakeDepositInput                ; removal and worker input
 .exportzp deposit_dir                                  ; current placement direction
 
@@ -69,6 +70,21 @@ next:
 found:
     SEC                                               ; carry set means a deposit was found
     RTS                                               ; X still contains its slot
+.endproc
+
+;---------------------------------------------------------------------
+; GetDepositCoordsByIndex - retrieve the coordinates of a deposit by its index
+; IN:  X = deposit slot
+; OUT: A = x coordinate, X = y coordinate
+;---------------------------------------------------------------------
+.proc GetDepositCoordsByIndex
+    TAY                 ; Y = deposit slot index
+
+    LDA deposit_y, Y    ; A = y coordinate
+    TAX                 ; X = y coordinate
+    LDA deposit_x, Y    ; A = x coordinate
+    
+    RTS
 .endproc
 
 ;---------------------------------------------------------------------
