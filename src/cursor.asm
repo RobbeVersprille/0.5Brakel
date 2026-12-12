@@ -31,7 +31,7 @@
 .import SelectableGameoverItemTable     ; From gameover
 .import oam_copy
 .import deposit_dir                   ; zp variable for deposit direction
-.importzp conveyor_dir                  ; zp variable for conveyor direction
+.import conveyor_dir                  ; zp variable for conveyor direction
 .importzp refinery_dir                  ; zp variable for refinary direction
 .importzp factory_dir                   ; zp variable for factory direction
 .importzp selling_point_dir             ; zp variable for selling point direction

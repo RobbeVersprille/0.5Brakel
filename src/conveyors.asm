@@ -107,7 +107,7 @@
 .export FindConveyor                  ; make visible to other files
 .export SpawnItem                     ; make visible to other files
 .export conveyor_list                 ; the list itself, for code that wants to walk through it
-.exportzp conveyor_dir                ; make zp var visible to other files
+.export conveyor_dir                ; make zp var visible to other files
 .exportzp conveyor_list_end           ; number of used bytes in conveyor_list (a multiple of CONVEYOR_ENTRY_SIZE)
 
 ; Conveyor directions (value of 'conveyor_dir')
@@ -164,7 +164,6 @@ CONVEYOR_DEBUG_STEPS = 16
     conveyor_list_end: .res 1         ; offset of the first free entry of conveyor_list = bytes in use
     conveyor_find_x: .res 1           ; FindConveyor: column it is looking for
     conveyor_find_y: .res 1           ; FindConveyor: row it is looking for
-    conveyor_dir: .res 1              ; direction of the conveyor to place (0..3)
 
     item_cur: .res 1                  ; the item that is being worked on (the subroutines below change X)
     item_cx: .res 1                   ; ItemCells: tile column of the cell the item is on (or came from)
@@ -174,13 +173,11 @@ CONVEYOR_DEBUG_STEPS = 16
     item_px: .res 1                   ; ItemPrevCell: tile column of the cell the item came from
     item_py: .res 1                   ; ItemPrevCell: tile row of that cell
     item_rr: .res 1                   ; ItemDecisions: the item that is looked at next (round robin)
-    item_budget: .res 1               ; ItemDecisions: items left to look at this frame
-    item_count: .res 1                ; number of items that are in use
-    item_start: .res 2                ; BuildItemSprites: the slot each parity starts with: item_start = even slots, item_start + 1 = odd slots
-    item_phase: .res 1                ; BuildItemSprites: which parity goes first in this frame (0 even, 1 odd), changes every frame
     item_left: .res 1                 ; BuildItemSprites: items left to look at
 
 .segment "BSS"                        ; RAM variables
+    conveyor_dir: .res 1              ; direction of the conveyor to place (0..3)
+
     ; Temporary conveyor variables
     conveyor_x: .res 1                ; tile column of the conveyor that PlaceConveyor / RemoveConveyor is working on
     conveyor_y: .res 1                ; tile row of that conveyor
@@ -213,6 +210,10 @@ CONVEYOR_DEBUG_STEPS = 16
     item_prog: .res MAX_ITEMS         ; pixels it has slid away from the center of its cell (0..7)
     item_from: .res MAX_ITEMS         ; direction of its last slide while it still has to release the cell it came from, else ITEM_NO_NEXT
 
+    item_budget: .res 1               ; ItemDecisions: items left to look at this frame
+    item_count: .res 1                ; number of items that are in use
+    item_start: .res 2                ; BuildItemSprites: the slot each parity starts with: item_start = even slots, item_start + 1 = odd slots
+    item_phase: .res 1                ; BuildItemSprites: which parity goes first in this frame (0 even, 1 odd), changes every frame
 .segment "CODE"                       ; code goes into PRG-ROM
 
 ;---------------------------------------------------------------------

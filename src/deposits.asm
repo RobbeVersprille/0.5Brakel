@@ -21,6 +21,7 @@ DepositOutDy:                                          ; y step for right, down,
 .segment "ZEROPAGE"                                    ; frequently used deposit variables
 
 .segment "BSS"                                         ; persistent deposit data
+deposit_dir: .res 1                                    ; direction for the next deposit placement
 
 ; Temporary deposit variables
 deposit_index: .res 1                                  ; current deposit slot
@@ -41,7 +42,6 @@ deposit_x: .res MAX_DEPOSITS                           ; x position of each depo
 deposit_y: .res MAX_DEPOSITS                           ; y position of each deposit
 deposit_state: .res MAX_DEPOSITS                       ; placed flag and direction for each deposit
 deposit_queue: .res MAX_DEPOSITS * DEPOSIT_QUEUE_SIZE  ; eight FIFO slots per deposit
-deposit_dir: .res 1                                    ; direction for the next deposit placement
 
 .segment "CODE"                                        ; deposit routines
 
