@@ -23,6 +23,7 @@ DepositOutDy:                                          ; y step for right, down,
 deposit_index: .res 1                                  ; current deposit slot
 deposit_tile_x: .res 1                                 ; tile column used by place/remove
 deposit_tile_y: .res 1                                 ; tile row used by place/remove
+deposit_new_resource: .res 1                           ; resource node assigned to the new deposit
 deposit_dir: .res 1                                    ; direction for the next deposit placement
 deposit_find_x: .res 1                                 ; x coordinate searched by FindDeposit
 deposit_find_y: .res 1                                 ; y coordinate searched by FindDeposit
@@ -39,6 +40,7 @@ deposit_items: .res MAX_DEPOSITS                       ; number of queued items 
 deposit_x: .res MAX_DEPOSITS                           ; x position of each deposit
 deposit_y: .res MAX_DEPOSITS                           ; y position of each deposit
 deposit_state: .res MAX_DEPOSITS                       ; placed flag and direction for each deposit
+deposit_resource_slot: .res MAX_DEPOSITS               ; resource slot for each deposit
 deposit_queue: .res MAX_DEPOSITS * DEPOSIT_QUEUE_SIZE  ; eight FIFO slots per deposit
 
 .segment "CODE"                                        ; deposit routines
@@ -100,6 +102,7 @@ initLoop:
     STA deposit_state, X                              ; mark the slot as unused
     STA deposit_x, X                                  ; clear the stored x position
     STA deposit_y, X                                  ; clear the stored y position
+    STA deposit_resource_slot, X                      ; clear the resource slot
     INX                                               ; advance to the next slot
     CPX #MAX_DEPOSITS                                 ; have all deposits been initialised?
     BNE initLoop                                      ; no: keep clearing slots
@@ -131,45 +134,60 @@ initLoop:
 
 ;---------------------------------------------------------------------
 ; PlaceDeposit - place a deposit at the supplied tile coordinates
-; IN:  A = x tile column, X = y tile row
+; IN:  A = x tile column, X = y tile row, Y = resource slot to use for this deposit
 ; OUT: carry clear = placed and X = slot; carry set = placement failed
 ;---------------------------------------------------------------------
 .proc PlaceDeposit
     STA deposit_tile_x                                ; remember the tile column
     STX deposit_tile_y                                ; remember the tile row
+    STY deposit_new_resource                          ; remember the resource slot for this deposit
+
     LDX #$00                                          ; start searching at slot zero
 findFree:
     LDA deposit_state, X                              ; is this slot already in use?
     BPL found                                         ; bit 7 clear means this slot is free
+
     INX                                               ; move to the next slot
     CPX #MAX_DEPOSITS                                 ; have all slots been checked?
     BNE findFree                                      ; no: continue searching
+
     SEC                                               ; carry set means there is no free slot
     RTS                                               ; return without changing anything
 found:
     TXA                                               ; save the free slot across the PPU helpers
     PHA                                               ; PositionToAddress and QueueTileWrite may change X
+
     LDA deposit_dir                                   ; load the selected placement direction
     AND #DIRECTION_MASK                               ; keep only the direction bits
     CLC                                               ; clear carry before adding the tile base
     ADC #DEPOSIT_TILE_RIGHT                           ; choose the matching deposit tile
     TAY                                               ; QueueTileWrite expects the tile in Y
+
     JSR PositionToAddress                             ; calculate the PPU address for this tile
     JSR QueueTileWrite                                ; queue the deposit tile write
+
     BCS queueFull                                     ; if the queue is full, leave the slot unused
+
     PLA                                               ; retrieve the free slot
     TAX                                               ; X = the deposit slot
+
     LDA #$00                                          ; clear the queue metadata for this slot
     STA deposit_items, X                              ; the new deposit starts with an empty queue
     STA deposit_queue_head, X                         ; the FIFO starts at position zero
+
     LDA deposit_tile_x                                ; load the deposit's x coordinate
     STA deposit_x, X                                  ; store the deposit's x coordinate
     LDA deposit_tile_y                                ; load the deposit's y coordinate
     STA deposit_y, X                                  ; store the deposit's y coordinate
+
+    LDA deposit_new_resource                          ; load the resource slot for this deposit
+    STA deposit_resource_slot, X                      ; store the resource slot for this deposit
+
     LDA deposit_dir                                   ; load the selected direction
     AND #DIRECTION_MASK                               ; keep only the direction bits
     ORA #IS_PLACED                                    ; mark the slot as occupied
     STA deposit_state, X                              ; save the direction and placed flag
+
     CLC                                               ; carry clear means placement succeeded
     RTS                                               ; return to caller
 queueFull:
