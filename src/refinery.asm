@@ -78,13 +78,23 @@ found:
     LDA #$00                     ; Set everything to zero with this value
 
     STA refinery_dir
-    
+    STA refinery_index
+    STA refinery_tile_x
+    STA refinery_tile_y
+    STA refinery_find_x
+    STA refinery_find_y
+    STA refinery_out_x
+    STA refinery_out_y
+    STA refinery_out_item
+    STA incoming_item
+
 refineryInitLoop:                    ; Loop through all refinery slots
     STA refinery_wheat, X                ; Reset wheat inventory
     STA refinery_wood, X                 ; Reset wood inventory
     STA refinery_stone, X                ; Reset stone inventory
     STA refinery_x, X
     STA refinery_y, X
+    STA refinery_state, X
 
     INX                          ; Move to next refinery
     CPX #MAX_REFINERIES          ; Check if all refineries were initialized
