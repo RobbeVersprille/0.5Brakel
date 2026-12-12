@@ -311,6 +311,10 @@ updateGameplay:
     JSR UpdateWorkers
 
 lateUpdate:
+    LDA flags
+    AND #GAME_OVER_FLAG
+    BNE end
+
     JSR UpdateConveyor               ; once per frame
     JSR UpdateFactory
     JSR UpdateDeposit
