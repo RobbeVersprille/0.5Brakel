@@ -42,16 +42,20 @@
 ;;  LOCAL HUD CONSTANTS
 ;; ========================================================
 
-HUD_BACKGROUND_PALETTE = %10101010  ;; tiles in quad are palette 2
+HUD_BACKGROUND_PALETTE_FIRST_ROW    = %10100000 ; color palette for the first row of the hud
+HUD_BACKGROUND_PALETTE              = %10101010 ; color palette for the rest of the hud
+
+HUD_ATTR_POS_X = HUD_POS_X / ATTR_DIM
+HUD_ATTR_POS_Y = HUD_POS_Y / ATTR_DIM
 
 ;; first index of hud in nametable as a 1D position
-HUD_OFFSET = (HUD_POS_Y * HUD_WIDTH) + HUD_POS_X
+HUD_NAMETABLE_OFFSET    = (HUD_POS_Y * SCREEN_WIDTH) + HUD_POS_X
+HUD_POS_NAMETABLE       = NAMETABLE_0 + HUD_NAMETABLE_OFFSET
+HUD_ATTRTABLE_OFFSET    = (HUD_ATTR_POS_Y * SCREEN_ATTR_WIDTH) + HUD_ATTR_POS_X 
+HUD_POS_ATTRTABLE       = ATTRIBUTE_0 + HUD_ATTRTABLE_OFFSET
 
-HUD_POS_NAMETABLE = NAMETABLE_0 + HUD_OFFSET
-HUD_POS_ATTRTABLE = $23C0 | (HUD_OFFSET & $0C00) | ((HUD_OFFSET >> 4) & $38) | ((HUD_OFFSET >> 2) & $07)
-
-HUD_ATTRIBUTE_WIDTH = HUD_WIDTH / ATTR_DIM
-HUD_ATTRIBUTE_HEIGHT = (HUD_HEIGHT / ATTR_DIM) + 2
+HUD_ATTRIBUTE_WIDTH     = HUD_WIDTH / ATTR_DIM
+HUD_ATTRIBUTE_HEIGHT    = (HUD_HEIGHT / ATTR_DIM) + 1   ; +1 since attributes of hud start halfway a quadrant
 
 ;; ========================================================
 ;;  CODE/DATA
@@ -248,15 +252,16 @@ end:
     LDA #<HUD_POS_ATTRTABLE ; low byte of hud position in attribute table
     STA PPU_ADDR             ; store low byte in ppuaddr
 
-    LDX #HUD_ATTRIBUTE_WIDTH    ; load width into x (column counter)
-    LDY #HUD_ATTRIBUTE_HEIGHT   ; load height into y (row counter)
-    LDA #HUD_BACKGROUND_PALETTE ; load menu background color into a
+    LDX #HUD_ATTRIBUTE_WIDTH                ; load width into x (column counter)
+    LDY #HUD_ATTRIBUTE_HEIGHT               ; load height into y (row counter)
+    LDA #HUD_BACKGROUND_PALETTE_FIRST_ROW   ; load menu background color into a
 
 @loop:
     STA PPU_DATA ; store background palette in ppudata
     DEX         ; decrement column counter
     BNE @loop   ; if counter did not reach 0, continue looping
 
+    LDA #HUD_BACKGROUND_PALETTE
     LDX #HUD_ATTRIBUTE_WIDTH    ; load width back into x (column counter)
     DEY                         ; decrement row counter
     BNE @loop                   ; if row counter did not reach 0, keep looping
