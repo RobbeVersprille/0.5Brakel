@@ -259,37 +259,38 @@ end:
 ;; @param A: palette quad
 ;; registers used: A, X, Y
 .proc FillAttributeTable
+    ;; load start address of popup attributes in ppu addr
     LDX #>POPUP_ATTRTABLE_POS
     STX PPU_ADDR
     LDX #<POPUP_ATTRTABLE_POS
     STX PPU_ADDR
-    STX write_address
+    STX write_address   ; keep low byte for easily incrementing the rows
 
-    LDY #POPUP_ATTR_HEIGHT
+    LDY #POPUP_ATTR_HEIGHT  ; load amount of rows to write
 
 loopRow:
-    LDX #POPUP_ATTR_WIDTH
+    LDX #POPUP_ATTR_WIDTH   ; load amount of cols to write
 
 loopCol:
-    STA PPU_DATA
-    DEX
-    BNE loopCol
+    STA PPU_DATA    ; store the palette quad in ppu data
+    DEX             ; decrement amount of cols to write
+    BNE loopCol     ; keep looping if its greater than 0
 
-    DEY
-    BEQ end 
+    DEY     ; decrement amount of rows to write
+    BEQ end ; go to the end of the subroutine if all rows were written to
 
-    TAX
+    TAX ; save palette quad in X
 
-    LDA #>POPUP_ATTRTABLE_POS
-    STA PPU_ADDR
-    LDA #SCREEN_ATTR_WIDTH
-    CLC
-    ADC write_address
-    STA write_address
-    STA PPU_ADDR
+    LDA #>POPUP_ATTRTABLE_POS   ; load high byte of attribute position
+    STA PPU_ADDR                ; store in ppu addr
+    LDA #SCREEN_ATTR_WIDTH      ; load attribute screen width in A
+    CLC                         ; clear carry for arithmetic
+    ADC write_address           ; add the low byte of the address to write to
+    STA write_address           ; store it back into the variable
+    STA PPU_ADDR                ; store it in the ppu addr
 
-    TXA
-    JMP loopRow
+    TXA         ; transfer palette quad back into A
+    JMP loopRow ; loop the row again
 
 end:
     RTS
