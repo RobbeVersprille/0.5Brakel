@@ -4,11 +4,11 @@
 .import SpawnItem                                      ; put an item on a conveyor
 .import FindConveyor                                   ; check the conveyor in front of a deposit
 
-.export InitDeposit, UpdateDeposit                     ; initialise and update deposits
-.export PlaceDeposit, RotateDeposit                    ; placement
-.export FindDeposit, GetDepositCoordsByIndex           ; search and retrieve
-.export RemoveDeposit, TakeDepositInput                ; removal and worker input
-.exportzp deposit_dir                                  ; current placement direction
+.export InitDeposit, UpdateDeposit                                                  ; initialise and update deposits
+.export PlaceDeposit, RotateDeposit                                                 ; placement
+.export FindDeposit, GetDepositCoordsByIndex, GetDepositResourceByIndex             ; search and retrieve
+.export RemoveDeposit, TakeDepositInput                                             ; removal and worker input
+.exportzp deposit_dir                                                               ; current placement direction
 
 DIRECTION_MASK = %00000011                             ; two bits store one of four directions
 IS_PLACED = %10000000                                  ; bit 7 means this deposit slot is in use
