@@ -1210,7 +1210,8 @@ done:
     JSR TileXToPixelX
     STA current_worker_y
 
-    LDA #$01
+    ;; TODO: replace with correct resource/deposit index
+    LDA #$00
     STA current_worker_deposit
     STA current_worker_resource
 

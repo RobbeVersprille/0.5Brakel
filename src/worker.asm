@@ -44,7 +44,7 @@
 .export InitWorkers, AddWorkerAtDeposit, RemoveWorkersAtDeposit, UpdateWorkers
 
 .import oam_copy, food, ppu_ctrl_copy, HandleGameOver, SetHudUpdateFlag
-.import Deposit_x, Deposit_y, TakeDepositInput, ResourceNodeTable
+.import deposit_x, deposit_y, TakeDepositInput, ResourceNodeTable
 
 .segment "ZEROPAGE"
 
@@ -197,7 +197,7 @@ end:
 ;; @param A: index of deposit
 ;; registers used A, X, Y
 .proc RemoveWorkersAtDeposit
-    STA current_worker_deposit  ; keep track of deposit index in current_worker_deposit
+    STA current_worker_deposit  ; keep track of deposit index
     LDX #$00                    ; load index of worker
 
 loop:
@@ -322,7 +322,7 @@ end:
 
     ;; check if the worker already has a resource or not
 checkResource:
-    LDA workers_assignment          ; load the assignment of the worker
+    LDA workers_assignment, X       ; load the assignment of the worker
     STA current_worker_assignment   ; store it in the current worker assignment
     AND #HAS_RESOURCE               ; check if worker has a resource
     BEQ getResourcePosition         ; if not, move to the resource position
@@ -332,13 +332,13 @@ checkResource:
         AND #DEPOSIT_MASK               ; keep only the deposit index bits
         TAY                             ; transfer to Y to use as index
 
-        LDA Deposit_x, Y    ; load x position of deposit in A
+        LDA deposit_x, Y    ; load x position of deposit in A
         ASL
         ASL
         ASL                 ; *8 to get pixel index
         STA destination_x   ; store in x position of destination
         
-        LDA Deposit_y, Y    ; load y position of deposit in A
+        LDA deposit_y, Y    ; load y position of deposit in A
         ASL 
         ASL
         ASL                 ; *8 to get pixel index
@@ -425,11 +425,12 @@ checkDestReached:
     
     putResourceInDeposit:
         JSR TakeDepositInput            ; put the resource into the deposit
-        BCC end                         ; if input was not accepted, stop the update
 
         ;; pop the worker index from the stack and store it in X
         PLA
         TAX
+
+        BCC end ; if input was not accepted, stop the update
 
     ;; toggle the has resource flag for the current worker
     toggleHasResource:

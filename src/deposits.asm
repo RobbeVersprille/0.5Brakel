@@ -4,7 +4,7 @@
 .import SpawnItem                                      ; put an item on a conveyor
 .import FindConveyor                                   ; check the conveyor in front of a deposit
 
-.export Deposit_x, Deposit_y
+.export deposit_x, deposit_y
 .export InitDeposit, UpdateDeposit                     ; initialise and update deposits
 .export PlaceDeposit, RotateDeposit, FindDeposit       ; placement and lookup
 .export RemoveDeposit, TakeDepositInput                ; removal and worker input
