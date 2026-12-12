@@ -46,7 +46,7 @@ destination_y:  .res 1
 render_offset:  .res 1
 worker_tick:    .res 1  ; internal timer for syncronizing worker behavior
     UPDATE_WORKERS  = %00000011 ; every odd frame, update all workers
-    CONSUME_FOOD    = %00100000 ; after 64 frames, every worker should consume food
+    CONSUME_FOOD    = %10000000 ; after 256 frames, every worker should consume food
 
 .segment "CODE"
 

@@ -77,7 +77,7 @@ HUD_ATTRIBUTE_HEIGHT = (HUD_HEIGHT / ATTR_DIM) + 2
 ;; registers used: A
 .proc InitHud
 
-    LDA #10
+    LDA #50
     STA food
 
     LDA #$00

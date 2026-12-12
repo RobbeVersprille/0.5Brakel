@@ -153,7 +153,7 @@ PaletteData:
     .byte $20,$e0,$c0,$00,$00,$80,$40,$20,$41,$00,$00,$00,$00,$00,$80,$40
     .byte $e0,$40,$40,$40,$40,$40,$40,$40,$00,$80,$80,$80,$80,$80,$80,$80
     
-    .byte $FF,$FF,$FD,$FC,$FC,$FD,$FF,$FF,$FF,$84,$B6,$B7,$B7,$B6,$84,$FF ; HUD Deposit point tile
+    .byte $FF,$E4,$F6,$FF,$FF,$BE,$9C,$FF,$FF,$9F,$BD,$FC,$FC,$F5,$E7,$FF ; HUD Deposit point tile
     .byte $FF,$CC,$66,$33,$33,$66,$CC,$FF,$FF,$33,$99,$CC,$CC,$99,$33,$FF ; HUD conveyor tile
     .byte $FF,$FE,$66,$5B,$5B,$66,$FE,$FF,$81,$7F,$DB,$FE,$FE,$DB,$7F,$81 ; HUD refinery tile
     .byte $CF,$C7,$E7,$FF,$FF,$81,$81,$FF,$30,$38,$18,$0C,$FF,$FF,$FF,$FF ; HUD Factory tile
