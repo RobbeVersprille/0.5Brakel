@@ -79,7 +79,7 @@ destination_x:  .res 1          ; x location the worker that is being proccessed
 destination_y:  .res 1          ; y location the worker that is being proccessed needs to move to
 render_offset:  .res 1          ; first worker to write to oam gets incremented every frame
 worker_tick:    .res 1          ; internal timer for syncronizing worker behavior
-    UPDATE_WORKERS  = %00000011 ; every odd frame, update all workers
+    UPDATE_WORKERS  = %00000011 ; every 4 frames, update all workers
     SPRITE_TABLE    = %00001000 ; every 16 frames, the sprites swap
     CONSUME_FOOD    = %10000000 ; after 128 frames, every worker should consume food
 

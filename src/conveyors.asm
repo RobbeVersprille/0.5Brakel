@@ -88,7 +88,6 @@
 .import oam_copy                      ; sprite buffer from oam.asm (sent to the PPU by TransferOamData)
 .import QueueTileWrite                ; queues a PPU write for the NMI, from ppuqueue.asm
 .import rect2_pos, rect2_dims, IsOverlappingRect
-.import ppu_ctrl_copy
 
 .export DrawAllConveyorsInRect
 .import FindFactory, TakeFactoryInput ; factory.asm
