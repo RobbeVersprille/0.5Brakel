@@ -156,7 +156,7 @@ START_FINISH    = %00001000
 ;; ==============================================
 
 HUD_WIDTH   = SCREEN_WIDTH
-HUD_HEIGHT  = 7
+HUD_HEIGHT  = 8
 HUD_POS_X   = 0
 HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
 
