@@ -60,6 +60,10 @@ MoneyVariablesEnd:
     INX                                         ; increment index
     CPX #(MoneyVariablesEnd - MoneyVariables)   ; check if index < MONEY_BYTES
     BNE @loop                                   ; while index < MONEY_BYTES keep looping
+    
+    LDA #$02
+    LDX #$01
+    JSR AddMoney
 
     RTS
 
