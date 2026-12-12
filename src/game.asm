@@ -49,8 +49,8 @@
 .import DisableRendering, EnableRendering, ppu_mask_copy, reset_flags
 .import DisableNMI, EnableNMI, ppu_ctrl_copy
 
-.import current_worker_x, current_worker_y, current_worker_deposit, current_worker_brain
-.import AddWorker
+.import current_worker_x, current_worker_y, current_worker_deposit, current_worker_resource
+.import AddWorkerAtDeposit
 
 ;; ------------------
 ;; | BUTTON IMPORTS |
@@ -209,8 +209,8 @@ reset_scroll:
     
 enable_rendering:
     LDA #%10000000	; Enable NMI
+    STA ppu_ctrl_copy
 	STA PPU_CTRL
-    STA ppu_mask_copy
 	LDA #%00011110	; Enable Sprites
     STA ppu_mask_copy
 	STA PPU_MASK
@@ -1213,11 +1213,12 @@ done:
     JSR TileXToPixelX
     STA current_worker_y
 
+    ;; TODO: replace with correct resource/deposit index
     LDA #$00
     STA current_worker_deposit
-    STA current_worker_brain
+    STA current_worker_resource
 
-    JSR AddWorker
+    JSR AddWorkerAtDeposit
 
     end:
         RTS                         ; Return

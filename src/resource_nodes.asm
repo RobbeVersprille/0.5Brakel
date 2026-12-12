@@ -4,6 +4,7 @@
 
 .include "constants.asm"
 
+.export ResourceNodeTable
 .export InitResourceNodes, PlaceResourceNodes, FindResourceNode
 
 
