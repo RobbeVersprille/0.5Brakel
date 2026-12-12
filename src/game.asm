@@ -1103,6 +1103,9 @@ done:
     BCS done                        ; no free deposit slot or PPU queue full
     JSR SubCostFromMoney            ; only charge after placement succeeded
 
+    LDA #HUD_UPDATE_MONEY
+    JSR SetHudUpdateFlag
+
 done:
     RTS                             ; return to caller
 .endproc

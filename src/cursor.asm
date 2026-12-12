@@ -30,8 +30,8 @@
 .import SelectablePauseItemTable        ; From popup
 .import SelectableGameoverItemTable     ; From gameover
 .import oam_copy
-.importzp deposit_dir                   ; zp variable for deposit direction
-.importzp conveyor_dir                  ; zp variable for conveyor direction
+.import deposit_dir                   ; zp variable for deposit direction
+.import conveyor_dir                  ; zp variable for conveyor direction
 .importzp refinery_dir                  ; zp variable for refinary direction
 .importzp factory_dir                   ; zp variable for factory direction
 .importzp selling_point_dir             ; zp variable for selling point direction
