@@ -4,11 +4,11 @@
 .import SpawnItem                                      ; put an item on a conveyor
 .import FindConveyor                                   ; check the conveyor in front of a deposit
 
-.export InitDeposit, UpdateDeposit                                                  ; initialise and update deposits
-.export PlaceDeposit, RotateDeposit                                                 ; placement
-.export FindDeposit, GetDepositCoordsByIndex, GetDepositResourceByIndex             ; search and retrieve
-.export RemoveDeposit, TakeDepositInput                                             ; removal and worker input
-.exportzp deposit_dir                                                               ; current placement direction
+.export InitDeposit, UpdateDeposit                     ; initialise and update deposits
+.export PlaceDeposit, RotateDeposit                    ; placement
+.export FindDeposit                                    ; search and retrieve
+.export RemoveDeposit, TakeDepositInput                ; removal and worker input
+.exportzp deposit_dir                                  ; current placement direction
 
 DIRECTION_MASK = %00000011                             ; two bits store one of four directions
 IS_PLACED = %10000000                                  ; bit 7 means this deposit slot is in use
@@ -28,7 +28,6 @@ deposit_dir: .res 1                                    ; direction for the next 
 deposit_index: .res 1                                  ; current deposit slot
 deposit_tile_x: .res 1                                 ; tile column used by place/remove
 deposit_tile_y: .res 1                                 ; tile row used by place/remove
-deposit_new_resource: .res 1                           ; resource node assigned to the new deposit
 deposit_find_x: .res 1                                 ; x coordinate searched by FindDeposit
 deposit_find_y: .res 1                                 ; y coordinate searched by FindDeposit
 deposit_out_x: .res 1                                  ; output conveyor column
@@ -43,7 +42,6 @@ deposit_items: .res MAX_DEPOSITS                       ; number of queued items 
 deposit_x: .res MAX_DEPOSITS                           ; x position of each deposit
 deposit_y: .res MAX_DEPOSITS                           ; y position of each deposit
 deposit_state: .res MAX_DEPOSITS                       ; placed flag and direction for each deposit
-deposit_resource_slot: .res MAX_DEPOSITS               ; resource slot for each deposit
 deposit_queue: .res MAX_DEPOSITS * DEPOSIT_QUEUE_SIZE  ; eight FIFO slots per deposit
 
 .segment "CODE"                                        ; deposit routines
@@ -78,30 +76,6 @@ found:
 .endproc
 
 ;---------------------------------------------------------------------
-; GetDepositCoordsByIndex - retrieve the coordinates of a deposit by its index
-; IN:  X = deposit slot
-; OUT: A = x coordinate, X = y coordinate
-;---------------------------------------------------------------------
-.proc GetDepositCoordsByIndex
-    TXY                 ; Y = deposit slot index
-
-    LDA deposit_y, Y    ; A = y coordinate
-    TAX                 ; X = y coordinate
-    LDA deposit_x, Y    ; A = x coordinate
-    
-    RTS
-.endproc
-
-;---------------------------------------------------------------------
-; GetDepositResourceByIndex - retrieve the resource slot of a deposit by its index
-; IN:  X = deposit slot
-; OUT: A = resource slot
-;---------------------------------------------------------------------
-.proc GetDepositResourceByIndex
-    LDA deposit_resource_slot, X    ; A = resource slot
-    RTS
-
-;---------------------------------------------------------------------
 ; InitDeposit - clear all deposit slots and their FIFO metadata
 ;---------------------------------------------------------------------
 .proc InitDeposit
@@ -114,7 +88,6 @@ initLoop:
     STA deposit_state, X                              ; mark the slot as unused
     STA deposit_x, X                                  ; clear the stored x position
     STA deposit_y, X                                  ; clear the stored y position
-    STA deposit_resource_slot, X                      ; clear the resource slot
     INX                                               ; advance to the next slot
     CPX #MAX_DEPOSITS                                 ; have all deposits been initialised?
     BNE initLoop                                      ; no: keep clearing slots
@@ -152,7 +125,6 @@ initLoop:
 .proc PlaceDeposit
     STA deposit_tile_x                                ; remember the tile column
     STX deposit_tile_y                                ; remember the tile row
-    STY deposit_new_resource                          ; remember the resource slot for this deposit
 
     LDX #$00                                          ; start searching at slot zero
 findFree:
@@ -191,9 +163,6 @@ found:
     STA deposit_x, X                                  ; store the deposit's x coordinate
     LDA deposit_tile_y                                ; load the deposit's y coordinate
     STA deposit_y, X                                  ; store the deposit's y coordinate
-
-    LDA deposit_new_resource                          ; load the resource slot for this deposit
-    STA deposit_resource_slot, X                      ; store the resource slot for this deposit
 
     LDA deposit_dir                                   ; load the selected direction
     AND #DIRECTION_MASK                               ; keep only the direction bits
