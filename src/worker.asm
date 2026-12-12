@@ -29,17 +29,22 @@ SIZE_OF_WORKER = 4
 workers_size:       .res 1              ; amount of workers currently stored
 workers_x:          .res MAX_WORKERS    ; every workers x position
 workers_y:          .res MAX_WORKERS    ; every workers y position
-workers_deposit:    .res MAX_WORKERS    ; every workers deposit index
+workers_assignment: .res MAX_WORKERS    ; locations of resource and deposit, and if the worker has a resource
 workers_brain:      .res MAX_WORKERS    ; every workers brain flags + resource index
 
 current_worker:             ; start of the current worker to handle
 current_worker_x:           .res 1  ; x pos of worker to handle
 current_worker_y:           .res 1  ; y pos of worker to handle
-current_worker_deposit:     .res 1  ; index of deposit
-current_worker_brain:       .res 1  ; worker flags and index of resource
-    RESOURCE_MASK   = %00000011
+
+current_worker_deposit:             ; alias name for assignment byte => used when adding a worker to give the caller an easier time =)
+current_worker_assignment:  .res 1  ; what the worker is supposed to do and where to go.
+    DEPOSIT_MASK    = %00000111     ; mask to get deposit bits. max amount of deposits is 16
+    RESOURCE_MASK   = %00011000     ; mask to get resource bits. max amount of resources is 4
+    HAS_RESOURCE    = %10000000     ; flag to know if the worker has a resource or not
+
+current_worker_resource:        ; alias name for brain byte => used when adding a worker to give the caller an easier time =)
+current_worker_brain:   .res 1  ; worker flags and index of resource
     FLIP_SPRITE     = %01000000 ; must be bit 6 as this corresponds to flip horizontally in OAM
-    HAS_RESOURCE    = %10000000
 
 destination_x:  .res 1
 destination_y:  .res 1
@@ -67,51 +72,14 @@ resources: .word $18E0
 
     TAX ; load 0 as index in X
 @loop:
-    STA workers_x, X        ; store in worker x position
-    STA workers_y, X        ; store in worker y position
-    STA workers_deposit, X  ; store in worker deposit index
-    STA workers_brain, X    ; store in worker brain flags and resource index
+    STA workers_x, X            ; store in worker x position
+    STA workers_y, X            ; store in worker y position
+    STA workers_assignment, X   ; store in worker assignment
+    STA workers_brain, X        ; store in worker brain flags
 
     INX                 ; increment byte index
     CPX #MAX_WORKERS    ; check if end is reached
     BNE @loop           ; if not, continue looping
-
-    RTS
-
-    LDA #$00
-    STA current_worker_x
-    LDA #$80
-    STA current_worker_y
-    LDA #$01
-    STA current_worker_deposit
-    JSR AddWorker
-
-    LDA #$16
-    STA current_worker_x
-    LDA #$23
-    STA current_worker_y
-    LDA #$01
-    STA current_worker_deposit
-    JSR AddWorker
-
-    LDA #$69
-    STA current_worker_x
-    LDA #$67
-    STA current_worker_y
-    LDA #$02
-    STA current_worker_deposit
-    JSR AddWorker
-
-    LDA #$00
-    STA current_worker_x
-    LDA #$00
-    STA current_worker_y
-    LDA #$01
-    STA current_worker_deposit
-    JSR AddWorker
-
-    LDA #$01
-    JSR RemoveWorkersAtDeposit
 
     RTS
 .endproc
@@ -134,11 +102,15 @@ copyWorker:
     LDA current_worker_y    ; load y position of worker to add
     STA workers_y, X        ; store it in workers_y at the end
 
-    LDA current_worker_deposit  ; load deposit index of worker to add
-    STA workers_deposit, X      ; store it in workers_deposit at the end
-    
-    LDA current_worker_brain    ; load brain of worker to add
-    STA workers_brain, X        ; store it in workers_brain at the end
+    LDA current_worker_resource ; load resource index in A
+    ASL
+    ASL
+    ASL                         ; shift 3 times to align resource index to RESOURCE_MASK
+    ORA current_worker_deposit  ; or in the deposit position
+    STA workers_assignment, X   ; store this in the workers assignment byte
+
+    LDA #$00                ; reset the worker brain
+    STA workers_brain, X    ; store it in workers_brain at the end
 
     INC workers_size    ; increment amount of workers stored
 
@@ -169,8 +141,8 @@ swapComponents:
     STA workers_y, Y
 
     ;; copy deposit component
-    LDA workers_deposit, X
-    STA workers_deposit, Y
+    LDA workers_assignment, X
+    STA workers_assignment, Y
 
     ;; copy brain component
     LDA workers_brain, X
@@ -203,7 +175,8 @@ loop:
     CPX workers_size    ; compare worker index to amount of workers
     BEQ end             ; if they are equal, stop removing and go to end
 
-    LDA workers_deposit, X      ; load worker deposit in A
+    LDA workers_assignment, X   ; load worker assignment in A
+    AND #DEPOSIT_MASK           ; keep only deposit index
     CMP current_worker_deposit  ; compare to the deposit that will be removed
     BNE loopTail                ; if not, check next worker
 
@@ -313,12 +286,12 @@ end:
     STA current_worker_x
     LDA workers_y, X
     STA current_worker_y
-    LDA workers_deposit, X
-    STA current_worker_deposit
-
-checkResource:
     LDA workers_brain, X
     STA current_worker_brain
+
+checkResource:
+    LDA workers_assignment
+    STA current_worker_assignment
     AND #HAS_RESOURCE       ; check if the worker has a resource
     BEQ getResourcePosition ; if so, move to deposit
 
@@ -345,7 +318,7 @@ checkDestReached:
     BNE moveWorkerY
     
 handleDestReached:
-    ToggleFlag HAS_RESOURCE, current_worker_brain
+    ToggleFlag HAS_RESOURCE, current_worker_assignment
     JMP updateComponents
 
 moveWorkerX:
@@ -390,8 +363,8 @@ updateComponents:
     STA workers_x, X
     LDA current_worker_y
     STA workers_y, X
-    LDA current_worker_deposit
-    STA workers_deposit, X
+    LDA current_worker_assignment
+    STA workers_assignment, X
     LDA current_worker_brain
     STA workers_brain, X
 
