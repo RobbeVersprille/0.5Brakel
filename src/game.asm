@@ -311,6 +311,10 @@ updateGameplay:
     JSR UpdateWorkers
 
 lateUpdate:
+    LDA flags
+    AND #GAME_OVER_FLAG
+    BNE end
+
     JSR UpdateConveyor               ; once per frame
     JSR UpdateFactory
     JSR UpdateDeposit
@@ -870,6 +874,7 @@ startGame:
 done:
     RTS
 .endproc
+
 .proc HandleGameOver
     LDA flags
     ORA #GAME_OVER_FLAG
@@ -889,6 +894,10 @@ done:
     LDA nmi_flag
     ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
     STA nmi_flag
+
+    LDA big_update_flags
+    ORA #UPDATE_POPUP
+    STA big_update_flags
 
     LDA #SHOW_GAMEOVER_SCREEN
     JMP SetupPopupScreen

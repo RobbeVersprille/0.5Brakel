@@ -22,7 +22,7 @@
 .export ResetGame, StartGame, reset_flags
 
 .import InitOamData, InitPpuQueue, InitScroll, InitButtonData
-.import InitConveyor, InitFactory, InitRefinery, InitDeposit
+.import InitConveyor, InitFactory, InitRefinery, InitDeposit, InitSellingPoint
 .import InitText, InitNumbers, InitPopupScreen, InitHud, InitTitleScreen, InitCursor
 .import InitMoney, InitWorkers
 
@@ -76,6 +76,7 @@ initialiseReset:
     JSR InitFactory
     JSR InitRefinery
     JSR InitDeposit
+    JSR InitSellingPoint
 
     ;; initialise specific title screen data
     JSR InitText
