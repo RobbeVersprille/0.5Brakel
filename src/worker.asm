@@ -17,6 +17,7 @@
 .export InitWorkers, AddWorker, FillOAM, UpdateWorkers
 
 .import oam_copy, temp, food, ppu_ctrl_copy, HandleGameOver, SetHudUpdateFlag
+.import Deposit_x, Deposit_y, TakeDepositInput
 
 .segment "ZEROPAGE"
 
@@ -52,11 +53,10 @@ render_offset:  .res 1
 worker_tick:    .res 1  ; internal timer for syncronizing worker behavior
     UPDATE_WORKERS  = %00000011 ; every odd frame, update all workers
     SPRITE_TABLE    = %00001000 ; every 16 frames, the sprites swap
-    CONSUME_FOOD    = %01000000 ; after 128 frames, every worker should consume food
+    CONSUME_FOOD    = %10000000 ; after 128 frames, every worker should consume food
 
 .segment "CODE"
 
-deposits: .word $E020
 resources: .word $18E0
 
 ;; initialises all variables in worker
@@ -296,28 +296,57 @@ checkResource:
     BEQ getResourcePosition ; if so, move to deposit
 
     getDepositPosition:
-        LDA deposits
-        LDY deposits + 1
+        LDA current_worker_assignment
+        AND #DEPOSIT_MASK
+        TAY
+
+        LDA Deposit_x, Y
+        ASL
+        ASL
+        ASL
+        STA destination_x
+        LDA Deposit_y, Y
+        ASL
+        ASL
+        ASL
+        STA destination_y
     
-        JMP setupDestination
+        JMP checkDestReached
 
     getResourcePosition:
         LDA resources
-        LDY resources + 1
-
-setupDestination:
-    STA destination_x
-    STY destination_y
+        STA destination_x
+        LDA resources + 1
+        STA destination_y
 
 checkDestReached:
     LDA destination_x
     CMP current_worker_x
     BNE moveWorkerX
-    TYA
+
+    LDA destination_y
     CMP current_worker_y
     BNE moveWorkerY
     
 handleDestReached:
+    LDA current_worker_assignment
+    AND #HAS_RESOURCE
+    BEQ toggleHasResource
+
+    TXA
+    PHA
+
+    LDA current_worker_assignment   ; get worker assignment in A
+    AND #DEPOSIT_MASK               ; only keep index of deposit
+    TAX                             ; transfer to x to use as argument
+    LDA #$00                        ; load resource index in A to use as argument
+    JSR TakeDepositInput            ; put the resource into the deposit
+    BCC end                         ; if input was not accepted, stop the update
+
+    PLA
+    TAX
+
+toggleHasResource:
     ToggleFlag HAS_RESOURCE, current_worker_assignment
     JMP updateComponents
 
