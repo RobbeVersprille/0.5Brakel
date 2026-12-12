@@ -97,7 +97,7 @@
 
 .import FindFactory, TakeFactoryInput ; factory.asm
 .import FindRefinery, TakeRefineryInput ; refinery.asm
-;.import FindSellingPoint, TakeSellingPointInput ; the selling point (collection) module
+.import FindSellingPoint, SellItem ; the selling point (collection) module
 
 ; .export PositionToAddress
 .export PlaceConveyor                 ; make visible to other files
@@ -761,21 +761,21 @@ none:
 .endproc
 
 .proc TryHandToSellingPoint
-;     LDA item_tx                       ; the cell in front of the item
-;     LDX item_ty                       ; ...
-;     JSR FindSellingPoint              ; X = the selling point's slot
-;     BCC none                          ; no selling point there
-;     LDY item_cur                      ; Y = the item
-;     LDA item_type,Y                   ; A = its item id
-;     JSR TakeSellingPointInput         ; the selling point handles the incoming item (sells it)
-;     BCC waits                         ; refused: the item waits on the belt
-;     LDX item_cur                      ; X = the item
-;     JSR RemoveItem                      ; make its sprite disappear and free the slot
-; waits:
-;     SEC                               ; carry set = a selling point is in front of the item
-;     RTS                               ; return to caller
-; none:
-;     CLC                               ; carry clear = no selling point there
+    LDA item_tx                       ; the cell in front of the item
+    LDX item_ty                       ; ...
+    JSR FindSellingPoint              ; X = the selling point's slot
+    BCC none                          ; no selling point there
+    LDY item_cur                      ; Y = the item
+    LDA item_type,Y                   ; A = its item id
+    JSR SellItem         ; the selling point handles the incoming item (sells it)
+    BCC waits                         ; refused: the item waits on the belt
+    LDX item_cur                      ; X = the item
+    JSR RemoveItem                      ; make its sprite disappear and free the slot
+waits:
+    SEC                               ; carry set = a selling point is in front of the item
+    RTS                               ; return to caller
+none:
+    CLC                               ; carry clear = no selling point there
     RTS                               ; return to caller
 .endproc
 
@@ -1074,6 +1074,7 @@ ready:
     LDA conveyor_shown                ; step that is on screen
     AND #%00000001                    ; 0 = frame A (pattern table 0), 1 = frame B (pattern table 1)
     ASL A                             ; move bit 0 up to bit 4
+    ASL A                             ; ...
     ASL A                             ; ...
     ASL A                             ; ... = PPUCTRL background pattern table select
     ASL A

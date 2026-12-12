@@ -23,10 +23,12 @@
 
 .import FindRefinery
 .import FindConveyor
+.import FindDeposit
 
 .export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory
 .export factory_state       ;
 .export FactoryDraw, DrawAllFactoriesInRect
+.exportzp factory_dir
 
 ;lookup table
 FactoryOutDx:
@@ -397,6 +399,11 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 
     LDA factory_check_tile_x
     LDX factory_check_tile_y
+    JSR FindDeposit                 ; is there a deposit on this tile?
+    BCS done                        ; yes: carry set = blocked
+
+    LDA factory_check_tile_x
+    LDX factory_check_tile_y
     JSR FindFactory                 ; is there a factory on this tile? (carry is the answer)
     BCS done 
 
@@ -719,6 +726,10 @@ refused:
     LDX #$00    ; load first factory index
 
 loopFactories:
+    LDA factory_state, X
+    AND #IS_PLACED
+    BEQ skipFactory
+    
     LDA factory_x, X    ; load x pos of factory in A
     STA rect2_pos       ; store in x postition of second rect
     LDA factory_y, X    ; load y pos of factory in A

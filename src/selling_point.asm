@@ -38,9 +38,13 @@
 .include "constants.asm"
 .import QueueTileWrite
 .import AddMoney
+.import SetHudUpdateFlag
 
+.import food
 
 .export InitSellingPoint, FindSellingPoint, PlaceSellingPoint, RotateSellingPoint, RemoveSellingPoint
+.export SellItem
+.exportzp selling_point_dir
 
 .segment "ZEROPAGE"
 
@@ -235,7 +239,7 @@ selling_point_state: .res MAX_SELLING_POINTS
 ;      carry set = item could not be sold and was voided
 ;----------------------------------------------------------------------
 .proc SellItem
-
+;compare with the items in constants to check if it matches a real item that can be sold
     CMP #ITEM_PLANK
     BEQ sellPlanks
 
@@ -254,37 +258,66 @@ selling_point_state: .res MAX_SELLING_POINTS
     CMP #ITEM_WHEAT
     BEQ sellWheat
 
-    SEC 
-    RTS
+    CMP #ITEM_FOOD
+    BEQ sellFood
 
+    CLC                 ; clear carry: failed, item ID is invalid
+    RTS                 ; return
     sellPlanks:
         LDA #ITEM_PLANK_PRICE
-        JSR AddMoney
+        JSR AddMoney                    ; add amount stored in constants
         JMP done
     sellSand:
-        LDA #ITEM_PLANK_PRICE
-        JSR AddMoney
+        LDA #ITEM_SAND_PRICE
+        JSR AddMoney                    ; add amount stored in constants
         JMP done
     sellFood:
-        ;TODO: add food to player. 
+        LDA food                        ; load the food variable imported from HUD
+
+        CMP #MAX_FOOD                   ; if already max amount of food
+        BEQ sellFoodForCoins            ; sell the food for money
+
+        CLC                             ; clear carry before adding
+        ADC #ITEM_FOOD_ADD_AMOUNT       ; add the amount of food to the variable
+        CMP #MAX_FOOD                   ; check if new amount exceeds limit
+        BCS limitFood                   ; yes: go to limit food
+
+        STA food                        ; no: store new amount
         JMP done
+
+        limitFood:
+            LDA #MAX_FOOD                   ; get max amount
+            STA food                        ; store max amount in food
+            JMP done                        
+        
+        sellFoodForCoins:
+            LDA #ITEM_FOOD_PRICE
+            JSR AddMoney                ; add amount stored in constants
+            JMP done
+
     sellPotion:
-        LDA #ITEM_PLANK_PRICE
-        JSR AddMoney
+        LDA #ITEM_POTION_PRICE
+        JSR AddMoney                    ; add amount stored in constants
         JMP done
     sellWood:
-        LDA #ITEM_PLANK_PRICE
-        JSR AddMoney
+        LDA #ITEM_WOOD_PRICE
+        JSR AddMoney                    ; add amount stored in constants
         JMP done
     sellStone:
-        LDA #ITEM_PLANK_PRICE
-        JSR AddMoney
+        LDA #ITEM_STONE_PRICE
+        JSR AddMoney                    ; add amount stored in constants
         JMP done
     sellWheat:
-        LDA #ITEM_PLANK_PRICE
-        JSR AddMoney
-
+        LDA #ITEM_WHEAT_PRICE
+        JSR AddMoney                    ; add amount stored in constants
+                                        
     done:
-        CLC
+        LDA #HUD_UPDATE_MONEY
+        JSR SetHudUpdateFlag            ; update money in hud
+
+        LDA #HUD_UPDATE_FOOD
+        JSR SetHudUpdateFlag            ; update food in hud
+        
+        SEC                             ; set carry: success
         RTS     ; return
 .endproc
