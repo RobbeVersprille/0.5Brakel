@@ -5,9 +5,10 @@
 .import FindConveyor                                   ; check the conveyor in front of a deposit
 
 .export InitDeposit, UpdateDeposit                     ; initialise and update deposits
-.export PlaceDeposit, RotateDeposit, FindDeposit       ; placement and lookup
+.export PlaceDeposit, RotateDeposit                    ; placement
+.export FindDeposit                                    ; search and retrieve
 .export RemoveDeposit, TakeDepositInput                ; removal and worker input
-.exportzp deposit_dir                                  ; current placement direction
+.export deposit_dir                                  ; current placement direction
 
 DIRECTION_MASK = %00000011                             ; two bits store one of four directions
 IS_PLACED = %10000000                                  ; bit 7 means this deposit slot is in use
@@ -19,10 +20,13 @@ DepositOutDy:                                          ; y step for right, down,
 
 .segment "ZEROPAGE"                                    ; frequently used deposit variables
 
+.segment "BSS"                                         ; persistent deposit data
+deposit_dir: .res 1                                    ; direction for the next deposit placement
+
+; Temporary deposit variables
 deposit_index: .res 1                                  ; current deposit slot
 deposit_tile_x: .res 1                                 ; tile column used by place/remove
 deposit_tile_y: .res 1                                 ; tile row used by place/remove
-deposit_dir: .res 1                                    ; direction for the next deposit placement
 deposit_find_x: .res 1                                 ; x coordinate searched by FindDeposit
 deposit_find_y: .res 1                                 ; y coordinate searched by FindDeposit
 deposit_out_x: .res 1                                  ; output conveyor column
@@ -30,10 +34,9 @@ deposit_out_y: .res 1                                  ; output conveyor row
 deposit_out_item: .res 1                               ; item being spawned
 incoming_item: .res 1                                  ; item received from a worker
 deposit_queue_offset: .res 1                           ; offset inside one deposit's queue
+
+; Persistent deposit data
 deposit_queue_head: .res MAX_DEPOSITS                  ; oldest item in each deposit queue
-
-.segment "BSS"                                         ; persistent deposit data
-
 deposit_items: .res MAX_DEPOSITS                       ; number of queued items in each deposit
 deposit_x: .res MAX_DEPOSITS                           ; x position of each deposit
 deposit_y: .res MAX_DEPOSITS                           ; y position of each deposit
@@ -121,39 +124,50 @@ initLoop:
 .proc PlaceDeposit
     STA deposit_tile_x                                ; remember the tile column
     STX deposit_tile_y                                ; remember the tile row
+
     LDX #$00                                          ; start searching at slot zero
 findFree:
     LDA deposit_state, X                              ; is this slot already in use?
     BPL found                                         ; bit 7 clear means this slot is free
+
     INX                                               ; move to the next slot
     CPX #MAX_DEPOSITS                                 ; have all slots been checked?
     BNE findFree                                      ; no: continue searching
+
     SEC                                               ; carry set means there is no free slot
     RTS                                               ; return without changing anything
 found:
     TXA                                               ; save the free slot across the PPU helpers
     PHA                                               ; PositionToAddress and QueueTileWrite may change X
+
     LDA deposit_dir                                   ; load the selected placement direction
     AND #DIRECTION_MASK                               ; keep only the direction bits
     CLC                                               ; clear carry before adding the tile base
     ADC #DEPOSIT_TILE_RIGHT                           ; choose the matching deposit tile
     TAY                                               ; QueueTileWrite expects the tile in Y
+
     JSR PositionToAddress                             ; calculate the PPU address for this tile
     JSR QueueTileWrite                                ; queue the deposit tile write
+
     BCS queueFull                                     ; if the queue is full, leave the slot unused
+
     PLA                                               ; retrieve the free slot
     TAX                                               ; X = the deposit slot
+
     LDA #$00                                          ; clear the queue metadata for this slot
     STA deposit_items, X                              ; the new deposit starts with an empty queue
     STA deposit_queue_head, X                         ; the FIFO starts at position zero
+
     LDA deposit_tile_x                                ; load the deposit's x coordinate
     STA deposit_x, X                                  ; store the deposit's x coordinate
     LDA deposit_tile_y                                ; load the deposit's y coordinate
     STA deposit_y, X                                  ; store the deposit's y coordinate
+
     LDA deposit_dir                                   ; load the selected direction
     AND #DIRECTION_MASK                               ; keep only the direction bits
     ORA #IS_PLACED                                    ; mark the slot as occupied
     STA deposit_state, X                              ; save the direction and placed flag
+
     CLC                                               ; carry clear means placement succeeded
     RTS                                               ; return to caller
 queueFull:
