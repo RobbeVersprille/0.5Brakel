@@ -740,7 +740,7 @@ done:
     BCC none                          ; no factory there
     LDY item_cur                      ; Y = the item
     LDA item_dir,Y                    ; A = the direction the item moves in
-    JSR SellingPointAccepts           ; X = slot (kept): does the factory take items from this side?
+    JSR FactoryAccepts           ; X = slot (kept): does the factory take items from this side?
     BCC waits                         ; no, it comes in at the side or the front: the item waits on the belt
     LDY item_cur                      ; Y = the item
     LDA item_type,Y                   ; A = its item id
