@@ -3,6 +3,7 @@
 .import QueueTileWrite
 .import SpawnItem
 .import rect2_pos, rect2_dims, IsOverlappingRect
+.import current_nametable
 
 .import FindConveyor
 
@@ -113,7 +114,7 @@ refineryInitLoop:                    ; Loop through all refinery slots
     LSR A                             ; / 4
     LSR A                             ; / 8: which block of 8 rows
     CLC                               ; clear carry before adding
-    ADC #>NAMETABLE_0                 ; + $20, the high byte of nametable 0
+    ADC current_nametable             ; + $20, the high byte of nametable 0
     TAX                               ; X = high byte
 
     LDA refinery_tile_y               ; row

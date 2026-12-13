@@ -24,6 +24,7 @@
 .import FindRefinery
 .import FindConveyor
 .import FindDeposit
+.import current_nametable
 
 .export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory, FactoryAccepts
 .export factory_state       ;
@@ -258,7 +259,7 @@ waiting:
     LSR A                           ; / 4
     LSR A                           ; / 8: which block of 8 rows
     CLC                             ; clear carry before adding
-    ADC #>NAMETABLE_0               ; + $20, the high byte of nametable 0
+    ADC current_nametable           ; + $20, the high byte of nametable 0
     TAX                             ; X = high byte
 
     TYA                             ; A = row again
