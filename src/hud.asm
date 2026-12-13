@@ -35,8 +35,8 @@
 .export SelectableItemTable
 
 .importzp string_ptr
-.import money, cost, number, number_size, string_size, workers_size
-.import ConvertNumberToDecimal, DrawText
+.import money, cost, number, number_size, string_size, workers_size, money_requirement_index
+.import ConvertNumberToDecimal, DrawText, GetMoneyRequirementIndex
 
 ;; ========================================================
 ;;  LOCAL HUD CONSTANTS
@@ -79,8 +79,6 @@ HudVarsEnd:
 
 .segment "CODE"
 
-money_requirement_index: .byte 0
-
 ;; Initialises hud variables in ram
 ;; registers used: A
 .proc InitHud
@@ -105,6 +103,7 @@ money_requirement_index: .byte 0
 ;; registers used: A, X, Y
 .proc ShowHud
 
+    JSR GetMoneyRequirementIndex
     JSR FillNametable
     JSR DrawHudItems
     JSR FillAttributeMap
@@ -151,6 +150,8 @@ checkMoneyUpdate:
     FillBinaryNumber money, MONEY_BYTES             ; macro that fills number and number_size variables with arguments
     JSR ConvertNumberToDecimal                      ; call function to convert loaded values into decimal repr
     CopyBinaryNumber money_segments, MONEY_BYTES
+
+    JSR GetMoneyRequirementIndex
 
 end:
     RTS
@@ -520,7 +521,8 @@ checkMoney:
     
     ;; setup money variable in numbers for decimal display
     FillBinaryNumber money_segments, MONEY_BYTES    ; macro that fills number and number_size variables with arguments
-    JMP DrawSegments                                ; draw money segments
+    JSR DrawSegments                                ; draw money segments
+    JMP ShowPlayerStatus
 
 checkFood:
     CPY #FOOD_AMOUNT_ITEM
@@ -529,6 +531,7 @@ checkFood:
     ;; setup food variable in numbers for decimal display
     FillBinaryNumber food_segments, FOOD_BYTES  ; macro that fills number and number_size variables with arguments
     JMP DrawSegments                            ; draw food segments
+    
 
 end:
     RTS
