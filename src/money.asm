@@ -48,6 +48,8 @@
 MoneyVariables:
     money:  .res MONEY_BYTES    ; reserve an amount of bytes to store player money
     cost:   .res COST_BYTES     ; reserve an amount of bytes to store how much something costs
+
+    money_requirement_index:    .res 1
 MoneyVariablesEnd:
 .segment "CODE"
 
@@ -92,9 +94,9 @@ handleOverflow:
     SBC #100        ; subtract 100 from the value
     STA money, X    ; store the new value back
 
-    INX             ; increment byte offset
-    CPX MONEY_BYTES ; compare to total amount of bytes in money
-    BEQ end         ; if byte offset its equal to the total amount of bytes, the end is reached
+    INX                 ; increment byte offset
+    CPX #MONEY_BYTES    ; compare to total amount of bytes in money
+    BEQ end             ; if byte offset its equal to the total amount of bytes, the end is reached
 
     INC money, X    ; increment byte at index X
     LDA money, X    ; load byte at index X into A for comparing to 100
@@ -173,3 +175,41 @@ end:
     RTS
 
 .endproc
+
+;; returns the last index where the money requirement is met
+.proc GetMoneyRequirementIndex
+    LDA #$ff
+    STA money_requirement_index
+    
+    LDX #(MONEY_BYTES - 1)
+    LDY #$00                ; money requirement byte index
+
+@loop:
+    LDA MoneyRequirement, Y
+    CMP money, X
+    BCS end                 ; if the money required is greater than the current money, go to end
+
+    INY
+    CPY MONEY_REQUIREMENT_SIZE
+    BEQ end
+
+    DEX
+    BNE @loop
+
+    INC money_requirement_index
+    JMP @loop
+
+end:
+    RTS
+.endproc
+
+;; this table is in big endian so GetMoneyRequirementIndex could easily loop over the big values first
+MONEY_REQUIREMENT_SIZE = MoneyRequirementEnd - MoneyRequirement
+MoneyRequirement:
+    .byte $00, $00, $00, $00, $00
+    .byte $00, $00, $00, $49, $99
+    .byte $00, $00, $04, $99, $99
+    .byte $00, $00, $09, $99, $99
+    .byte $00, $00, $99, $99, $99
+    .byte $09, $99, $99, $99, $99
+MoneyRequirementEnd:
