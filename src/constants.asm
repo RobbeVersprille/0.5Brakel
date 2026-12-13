@@ -150,7 +150,7 @@ BUILDING_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wr
 ;; ==============================================
 
 MAX_REFINERIES = 12 ; Maximum number of refineries allowed
-
+REFINERY_NO_PENDING = $FF
 ;; ==============================================
 ;;  DEPOSIT CONSTANTS
 ;; ==============================================

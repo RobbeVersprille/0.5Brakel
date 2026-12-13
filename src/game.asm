@@ -21,6 +21,7 @@
 
 .import InitRefinery
 .import UpdateDeposit
+.import UpdateRefinery
 .import PlaceDeposit, RotateDeposit, RemoveDeposit, FindDeposit
 .import PlaceRefinery
 .import RotateRefinery
@@ -318,6 +319,7 @@ lateUpdate:
 
     JSR UpdateConveyor               ; once per frame
     JSR UpdateFactory
+    JSR UpdateRefinery
     JSR UpdateDeposit
 
 end:                               ; END of MAIN
