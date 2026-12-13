@@ -60,6 +60,7 @@ NAMETABLE_0     = $2000     ; first tile of nametable 0
 NAMETABLE_2     = $2800     ; first tile of nametable 2
 ATTRIBUTE_0     = $23C0     ; first attribute byte of nametable 0
 ATTRIBUTE_2     = $2BC0     ; first attribute byte of nametable 2
+PALETTE_ADDR    = $3F00     
 PALETTE_1_ALL   = %01010101 ; attribute byte: all four 16x16 blocks use background palette 1
 PALETTE_BYTES   = 12        ; size of PaletteData in chr.asm (3 palettes of 4 colours)
 
@@ -176,7 +177,7 @@ MAX_WORKERS = 16
 ;;  RESET CONSTANTS
 ;; ==============================================
 
-RESET_COLOR_PALETTE_CLEAR = %01010101
+RESET_COLOR_PALETTE_CLEAR = %10101010
 START_COLOR_PALETTE_CLEAR = %01010101
 
 RESET_WAIT      = %00000001
@@ -399,12 +400,8 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     LOGO_TILE_17
     LOGO_TILE_18
     LOGO_TILE_19
-    LOGO_TILE_20
-    LOGO_TILE_21
-    LOGO_TILE_22
-    LOGO_TILE_23
 
-    HUD_DEPOSIT_TILE
+    HUD_DEPOSIT_TILE = $53
     HUD_CONVEYOR_TILE
     HUD_REFINERY_TILE
     HUD_FACTORY_TILE
