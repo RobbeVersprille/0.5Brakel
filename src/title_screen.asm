@@ -43,7 +43,7 @@
 .import deposit_dir, PlaceDeposit
 .import PlaceSellingPoint
 .import PlaceFactory
-; .import current_nametable
+.import current_nametable
 
 .export SetupTitleScreen, ShowTitleScreen, UpdateTitleScreen, InitTitleScreen, HandleTitleStartPress
 .export UpdateTitleScreenTick
@@ -211,10 +211,10 @@ setupPalettes:
     LDA #>NAMETABLE_2
     STA current_nametable
 
-    ;; JSR DrawPreviewFactory
+    JSR DrawPreviewFactory
 
     LDA #>NAMETABLE_0
-    ;; STA current_nametable
+    STA current_nametable
 
     JSR LoadNametable
     JMP LoadAttributeTable

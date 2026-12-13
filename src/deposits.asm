@@ -12,6 +12,7 @@
 .export RemoveDeposit, TakeDepositInput                ; removal and worker input
 .export deposit_dir                                  ; current placement direction
 .export DrawAllDeposits
+.import current_nametable
 
 DIRECTION_MASK = %00000011                             ; two bits store one of four directions
 IS_PLACED = %10000000                                  ; bit 7 means this deposit slot is in use
@@ -106,7 +107,7 @@ initLoop:
     LSR A                                             ; divide by four
     LSR A                                             ; divide by eight: nametable address block
     CLC                                               ; clear carry before adding the nametable base
-    ADC #>NAMETABLE_0                                 ; calculate high address byte
+    ADC current_nametable                             ; calculate high address byte
     TAX                                               ; save high byte in X
     LDA deposit_tile_y                                ; load tile row again
     AND #%00000111                                    ; keep the row inside the eight-row block

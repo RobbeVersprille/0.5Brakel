@@ -26,6 +26,8 @@
 .import InitText, InitNumbers, InitPopupScreen, InitHud, InitTitleScreen, InitCursor
 .import InitMoney, InitWorkers
 
+.import current_nametable
+
 .import InitPseudoRandom
 
 .import famistudio_music_play
@@ -40,9 +42,7 @@
 
 .segment "BSS"
 temp:   .res 1
-
 reset_flags: .res 1
-
 
 .segment "CODE"
 
@@ -57,9 +57,13 @@ reset_flags: .res 1
     JSR ClearNametables
 
     LDA #RESET_COLOR_PALETTE_CLEAR
+    LDY #%01010101
     JSR ClearAttributeTables
 
 initialiseReset:
+    LDA #>NAMETABLE_0
+    STA current_nametable
+
     LDA #$00        
     JSR InitButtonData          ; Expects A = 0
     STA selected_building_mode
@@ -112,9 +116,13 @@ initialiseReset:
     JSR ClearNametables
 
     LDA #START_COLOR_PALETTE_CLEAR
+    LDY #START_COLOR_PALETTE_CLEAR
     JSR ClearAttributeTables
 
 initialiseGame:
+    LDA #>NAMETABLE_0
+    STA current_nametable
+
     JSR InitOamData
     JSR InitPpuQueue            ; empty queue for the PPU writes of the main loop
     JSR LoadPalette
@@ -134,6 +142,7 @@ initialiseGame:
     JSR InitFactory
     JSR InitRefinery
     JSR InitDeposit
+    JSR InitSellingPoint
 
     ; reset scroll
     JSR InitScroll
@@ -179,26 +188,30 @@ initialiseGame:
 .endproc
 
 ;; clears attribute tables 0 and 2 with specified palette
-;; @param A: palette to clear with
+;; @param A: palette to clear attribute 0 with
+;; @param Y: palette to clear attribute 2 with
 ;; registers used: X, Y
 .proc ClearAttributeTables
-    LDX #>ATTRIBUTE_0           ; load high byte of attribute table 0 as param
-    LDY #<ATTRIBUTE_0           ; load low byte of attribute table 0 as param
-    JSR ClearAttributeTable     ; clear attribute table 0
-
+    PHA
+    
+    TYA
     LDX #>ATTRIBUTE_2           ; load high byte of attribute table 1 as param
-    LDY #<ATTRIBUTE_2           ; load low byte of attribute table 1 as param
-    JMP ClearAttributeTable     ; clear attribute table 1
+    JSR ClearAttributeTable     ; clear attribute table 1
+
+    PLA
+
+    LDX #>ATTRIBUTE_0           ; load high byte of attribute table 0 as param
+    JMP ClearAttributeTable     ; clear attribute table 0
 .endproc
 
 ;; clears a specified attribute table with specified value
 ;; @param A: palette to clear with
 ;; @param X: high byte of attribute table address
-;; @param Y: low byte of attribute table address
 ;; registers used: X, Y
 .proc ClearAttributeTable
     STX PPU_ADDR    ; store high byte of attribute table in ppuaddr
-    STY PPU_ADDR    ; store low byte of attribute table in ppuaddr
+    LDY #$C0
+    STY PPU_ADDR
 
     LDX #SCREEN_ATTR_WIDTH  ; load amount of cols to clear
     LDY #SCREEN_ATTR_HEIGHT ; load amount of rows to clear
