@@ -5,7 +5,7 @@
 .include "constants.asm"
 
 .export IsOverlappingRect
-.export add_register
+.export math_register
 .export rect1_pos, rect1_dims, rect2_pos, rect2_dims
 
 ;; checks if pos1 is greater than pos2
@@ -57,7 +57,7 @@
 
 .segment "BSS"
 
-add_register:   .res 1  ; register used when you want to add a value from X, or Y with A
+math_register:   .res 1  ; register used when you want to add a value from X, or Y with A
 
 rect1_pos:     .res 2  ; position of rectangle 1
 rect1_dims:    .res 2  ; dimensions of rectangle 1
