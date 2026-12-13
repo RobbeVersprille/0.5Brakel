@@ -3,10 +3,11 @@
 .import QueueTileWrite
 .import SpawnItem
 .import rect2_pos, rect2_dims, IsOverlappingRect
+.import current_nametable
 
 .import FindConveyor
 
-.export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery, RemoveRefinery, TakeRefineryInput, DrawAllRefineriesInRect
+.export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery, RemoveRefinery, TakeRefineryInput, DrawAllRefineries, UpdateRefinery, RefineryAccepts
 .exportzp refinery_dir
 
 ;lookup tables for the x and y step per direction (right, down, left, up)
@@ -27,9 +28,10 @@ refinery_find_y: .res 1
 refinery_out_x: .res 1
 refinery_out_y: .res 1
 refinery_out_item: .res 1
-
+refinery_slot: .res 1
 incoming_item: .res 1
 
+refinery_temp_dir: .res 1
 .segment "BSS"              ; BSS variables
 
 refinery_wheat: .res MAX_REFINERIES       ; Reserve 1 byte for wheat ingredient
@@ -39,7 +41,7 @@ refinery_x: .res MAX_REFINERIES             ; x position
 refinery_y: .res MAX_REFINERIES             ; y position
 refinery_state: .res MAX_REFINERIES         ; the state of the refinery
     IS_PLACED = %10000000                   ; is the refinery placed? bit 0
-    
+refinery_pending: .res MAX_REFINERIES
 .segment "CODE"              ; Code segment (hence the name)
 
 ;---------------------------------------------------------------------
@@ -78,13 +80,27 @@ found:
     LDA #$00                     ; Set everything to zero with this value
 
     STA refinery_dir
-    
+    STA refinery_index
+    STA refinery_tile_x
+    STA refinery_tile_y
+    STA refinery_find_x
+    STA refinery_find_y
+    STA refinery_out_x
+    STA refinery_out_y
+    STA refinery_out_item
+    STA incoming_item
+
 refineryInitLoop:                    ; Loop through all refinery slots
     STA refinery_wheat, X                ; Reset wheat inventory
     STA refinery_wood, X                 ; Reset wood inventory
     STA refinery_stone, X                ; Reset stone inventory
     STA refinery_x, X
     STA refinery_y, X
+    STA refinery_state, X
+
+    LDA #REFINERY_NO_PENDING
+    STA refinery_pending, X           ; nothing is waiting
+    LDA #$00                          ; back to zero for the next slot
 
     INX                          ; Move to next refinery
     CPX #MAX_REFINERIES          ; Check if all refineries were initialized
@@ -99,7 +115,7 @@ refineryInitLoop:                    ; Loop through all refinery slots
     LSR A                             ; / 4
     LSR A                             ; / 8: which block of 8 rows
     CLC                               ; clear carry before adding
-    ADC #>NAMETABLE_0                 ; + $20, the high byte of nametable 0
+    ADC current_nametable             ; + $20, the high byte of nametable 0
     TAX                               ; X = high byte
 
     LDA refinery_tile_y               ; row
@@ -172,16 +188,10 @@ queueFull:
     RTS                               ; return
 .endproc
 
-;; draws all refineries that overlap with a specified rectangle
-;; @param rect1_pos: position of rect to compare to
-;; @param rect1_dims: dimensions of rect to compare to
+;; draws all refineries
 ;; registers used: A, X, Y
-.proc DrawAllRefineriesInRect
-    ;; setup dimensions for refineries
-    LDA #$00            ; load 0 in A
-    TAY                 ; y needs to be zero to start incrementing so transfer it already
-    STA rect2_dims      ; store 0 in x dimension
-    STA rect2_dims + 1  ; store 0 in y dimension
+.proc DrawAllRefineries
+    LDY #$00            ; load 0 in A
 
     ;; check if there are any refineries in the list by looking at the first refinery
 loopRefinery:
@@ -190,30 +200,24 @@ loopRefinery:
     BEQ end                 ; if not, all refineries are checked so go to end
 
     LDA refinery_x, Y   ; load refinery x position in A
-    STA rect2_pos       ; store it as x pos of second rect
     STA refinery_tile_x ; store it in refinery tile for getting address later
     LDA refinery_y, Y   ; load refinery y position in A
-    STA rect2_pos + 1   ; store it as y pos of second rect
     STA refinery_tile_y ; store it in refinery tile for getting address later
 
-    JSR IsOverlappingRect   ; check if refinery overlaps the rect to draw
-    BCC skipRefinery        ; if not, skip this refinery
-
-    ;; the refinery is in the rect so draw it
     JSR PositionToAddress   ; get address of refinery in vram
     STX PPU_ADDR            ; store high byte of vram addr
     STA PPU_ADDR            ; store low byte of vram addr
 
-    LDA refinery_state, Y       ; get refinery state
-    AND #BUILDING_DIRECTION_MASK         ; keep only direction bits
-    CLC                         ; clear carry for arithmetic
-    ADC #REFINERY_TILE_RIGHT    ; add the first refinery tile to the direction
+    LDA refinery_state, Y           ; get refinery state
+    AND #BUILDING_DIRECTION_MASK    ; keep only direction bits
+    CLC                             ; clear carry for arithmetic
+    ADC #REFINERY_TILE_RIGHT        ; add the first refinery tile to the direction
 
     STA PPU_DATA    ; store refinery tile in vram
 
-skipRefinery:
-    INY
-    JMP loopRefinery
+    INY                 ; increment refinery index
+    CPY #MAX_REFINERIES ; compare to max amount of refineries
+    BNE loopRefinery    ; if they are not equal, keep looping
 
 end:
     RTS
@@ -226,10 +230,10 @@ end:
 ; Does not touch the PPU. Changes A and X.
 ;----------------------------------------------------------------------
 .proc TakeRefineryInput
-    STA incoming_item
-    LDX refinery_index
+    LDY refinery_pending, X           ; is a product still waiting for room on the conveyor?
+    CPY #REFINERY_NO_PENDING          ; ...
+    BNE refused                       ; yes: take no input, the item waits on the belt
 
-    ;check the incoming item and add it to the refinery's inventory
     CMP #ITEM_WHEAT
     BEQ addWheat
 
@@ -239,44 +243,111 @@ end:
     CMP #ITEM_STONE
     BEQ addStone
 
-    ;item can't be used in refinery.
-    CLC ; carry set = item not added (invalid item)
-    RTS
+    refused:
+        ;item can't be used in refinery, or the refinery is busy / full.
+        CLC                           ; carry clear = item NOT taken, it stays on the belt
+        RTS
 
     addWheat:
         LDA refinery_wheat, X
         CMP #MAX_INVENTORY
-        BCS done
+        BCS refused
         INC refinery_wheat, X
-        LDY #ITEM_FOOD ; Load the item ID for food
-        JSR CreateOutputItem ; Spawn the wheat item in the refinery
-        SEC
-        RTS
+        LDA #ITEM_FOOD                ; the product of wheat
+        JMP done
 
     addWood:
         LDA refinery_wood, X
         CMP #MAX_INVENTORY
-        BCS done
+        BCS refused
         INC refinery_wood, X
-        LDY #ITEM_PLANK ; Load the item ID for planks
-        JSR CreateOutputItem ; Spawn the wood item in the refinery
-        SEC
-        RTS
+        LDA #ITEM_PLANK               ; the product of wood
+        JMP done
 
     addStone:
         LDA refinery_stone, X
         CMP #MAX_INVENTORY
-        BCS done
+        BCS refused
         INC refinery_stone, X
-        LDY #ITEM_SAND ; Load the item ID for sand
-        JSR CreateOutputItem ; Spawn the Sand item in the 
-        SEC
-        RTS
+        LDA #ITEM_SAND                ; the product of stone
 
-    done:
-        SEC
+    done:                             ; A = the product
+        STA refinery_pending, X       ; the product is made, now it needs room on the conveyor
+        JSR RefineryTryOutput         ; try right away (X = slot), UpdateRefinery retries every frame
+        SEC                           ; carry set = item taken, the conveyor removes it from the belt
         RTS
+.endproc
 
+.proc RefineryTryOutput
+    STX refinery_slot                 ; keep the slot (FindConveyor and SpawnItem change X)
+    LDA refinery_pending, X           ; is there a product?
+    CMP #REFINERY_NO_PENDING
+    BEQ nothingWaiting                ; no
+    STA refinery_out_item             ; keep the item id
+
+    LDA refinery_state, X
+    AND #BUILDING_DIRECTION_MASK               ; bits 0-1 = its direction
+    TAY                               ; Y = index in the step tables
+
+    LDA refinery_x, X                 ; x of the refinery
+    CLC
+    ADC RefineryOutDx, Y              ; one tile further in its direction ($FF = -1)
+    STA refinery_out_x                ; x of the tile in front of it
+    LDA refinery_y, X                 ; y of the refinery
+    CLC
+    ADC RefineryOutDy, Y              ; one tile further in its direction
+    STA refinery_out_y                ; y of the tile in front of it
+
+    LDA refinery_out_x                ; is there a conveyor on that tile?
+    LDX refinery_out_y
+    JSR FindConveyor                  ; carry set = yes
+    BCC waiting                       ; no: keep holding the product
+
+    LDA refinery_out_x                ; the conveyor tile (FindConveyor changed A and X)
+    LDX refinery_out_y
+    LDY refinery_out_item             ; the item id
+    JSR SpawnItem                     ; carry clear = spawned, carry set = refused
+    BCS waiting                       ; belt busy or no free item slot: keep holding the product
+
+    LDX refinery_slot                 ; spawned: use up the ingredient of this product
+    LDA refinery_pending, X
+    CMP #ITEM_FOOD
+    BNE notFood
+    DEC refinery_wheat, X             ; food is made of wheat
+    JMP released
+notFood:
+    CMP #ITEM_PLANK
+    BNE isSand
+    DEC refinery_wood, X              ; planks are made of wood
+    JMP released
+isSand:
+    DEC refinery_stone, X             ; sand is made of stone
+released:
+    LDA #REFINERY_NO_PENDING
+    STA refinery_pending, X           ; the refinery takes input again
+nothingWaiting:
+    CLC
+    RTS
+waiting:
+    SEC                               ; still holding the product
+    RTS
+.endproc
+
+.proc UpdateRefinery
+    LDX #$00                          ; start at slot zero
+loop:
+    LDA refinery_state, X
+    BPL next                          ; bit 7 clear = free slot
+    LDA refinery_pending, X
+    CMP #REFINERY_NO_PENDING
+    BEQ next                          ; nothing is waiting
+    JSR RefineryTryOutput             ; X = slot
+    LDX refinery_slot                 ; RefineryTryOutput changed X
+next:
+    INX                               ; next slot
+    CPX #MAX_REFINERIES
+    BNE loop
+    RTS
 .endproc
 
 .proc DeleteSprite
@@ -379,9 +450,26 @@ end:
     STA refinery_dir, Y                  ; Reset direction
     STA refinery_state, Y                ; Reset state
 
+    LDA #REFINERY_NO_PENDING
+    STA refinery_pending, Y              ; nothing is waiting any more
+
     LDA #$FF
 
     STA refinery_x, Y
-    STA refinery_y, Y
+    STA refinery_y, Y       
     RTS
+.endproc
+
+.proc RefineryAccepts
+    STA refinery_temp_dir             
+    LDA refinery_state, X
+    AND #BUILDING_DIRECTION_MASK      ; bits 0-1 = the direction of the factory
+    CMP refinery_temp_dir             ; the same direction as the item moves in?
+    BEQ accepted
+    CLC                               ; no: side or front
+    RTS
+
+    accepted:
+        SEC                               ; yes: it comes in at the back
+        RTS
 .endproc

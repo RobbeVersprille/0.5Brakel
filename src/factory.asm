@@ -31,17 +31,18 @@
 .import FindRefinery
 .import FindConveyor
 .import FindDeposit
+.import current_nametable
 
-.export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory
+.export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory, FactoryAccepts
 .export factory_state       ;
 .export FactoryDraw, DrawAllFactoriesInRect
 .exportzp factory_dir
 
 ;lookup table
 FactoryOutDx:
-    .byte $02, $00, $FF, $02        ; x offset per rotation (0, 90, 180, 270)
+    .byte $02, $02, $FF, $00        ; x offset per rotation (0, 90, 180, 270)
 factoryOutDy:
-    .byte $02, $02, $00, $FF        ; y offset per rotation
+    .byte $02, $FF, $00, $02        ; y offset per rotation
 
 
 .segment "ZEROPAGE"          ; Zero page variables
@@ -64,6 +65,7 @@ factory_check_end_x: .res 1
 factory_check_end_y: .res 1
 
 factory_dir: .res 1                          ; Direction of the factory
+factory_temp_dir: .res 1
 
 factory_find_x: .res 1
 factory_find_y: .res 1
@@ -82,6 +84,7 @@ factory_sand: .res MAX_FACTORIES
 factory_output: .res MAX_FACTORIES
 factory_crafting_timer: .res MAX_FACTORIES
 factory_output_connected: .res MAX_FACTORIES
+factory_pending: .res MAX_FACTORIES        ; product waiting for room on the conveyor (FACTORY_NO_PENDING = none)
 factory_x: .res MAX_FACTORIES
 factory_y: .res MAX_FACTORIES
 ;used for draw, is changed depending on the rotation
@@ -137,6 +140,10 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     STA factory_width, X                ; Reset factory width
     STA factory_height, X               ; Reset factory height
 
+    LDA #FACTORY_NO_PENDING
+    STA factory_pending, X              ; nothing is waiting
+    LDA #$00                            ; back to zero for the next slot
+
     INX                          ; Move to next factory
     CPX #MAX_FACTORIES           ; Check if all factories were initialized
     BNE factoryInitLoop          ; Repeat if more factories remain
@@ -147,83 +154,91 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
 .proc UpdateFactory         ; Update factory
     LDX #$00                     ; Start at index zero
 
-    factoryUpdateLoop:           ; Loop through all factory slots
-    JSR FactoryCheckRecipe       ; Check if the factory has a valid recipe
+factoryUpdateLoop:               ; Loop through all factory slots
+    LDA factory_state, X
+    BPL nextFactory              ; bit 7 clear = free slot
+    LDA factory_pending, X       ; is a product still waiting for room on the conveyor?
+    CMP #FACTORY_NO_PENDING
+    BNE holding                  ; yes: just retry the output
 
+    JSR FactoryCheckRecipe       ; X = slot (kept). Sets factory_pending when the recipe is complete
+    LDA factory_pending, X
+    CMP #FACTORY_NO_PENDING
+    BEQ nextFactory              ; no product was made
+
+holding:
+    JSR FactoryTryOutput         ; X = slot
+    LDX factory_index            ; FactoryTryOutput changed X
+
+nextFactory:
     INX                          ; Move to next factory
     CPX #MAX_FACTORIES           ; Check if all factories were updated
     BNE factoryUpdateLoop        ; Repeat if more factories remain
 
-    RTS                          ; Return from subroutine (factory update)
-.endproc                     ; End subroutine
-
-.proc FactoryCheckRecipe    ; Check factory recipe
-    LDA factory_plank, X         ; Check for planks
-    BNE checkSand                ; If found check sand
-    BEQ invalidRecipe            ; Invalid if it doesn't exists
-
-    checkSand:                   ; Check sand category
-    LDA factory_sand, X          ; Check for sand
-    BNE checkWheat               ; If found check for wheat
-    BEQ invalidRecipe            ; Invalid if neither exists
-
-    checkWheat:                  ; Check wheat category
-    LDA factory_wheat, X         ; Check for wheat
-    BNE recipeComplete           ; If found, recipe is complete
-    BEQ invalidRecipe            ; Invalid if neither exists
-
-    recipeComplete:              ; All three categories satisfied
-    ;TODO: MAKE POTIONS
-    JSR FactoryCreatePotion      ; Create potion sprite if recipe is valid
     RTS
+.endproc
 
-    invalidRecipe:               ; If any ingredient is zero, the recipe is invalid
-    CLC
-    RTS                          ; Return from subroutine
-    
-.endproc                     ; End subroutine
+;; IN: X = slot. Keeps X. If plank, sand and wheat are all there, the potion is
+;; made and has to wait for room on the conveyor (factory_pending).
+;; The ingredients are only used up once the potion is on the belt.
+.proc FactoryCheckRecipe
+    LDA factory_plank, X
+    BEQ invalidRecipe
+    LDA factory_sand, X
+    BEQ invalidRecipe
+    LDA factory_wheat, X
+    BEQ invalidRecipe
 
-.proc FactoryCreatePotion   ; Create potion sprite
+    LDA #ITEM_POTION
+    STA factory_pending, X       ; the product is made, now it needs room on the conveyor
+invalidRecipe:
+    RTS
+.endproc
 
-    STX factory_index                 ; Save the current factory slot
-    LDA #ITEM_POTION                  ; Set the output item to potion
-    STA factory_out_item              ; Save the output item ID
+;; IN: X = slot. OUT: carry clear = nothing was waiting / potion spawned, carry set = still holding it
+;; Changes A, X, Y (factory_index keeps the slot)
+.proc FactoryTryOutput
+    STX factory_index                 ; keep the slot (FindConveyor and SpawnItem change X)
+    LDA factory_pending, X            ; is there a product?
+    CMP #FACTORY_NO_PENDING
+    BEQ nothingWaiting                ; no
+    STA factory_out_item              ; keep the item id
 
-    LDA factory_state, X              ; state of this factory
-    AND #BUILDING_DIRECTION_MASK       ; bits 0-1 = its direction
+    LDA factory_state, X
+    AND #BUILDING_DIRECTION_MASK      ; bits 0-1 = its direction
     TAY                               ; Y = index in the step tables
 
-    LDA factory_x, X                  ; x of the refinery
-    CLC                               ; clear carry before adding
-    ADC FactoryOutDx, Y              ; one tile further in its direction ($FF = -1)
-    STA factory_out_x                 ; x of the tile in front of it
-    LDA factory_y, X                  ; y of the refinery
-    CLC                               ; clear carry before adding
-    ADC factoryOutDy, Y              ; one tile further in its direction
-    STA factory_out_y                 ; y of the tile in front of it
+    LDA factory_x, X                  ; x of the factory
+    CLC
+    ADC FactoryOutDx, Y               ; one tile further in its direction ($FF = -1)
+    STA factory_out_x
+    LDA factory_y, X                  ; y of the factory
+    CLC
+    ADC factoryOutDy, Y
+    STA factory_out_y
 
     LDA factory_out_x                 ; is there a conveyor on that tile?
-    LDX factory_out_y                 ; ...
+    LDX factory_out_y
     JSR FindConveyor                  ; carry set = yes
-    BCC noConveyor                    ; no: nothing to spawn on
+    BCC waiting                       ; no: keep holding the product
 
-    LDA factory_out_x                 ; x position
-    LDX factory_out_y                 ; y position
-    LDY factory_out_item              ; the item id
+    LDA factory_out_x
+    LDX factory_out_y
+    LDY factory_out_item
     JSR SpawnItem                     ; carry clear = spawned, carry set = refused
-    BCS refused
-    
-    LDX factory_index
-    JSR UseMaterials
-    SEC
-    RTS
-    
-    noConveyor:
-    refused:
-        CLC
-        RTS     ; return to caller
+    BCS waiting                       ; belt busy or no free item slot: keep holding the product
 
-.endproc                     ; End subroutine
+    LDX factory_index                 ; spawned: use up the ingredients
+    JSR UseMaterials
+    LDA #FACTORY_NO_PENDING
+    STA factory_pending, X            ; the factory takes input again
+nothingWaiting:
+    CLC
+    RTS
+waiting:
+    SEC                               ; still holding the product
+    RTS
+.endproc
 
 .proc FactoryDeleteMaterials   ; Delete the used materials
     LDA #$00                          ; clear the materials
@@ -252,7 +267,7 @@ factory_state: .res MAX_FACTORIES ; Reserve 1 byte for factory state (placed, pa
     LSR A                           ; / 4
     LSR A                           ; / 8: which block of 8 rows
     CLC                             ; clear carry before adding
-    ADC #>NAMETABLE_0               ; + $20, the high byte of nametable 0
+    ADC current_nametable           ; + $20, the high byte of nametable 0
     TAX                             ; X = high byte
 
     TYA                             ; A = row again
@@ -643,6 +658,11 @@ wide:                                 ; 3 wide, 2 tall
 clearSlot:
     LDA #$00
     STA factory_state, X              ; the slot is free again (bit 7 clear)
+    STA factory_plank, X              ; reset the inventory
+    STA factory_sand, X
+    STA factory_wheat, X
+    LDA #FACTORY_NO_PENDING
+    STA factory_pending, X            ; nothing is waiting any more
     DEC placed_factories              ; one factory less
 
     LDA factory_tile_y
@@ -694,27 +714,28 @@ refused:
     CMP #ITEM_WHEAT                  ; Check if the item is wheat
     BEQ addWheat                     ; If it is, branch to add wheat
 
-    CLC
+    refused:                         ; unusable item, or this ingredient is full
+    CLC                              ; carry clear = NOT taken, it stays on the belt
     RTS
 
     addPlank:                        ; Add plank to factory inventory
     LDA factory_plank, X
     CMP #MAX_INVENTORY
-    BCS deleteSprite                 ; If carry flag set, skip the increment (inventory full)
+    BCS refused                      ; inventory of this ingredient is full: leave the item on the belt
     INC factory_plank, X             ; Increment the plank count for the current factory
     JMP deleteSprite                 ; Delete the sprite
     
     addSand:                         ; Add sand to factory inventory
     LDA factory_sand, X
     CMP #MAX_INVENTORY
-    BCS deleteSprite                 ; If carry flag set, skip the increment (inventory full)
+    BCS refused                      ; inventory of this ingredient is full: leave the item on the belt
     INC factory_sand, X              ; Increment the sand count for the current factory
     JMP deleteSprite                 ; Delete the sprite 
 
     addWheat:                        ; Add wheat to factory inventory
     LDA factory_wheat, X
     CMP #MAX_INVENTORY
-    BCS deleteSprite                 ; If carry flag set, skip the increment (inventory full)
+    BCS refused                      ; inventory of this ingredient is full: leave the item on the belt
     INC factory_wheat, X             ; Increment the wheat count for the current factory
     JMP deleteSprite                 ; Delete the sprite 
 
@@ -735,23 +756,23 @@ refused:
 loopFactories:
     LDA factory_state, X
     AND #IS_PLACED
-    BEQ skipFactory
+    BEQ end
     
     LDA factory_x, X    ; load x pos of factory in A
     STA rect2_pos       ; store in x postition of second rect
     LDA factory_y, X    ; load y pos of factory in A
     STA rect2_pos + 1   ; store in y position of second rect
 
-    LDA factory_width, X    ; load width of factory in A
-    STA rect2_dims          ; store in x dimension of second rect
-    LDA factory_height, X   ; load height of factory in A
-    STA rect2_dims + 1      ; store in y dimension of second rect
-
     JSR IsOverlappingRect   ; check if the factory is overlapping the rectangle
     BCC skipFactory         ; if carry clear, its not overlapping so skip this factory
 
     TXA ; transfer X to A
     PHA ; push current factory index
+
+    ;; setup factory direction for force draw
+    LDA factory_state, X
+    AND #ROTATION_MASK
+    STA factory_dir
 
     JSR ForceDrawFactory    ; draw this factory
     
@@ -763,6 +784,7 @@ skipFactory:
     CPX #MAX_FACTORIES  ; compare to total amount of factories
     BNE loopFactories   ; keep looping if they are not equal
 
+end:
     RTS
 .endproc
 
@@ -883,5 +905,19 @@ skipFactory:
         STX PPU_ADDR
         STA PPU_ADDR
         STY PPU_DATA
+        RTS
+.endproc
+
+.proc FactoryAccepts
+    STA factory_temp_dir             
+    LDA factory_state, X
+    AND #BUILDING_DIRECTION_MASK      ; bits 0-1 = the direction of the factory
+    CMP factory_temp_dir             ; the same direction as the item moves in?
+    BEQ accepted
+    CLC                               ; no: side or front
+    RTS
+
+    accepted:
+        SEC                               ; yes: it comes in at the back
         RTS
 .endproc

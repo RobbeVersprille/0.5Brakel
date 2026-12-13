@@ -40,14 +40,17 @@
 .include "constants.asm"
 
 .import SetHudUpdateFlag
+.import add_register
 
-.export money, cost
-.export InitMoney, AddMoney, SubMoney, SubCostFromMoney
+.export money, cost, money_requirement_index
+.export InitMoney, AddMoney, SubMoney, SubCostFromMoney, GetMoneyRequirementIndex
 
 .segment "BSS"
 MoneyVariables:
     money:  .res MONEY_BYTES    ; reserve an amount of bytes to store player money
     cost:   .res COST_BYTES     ; reserve an amount of bytes to store how much something costs
+
+    money_requirement_index:    .res 1
 MoneyVariablesEnd:
 .segment "CODE"
 
@@ -62,13 +65,14 @@ MoneyVariablesEnd:
     INX                                         ; increment index
     CPX #(MoneyVariablesEnd - MoneyVariables)   ; check if index < MONEY_BYTES
     BNE @loop                                   ; while index < MONEY_BYTES keep looping
-    LDA #01
+    
+    LDA #02
     LDX #1
     JSR AddMoney
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
-    RTS
 
+    RTS
 .endproc
 
 ;; adds a value to the money variable
@@ -91,9 +95,9 @@ handleOverflow:
     SBC #100        ; subtract 100 from the value
     STA money, X    ; store the new value back
 
-    INX             ; increment byte offset
-    CPX MONEY_BYTES ; compare to total amount of bytes in money
-    BEQ end         ; if byte offset its equal to the total amount of bytes, the end is reached
+    INX                 ; increment byte offset
+    CPX #MONEY_BYTES    ; compare to total amount of bytes in money
+    BEQ end             ; if byte offset its equal to the total amount of bytes, the end is reached
 
     INC money, X    ; increment byte at index X
     LDA money, X    ; load byte at index X into A for comparing to 100
@@ -172,3 +176,54 @@ end:
     RTS
 
 .endproc
+
+;; returns the last index where the money requirement is met
+.proc GetMoneyRequirementIndex
+    LDA #$ff                    ; start with -1
+    STA money_requirement_index ; store it in requirement index
+    
+    LDX #(MONEY_BYTES - 1)  ; load last byte index of money variable
+    LDY #$00                ; load money requirement byte index (index in the table)
+
+loop:
+    LDA MoneyRequirement, Y ; load the byte at the byte index in A
+    CMP money, X            ; compare to the money byte
+    BCC nextEntry           ; if required money is less than current money, check the next entry
+    BNE end                 ; if they are not equal, required money is greater than current money, go to the end
+
+processByte:
+    INY                         ; increment the requirement table byte index
+    CPY #MONEY_REQUIREMENT_SIZE ; compare to the total size of the table
+    BEQ end                     ; if they are equal, table end was reached, go to end
+
+    DEX         ; decrement money byte index
+    BPL loop    ; if its still positive, keep looping
+
+nextEntry:
+    
+    ;; get next table entry by adding the bytes that were not checked
+    STX add_register    ; store amount of bytes that were left for money index in the add register
+    TYA                 ; transfer byte index to A for adding
+    SEC                 ; set the carry because we always want to add at least 1 + amount to skip
+    ADC add_register    ; add the amount of bytes we skipped
+    TAY                 ; transfer new byte index into A again
+
+    LDX #(MONEY_BYTES - 1)  ; load last byte index for money variable
+
+    INC money_requirement_index ; increment the last index that meets the money requirements
+    JMP loop                    ; keep looping
+
+end:
+    RTS
+.endproc
+
+;; this table is in big endian so GetMoneyRequirementIndex could easily loop over the big values first
+MONEY_REQUIREMENT_SIZE = MoneyRequirementEnd - MoneyRequirement
+MoneyRequirement:
+    .byte $00, $00, $00, $00, $00   ; 0
+    .byte $00, $00, $00, $31, $63   ; 4 999
+    .byte $00, $00, $04, $63, $63   ; 49 999
+    .byte $00, $00, $09, $63, $63   ; 99 999
+    .byte $00, $00, $63, $63, $63   ; 999 999
+    .byte $09, $63, $63, $63, $63   ; 999 999 999
+MoneyRequirementEnd:

@@ -60,6 +60,7 @@ NAMETABLE_0     = $2000     ; first tile of nametable 0
 NAMETABLE_2     = $2800     ; first tile of nametable 2
 ATTRIBUTE_0     = $23C0     ; first attribute byte of nametable 0
 ATTRIBUTE_2     = $2BC0     ; first attribute byte of nametable 2
+PALETTE_ADDR    = $3F00     
 PALETTE_1_ALL   = %01010101 ; attribute byte: all four 16x16 blocks use background palette 1
 PALETTE_BYTES   = 12        ; size of PaletteData in chr.asm (3 palettes of 4 colours)
 
@@ -98,8 +99,8 @@ OAM_FLIP_V = %10000000          ; attribute bit 7: flip vertically
 ;; ==============================================
 
 ITEM_WOOD   = $00
-ITEM_STONE  = $01
-ITEM_WHEAT  = $02
+ITEM_WHEAT  = $01
+ITEM_STONE  = $02
 ITEM_POTION = $03
 ITEM_PLANK  = $04
 ITEM_SAND   = $05
@@ -123,7 +124,7 @@ RESOURCE_NODE_MEMORY_SIZE = 3
 RESOURCE_NODES_ALLOWED = 4
 
 RESOURCE_MIN_Y = $00
-RESOURCE_MAX_Y = (HUD_POS_Y-1)/2
+RESOURCE_MAX_Y = (HUD_POS_Y)/2
 
 RESOURCE_MIN_X = $00
 RESOURCE_MAX_X = SCREEN_WIDTH / 2
@@ -144,13 +145,14 @@ MAX_FACTORIES = 4              ;Set a limit for the number of factories in the g
 FACTORY_QUEUE_ENTRIES = 10      ; tiles in a factory (2x3 or 3x2): queue entries one placement needs
 MAX_INVENTORY = 15             ;Limit of 1 resource that a factory can hold
 BUILDING_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
+FACTORY_NO_PENDING = $FF
 
 ;; ==============================================
 ;;  REFINERY CONSTANTS
 ;; ==============================================
 
 MAX_REFINERIES = 12 ; Maximum number of refineries allowed
-
+REFINERY_NO_PENDING = $FF
 ;; ==============================================
 ;;  DEPOSIT CONSTANTS
 ;; ==============================================
@@ -175,7 +177,7 @@ MAX_WORKERS = 16
 ;;  RESET CONSTANTS
 ;; ==============================================
 
-RESET_COLOR_PALETTE_CLEAR = %01010101
+RESET_COLOR_PALETTE_CLEAR = %10101010
 START_COLOR_PALETTE_CLEAR = %01010101
 
 RESET_WAIT      = %00000001
@@ -188,7 +190,7 @@ START_FINISH    = %00001000
 ;; ==============================================
 
 HUD_WIDTH   = SCREEN_WIDTH
-HUD_HEIGHT  = 7
+HUD_HEIGHT  = 8
 HUD_POS_X   = 0
 HUD_POS_Y   = SCREEN_HEIGHT - HUD_HEIGHT
 
@@ -263,14 +265,11 @@ COST_DEPOSIT_BYTE2 = 00     ; Value = 10
 COST_CONVEYOR_BYTE1 = 02
 COST_CONVEYOR_BYTE2 = 00    ; Value = 2
 
-COST_AREA_SELECT_BYTE1 = 05
-COST_AREA_SELECT_BYTE2 = 00 ; Value = 5
+COST_REFINERY_BYTE1 = 50   
+COST_REFINERY_BYTE2 = 00    ; Value = 50
 
-COST_FACTORY_BYTE1 = 50    
-COST_FACTORY_BYTE2 = 00     ; Value = 50
-
-COST_REFINERY_BYTE1 = 00   
-COST_REFINERY_BYTE2 = 01    ; Value = 100
+COST_FACTORY_BYTE1 = 00    
+COST_FACTORY_BYTE2 = 01     ; Value = 100
 
 COST_COLLECTION_BYTE1 = 10
 COST_COLLECTION_BYTE2 = 00  ; Value = 10
@@ -280,7 +279,6 @@ COST_WORKER_BYTE2 = 00      ; Value = 1
 
 COST_DESTROY_BYTE1 = 00
 COST_DESTROY_BYTE2 = 00     ; Value = 0
-
 
 ;; ==============================================
 ;;  SoundEffect ENUM
@@ -340,15 +338,15 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     SELLING_POINT_TILE_LEFT
     SELLING_POINT_TILE_UP
 
-    TREE_TRUNK_TOP_LEFT    
-    TREE_TRUNK_BOTTOM_LEFT
-    TREE_TRUNK_TOP_RIGHT
-    TREE_TRUNK_BOTTOM_RIGHT
-
     WHEAT_FIELD_TOP_LEFT
     WHEAT_FIELD_BOTTOM_LEFT
     WHEAT_FIELD_TOP_RIGHT
     WHEAT_FIELD_BOTTOM_RIGHT
+
+    TREE_TRUNK_TOP_LEFT    
+    TREE_TRUNK_BOTTOM_LEFT
+    TREE_TRUNK_TOP_RIGHT
+    TREE_TRUNK_BOTTOM_RIGHT
 
     ROCK_TOP_LEFT
     ROCK_BOTTOM_LEFT
@@ -360,7 +358,7 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     CURSOR_TILE
     AREA_SELECT_CURSOR_TILE
     AREA_CORNER_TOP
-
+    HAND_CURSOR
     FONT_TILE_PROCENT = $25
 
     ;; item tiles
@@ -402,12 +400,8 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     LOGO_TILE_17
     LOGO_TILE_18
     LOGO_TILE_19
-    LOGO_TILE_20
-    LOGO_TILE_21
-    LOGO_TILE_22
-    LOGO_TILE_23
 
-    HUD_DEPOSIT_TILE
+    HUD_DEPOSIT_TILE = $53
     HUD_CONVEYOR_TILE
     HUD_REFINERY_TILE
     HUD_FACTORY_TILE

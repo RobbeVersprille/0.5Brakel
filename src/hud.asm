@@ -35,23 +35,27 @@
 .export SelectableItemTable
 
 .importzp string_ptr
-.import money, cost, number, number_size, string_size, workers_size
-.import ConvertNumberToDecimal, DrawText
+.import money, cost, number, number_size, string_size, workers_size, money_requirement_index
+.import ConvertNumberToDecimal, DrawText, GetMoneyRequirementIndex
 
 ;; ========================================================
 ;;  LOCAL HUD CONSTANTS
 ;; ========================================================
 
-HUD_BACKGROUND_PALETTE = %10101010  ;; tiles in quad are palette 2
+HUD_BACKGROUND_PALETTE_FIRST_ROW    = %10100101 ; color palette for the first row of the hud
+HUD_BACKGROUND_PALETTE              = %10101010 ; color palette for the rest of the hud
+
+HUD_ATTR_POS_X = HUD_POS_X / ATTR_DIM
+HUD_ATTR_POS_Y = HUD_POS_Y / ATTR_DIM
 
 ;; first index of hud in nametable as a 1D position
-HUD_OFFSET = (HUD_POS_Y * HUD_WIDTH) + HUD_POS_X
+HUD_NAMETABLE_OFFSET    = (HUD_POS_Y * SCREEN_WIDTH) + HUD_POS_X
+HUD_POS_NAMETABLE       = NAMETABLE_0 + HUD_NAMETABLE_OFFSET
+HUD_ATTRTABLE_OFFSET    = (HUD_ATTR_POS_Y * SCREEN_ATTR_WIDTH) + HUD_ATTR_POS_X 
+HUD_POS_ATTRTABLE       = ATTRIBUTE_0 + HUD_ATTRTABLE_OFFSET
 
-HUD_POS_NAMETABLE = NAMETABLE_0 + HUD_OFFSET
-HUD_POS_ATTRTABLE = $23C0 | (HUD_OFFSET & $0C00) | ((HUD_OFFSET >> 4) & $38) | ((HUD_OFFSET >> 2) & $07)
-
-HUD_ATTRIBUTE_WIDTH = HUD_WIDTH / ATTR_DIM
-HUD_ATTRIBUTE_HEIGHT = (HUD_HEIGHT / ATTR_DIM) + 2
+HUD_ATTRIBUTE_WIDTH     = HUD_WIDTH / ATTR_DIM
+HUD_ATTRIBUTE_HEIGHT    = (HUD_HEIGHT / ATTR_DIM) + 1   ; +1 since attributes of hud start halfway a quadrant
 
 ;; ========================================================
 ;;  CODE/DATA
@@ -59,10 +63,10 @@ HUD_ATTRIBUTE_HEIGHT = (HUD_HEIGHT / ATTR_DIM) + 2
 
 .segment "BSS"
     WORKERS_BYTES = 1
-    workers:  .res WORKERS_BYTES     ; reserve 1 byte for the amount of workers
-
     FOOD_BYTES = 1
-    food:       .res FOOD_BYTES      ; reserve 1 byte for the amount of food
+    food:   .res FOOD_BYTES      ; reserve 1 byte for the amount of food
+
+HudVars:
 
     money_segments:     .res MONEY_BYTES    ; decimal converted bytes to display on HUD
     food_segments:      .res FOOD_BYTES     ; decimal converted bytes to display on HUD
@@ -71,17 +75,25 @@ HUD_ATTRIBUTE_HEIGHT = (HUD_HEIGHT / ATTR_DIM) + 2
     temp:   .res 1
 
     update_flags: .res 1    ; flags for updating the hud see constants.asm for hud update flags
+HudVarsEnd:
+
 .segment "CODE"
 
 ;; Initialises hud variables in ram
 ;; registers used: A
 .proc InitHud
 
-    LDA #10
+    LDA #50
     STA food
 
     LDA #$00
-    STA workers
+    TAX
+
+@loop:
+    STA HudVars, X
+    INX
+    CPX #(HudVarsEnd - HudVars)
+    BNE @loop
 
     RTS
 
@@ -91,9 +103,14 @@ HUD_ATTRIBUTE_HEIGHT = (HUD_HEIGHT / ATTR_DIM) + 2
 ;; registers used: A, X, Y
 .proc ShowHud
 
+    LDA #(HUD_UPDATE_FOOD | HUD_UPDATE_WORKERS | HUD_UPDATE_MONEY)
+    JSR SetHudUpdateFlag
+
     JSR FillNametable
     JSR DrawHudItems
     JSR FillAttributeMap
+    
+    JSR ShowPlayerStatus
 
 end:
     RTS
@@ -107,6 +124,39 @@ end:
     ORA update_flags    ; or the specified flags with the current set flags
     STA update_flags    ; store new flags in variable
 
+checkFoodUpdate:
+    LDA update_flags        ; load flags back into A for next flag checks
+    AND #HUD_UPDATE_FOOD    ; check if hud food update flag is set
+    BEQ checkWorkerUpdate   ; if not, check next flag
+
+    ;; setup worker variable in numbers for decimal display
+    FillBinaryNumber food, FOOD_BYTES   ; macro that fills number and number_size variables with arguments
+    JSR ConvertNumberToDecimal          ; call function to convert loaded values into decimal repr
+    CopyBinaryNumber food_segments, FOOD_BYTES
+
+checkWorkerUpdate:
+    LDA update_flags        ; load flags back into A for next flag checks
+    AND #HUD_UPDATE_WORKERS ; check if hud workers update flag is set
+    BEQ checkMoneyUpdate    ; if not, check next flag
+    
+    ;; setup worker variable in numbers for decimal display
+    FillBinaryNumber workers_size, 1    ; macro that fills number and number_size variables with arguments
+    JSR ConvertNumberToDecimal          ; call function to convert loaded values into decimal repr
+    CopyBinaryNumber worker_segments, 1
+
+checkMoneyUpdate:
+    LDA update_flags        ; load flags back into A for next flag checks
+    AND #HUD_UPDATE_MONEY   ; check if hud money update flag is set
+    BEQ end                 ; if not, go to the end
+
+    ;; setup money variable in numbers for decimal display
+    FillBinaryNumber money, MONEY_BYTES             ; macro that fills number and number_size variables with arguments
+    JSR ConvertNumberToDecimal                      ; call function to convert loaded values into decimal repr
+    CopyBinaryNumber money_segments, MONEY_BYTES
+
+    JSR GetMoneyRequirementIndex
+
+end:
     RTS
 .endproc
 
@@ -248,15 +298,16 @@ end:
     LDA #<HUD_POS_ATTRTABLE ; low byte of hud position in attribute table
     STA PPU_ADDR             ; store low byte in ppuaddr
 
-    LDX #HUD_ATTRIBUTE_WIDTH    ; load width into x (column counter)
-    LDY #HUD_ATTRIBUTE_HEIGHT   ; load height into y (row counter)
-    LDA #HUD_BACKGROUND_PALETTE ; load menu background color into a
+    LDX #HUD_ATTRIBUTE_WIDTH                ; load width into x (column counter)
+    LDY #HUD_ATTRIBUTE_HEIGHT               ; load height into y (row counter)
+    LDA #HUD_BACKGROUND_PALETTE_FIRST_ROW   ; load menu background color into a
 
 @loop:
     STA PPU_DATA ; store background palette in ppudata
     DEX         ; decrement column counter
     BNE @loop   ; if counter did not reach 0, continue looping
 
+    LDA #HUD_BACKGROUND_PALETTE
     LDX #HUD_ATTRIBUTE_WIDTH    ; load width back into x (column counter)
     DEY                         ; decrement row counter
     BNE @loop                   ; if row counter did not reach 0, keep looping
@@ -278,7 +329,7 @@ loop:
     ADC #<HUD_POS_NAMETABLE ; add low byte of nametable pos with nametable offset
     TAX                     ; transfer low byte to X to store
     LDA #>HUD_POS_NAMETABLE ; load high byte of nametable pos
-    ADC #$00                   ; add carry of previous addition
+    ADC #$00                ; add carry of previous addition
 
 storeItemNametablePos:
     STA PPU_ADDR ; store high byte into ppuaddr
@@ -308,7 +359,8 @@ checkVillagerType:
     CMP #$00            ; compare item type to villager type
     BNE checkFoodType   ; go to next item type if its not equal
 
-    JSR DrawWorkerAmount
+    LDA #WORKER_AMOUNT_ITEM
+    JSR UpdateItemAmount
 
     JMP endItemChecks   ; jump to the end and pop item index from stack
 
@@ -316,7 +368,8 @@ checkFoodType:
     CMP #$01            ; compare item type to food type
     BNE checkMoneyType  ; go to next item check if its not equal
 
-    JSR DrawFoodAmount
+    LDA #FOOD_AMOUNT_ITEM
+    JSR UpdateItemAmount
 
     JMP endItemChecks   ; jump to end and pop item index from stack
 
@@ -324,7 +377,8 @@ checkMoneyType:
     CMP #$02            ; compare item type to money type
     BNE endItemChecks   ; got to the end of the checks if its not equal
 
-    JSR DrawMoneyAmount
+    LDA #MONEY_AMOUNT_ITEM
+    JSR UpdateItemAmount
 
 endItemChecks:
     ;; pop item index from stack
@@ -459,53 +513,56 @@ setPPUAddr:
 checkWorker:
     CPY #WORKER_AMOUNT_ITEM
     BNE checkMoney
-    JSR DrawWorkerAmount
+    
+    ;; setup worker variable in numbers for decimal display
+    FillBinaryNumber worker_segments, 1 ; macro that fills number and number_size variables with arguments
+    JMP DrawSegments                    ; draw worker segments
+
 checkMoney:
     CPY #MONEY_AMOUNT_ITEM
     BNE checkFood
-    JSR DrawMoneyAmount
+    
+    ;; setup money variable in numbers for decimal display
+    FillBinaryNumber money_segments, MONEY_BYTES    ; macro that fills number and number_size variables with arguments
+    JSR DrawSegments                                ; draw money segments
+    JMP ShowPlayerStatus
+
 checkFood:
     CPY #FOOD_AMOUNT_ITEM
     BNE end
-    JSR DrawFoodAmount
+    
+    ;; setup food variable in numbers for decimal display
+    FillBinaryNumber food_segments, FOOD_BYTES  ; macro that fills number and number_size variables with arguments
+    JMP DrawSegments                            ; draw food segments
+    
+
 end:
     RTS
 .endproc
 
-;; helper function that fills the number variable in numbers.asm
-;; for the workers and draws the number to the screen
-;; registers used: A, X, Y
-.proc DrawWorkerAmount
-    ;; setup worker variable in numbers for decimal display
-    FillBinaryNumber workers, WORKERS_BYTES ; macro that fills number and number_size variables with arguments
-    JSR ConvertNumberToDecimal              ; call function to convert loaded values into decimal repr
+;; displays the player status in the hud
+.proc ShowPlayerStatus
+    LDA #>STATUS_POS    ; load the high byte of the position address in vram
+    STA PPU_ADDR        ; store it in the ppu data
+    LDA #<STATUS_POS    ; load the low byte of the posistion address in vram
+    STA PPU_ADDR        ; store it in the ppu data
 
-    ;; dont JSR since DrawSegments will RTS so you skip A JSR and a RTS
-    JMP DrawSegments
-.endproc
+    LDA money_requirement_index ; load the index that corresponds with the current status
+    ASL                         ; *2 since the table is 2 bytes wide
 
-;; helper function that fills the number variable in numbers.asm
-;; for the food and draws the number to the screen
-;; registers used: A, X, Y
-.proc DrawFoodAmount
-    ;; setup food variable in numbers for decimal display
-    FillBinaryNumber food, FOOD_BYTES   ; macro that fills number and number_size variables with arguments
-    JSR ConvertNumberToDecimal          ; call function to convert loaded values into decimal repr
+    TAX                         ; transfer to x to use as index
+    LDA PlayerStatusEntries, X  ; get the high byte of the string address
+    STA string_ptr + 1          ; store it in high byte of string ptr
+    INX                         ; increment byte index in table
 
-    ;; dont JSR since DrawSegments will RTS so you skip A JSR and a RTS
-    JMP DrawSegments
-.endproc
+    LDA PlayerStatusEntries, X  ; get the low byte of the string address
+    STA string_ptr              ; store it in low byte of string ptr
+    INX                         ; increment byte index in table
 
-;; helper function that fills the number variable in numbers.asm
-;; for the money and draws the number to the screen
-;; registers used: A, X, Y
-.proc DrawMoneyAmount
-    ;; setup money variable in numbers for decimal display
-    FillBinaryNumber money, MONEY_BYTES ; macro that fills number and number_size variables with arguments
-    JSR ConvertNumberToDecimal          ; call function to convert loaded values into decimal repr
-    
-    ;; dont JSR since DrawSegments will RTS so you skip A JSR and a RTS
-    JMP DrawSegments                    ; draw money segments
+    LDA #STATUS_LENGTH          ; load total length of a status string in A
+    STA string_size             ; store it in string size variable
+
+    JMP DrawText                ; draw the status to the screen
 .endproc
 
 ;; shows the cost of the currently selected item
@@ -534,6 +591,7 @@ drawTotal:
     ;; draw cost value
     FillBinaryNumber cost, COST_BYTES   ; fill number variable with cost
     JSR ConvertNumberToDecimal          ; convert number variable to decimal
+
     JMP DrawSegments                    ; draw cost in number variable
 
     ; RTS => not necessary as JMP DrawSegments will RTS out of this subroutine
@@ -560,6 +618,26 @@ drawTotal:
     RTS
 
 .endproc
+
+unemployed_status:      .byte " unemployed "
+poor_status:            .byte "    poor    "
+buisness_man_status:    .byte "business man"
+rich_status:            .byte "    rich    "
+king_status:            .byte "    king    "
+cheater_status:         .byte "   cheater  "
+
+STATUS_LENGTH = 12
+PlayerStatusEntries:
+    .byte >unemployed_status, <unemployed_status
+    .byte >poor_status, <poor_status
+    .byte >buisness_man_status, <buisness_man_status
+    .byte >rich_status, <rich_status
+    .byte >king_status, <king_status
+    .byte >cheater_status, <cheater_status
+
+;; data corresponding to cost displaying on the hud, used in ShowCost, Hidecost
+STATUS_POS = $22EA                              ; start position to draw in nametable
+
 
 ;; Item table stores positions of hud items
 ;; Byte 1: position
@@ -591,7 +669,7 @@ SelectableItemTable:
 ItemTableEnd:
 
 ;; data corresponding to cost displaying on the hud, used in ShowCost, Hidecost
-SHOW_COST_POS = $238E                                       ; start position to draw in nametable
+SHOW_COST_POS = $2370                                       ; start position to draw in nametable
 SHOW_COST_LENGTH = SHOW_COST_STR_LENGTH + (COST_BYTES * 2)  ; max amount of bytes the total text can take up (string length + max amount of segments in cost)
 
 ;; variable containing text for showing the cost

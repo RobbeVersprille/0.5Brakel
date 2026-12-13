@@ -39,11 +39,12 @@
 .import QueueTileWrite
 .import AddMoney
 .import SetHudUpdateFlag
+.import current_nametable
 
 .import food
 
-.export InitSellingPoint, FindSellingPoint, PlaceSellingPoint, RotateSellingPoint, RemoveSellingPoint
-.export SellItem
+.export InitSellingPoint, FindSellingPoint, PlaceSellingPoint, RotateSellingPoint, RemoveSellingPoint, DrawAllSellingPoints
+.export SellItem, SellingPointAccepts
 .exportzp selling_point_dir
 
 .segment "ZEROPAGE"
@@ -52,7 +53,7 @@ selling_point_index: .res 1
 selling_point_tile_x: .res 1
 selling_point_tile_y: .res 1
 selling_point_dir: .res 1
-
+selling_point_temp_dir: .res 1
 selling_point_find_x: .res 1
 selling_point_find_y: .res 1
 
@@ -61,6 +62,7 @@ selling_point_find_y: .res 1
 selling_point_x: .res MAX_SELLING_POINTS
 selling_point_y: .res MAX_SELLING_POINTS
 selling_point_state: .res MAX_SELLING_POINTS
+    DIRECTION_MASK = %00000011
     IS_PLACED = %10000000
 .segment "CODE"
 
@@ -217,7 +219,7 @@ selling_point_state: .res MAX_SELLING_POINTS
     LSR A                             ; / 4
     LSR A                             ; / 8: which block of 8 rows
     CLC                               ; clear carry before adding
-    ADC #>NAMETABLE_0                 ; + $20, the high byte of nametable 0
+    ADC current_nametable             ; + $20, the high byte of nametable 0
     TAX                               ; X = high byte
 
     LDA selling_point_tile_y               ; row
@@ -242,7 +244,8 @@ selling_point_state: .res MAX_SELLING_POINTS
 ;compare with the items in constants to check if it matches a real item that can be sold
     CMP #ITEM_PLANK
     BEQ sellPlanks
-
+    LDX #$00
+    
     CMP #ITEM_SAND
     BEQ sellSand
 
@@ -320,4 +323,53 @@ selling_point_state: .res MAX_SELLING_POINTS
         
         SEC                             ; set carry: success
         RTS     ; return
+.endproc
+
+;; draws all selling points
+;; registers used: A, X, Y
+.proc DrawAllSellingPoints
+    LDY #$00    ; load 0 in Y to use as index
+
+loopSellingPoints:
+    LDA selling_point_state, Y  ; load selling point state at index Y in A
+    AND #IS_PLACED              ; check if is placed flag is set
+    BEQ end                     ; if not, all selling points have been checked so go to end
+
+    LDA selling_point_x, Y      ; load x position in A
+    STA selling_point_tile_x    ; store in selling point tile x variable
+    LDA selling_point_y, Y      ; load y position in A
+    STA selling_point_tile_y    ; store in selling point tile y variable
+    JSR PositionToAddress       ; get the position of the tile in vram
+
+    STX PPU_ADDR    ; store high byte of address
+    STA PPU_ADDR    ; store low byte of address
+
+    LDA selling_point_state, Y      ; load selling point state in A
+    AND #DIRECTION_MASK
+    CLC                             ; clear carry
+    ADC #SELLING_POINT_TILE_RIGHT   ; add the default rotation tile to get actual rotation
+
+    STA PPU_DATA    ; store this in ppu data
+
+    INY                     ; increment selling point index
+    CPY #MAX_SELLING_POINTS ; compare to max selling points
+    BNE loopSellingPoints   ; if they are not equal, keep looping
+
+end:
+    RTS
+
+.endproc
+
+.proc SellingPointAccepts
+    STA selling_point_temp_dir             
+    LDA selling_point_state, X
+    AND #BUILDING_DIRECTION_MASK      ; bits 0-1 = the direction of the selling point
+    CMP selling_point_temp_dir             ; the same direction as the item moves in?
+    BEQ accepted
+    CLC                               ; no: side or front
+    RTS
+
+    accepted:
+        SEC                               ; yes: it comes in at the back
+        RTS
 .endproc

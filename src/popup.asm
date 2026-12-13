@@ -31,11 +31,17 @@
 .import string_table_size, nametable_offset
 .import rect1_pos, rect1_dims
 .import DrawTextTable, ClearOAM
-.import DrawAllConveyorsInRect, DrawAllRefineriesInRect, DrawAllFactoriesInRect
+.import DrawAllConveyors, DrawAllRefineries, DrawAllFactoriesInRect, DrawAllDeposits, DrawAllSellingPoints, PlaceResourceNodes
 
+POPUP_COLOR_PALETTE = %10101010
 
+POPUP_ATTR_POS_X    = POPUP_POS_X / ATTR_DIM
+POPUP_ATTR_POS_Y    = POPUP_POS_Y / ATTR_DIM
+POPUP_ATTR_WIDTH    = POPUP_WIDTH / ATTR_DIM
+POPUP_ATTR_HEIGHT   = POPUP_HEIGHT / ATTR_DIM
 
-.segment "ZEROPAGE"
+POPUP_ATTRTABLE_OFFSET  = (POPUP_ATTR_POS_Y * SCREEN_ATTR_WIDTH) + POPUP_ATTR_POS_X
+POPUP_ATTRTABLE_POS     = ATTRIBUTE_0 + POPUP_ATTRTABLE_OFFSET
 
 .segment "BSS"
 popup_state:    .res 1  ; byte containing flags for pause screen
@@ -123,7 +129,10 @@ checkShowPopupBackground:
     STA popup_state                     ; store flags back
 
     LDA #EMPTY_HUD_TILE ; load backdrop tile
-    JMP DrawBackdrop    ; draw backdrop
+    JSR DrawBackdrop    ; draw backdrop
+
+    LDA #POPUP_COLOR_PALETTE
+    JSR FillAttributeTable
 
 checkShowItems:
     LDA popup_state                                 ; load flags in A
@@ -141,10 +150,11 @@ end:
 .endproc
 
 ;; clears all sprites except for the cursor sprites
-;; regisers used: A, X
+;; regisers used: A, X, Y
 .proc ClearSprites
-    LDX #$20        ; load first oam byte after all the cursor sprites in X
-    JMP ClearOAM    ; clear all sprites in oam starting from X
+    LDX #$20            ; load first oam byte after all the cursor sprites in X
+    LDY #($ff - $20)
+    JMP ClearOAM        ; clear all sprites in oam starting from X
 .endproc
 
 ;; sets up the pause popup screen
@@ -172,6 +182,9 @@ end:
 .proc ClosePopupScreen
     LDA #EMPTY_TILE
     JSR DrawBackdrop
+
+    LDA #START_COLOR_PALETTE_CLEAR
+    JSR FillAttributeTable
 
     JMP RefillRect
 .endproc
@@ -235,9 +248,54 @@ drawColumn:
     STA rect1_dims + 1
 
     ;; draw all buildings that got overwritten by the popup screen
-    JSR DrawAllConveyorsInRect
-    JSR DrawAllRefineriesInRect
     JSR DrawAllFactoriesInRect
+    JSR DrawAllConveyors
+    JSR DrawAllRefineries
+    JSR DrawAllDeposits
+    JSR DrawAllSellingPoints
+
+    JSR PlaceResourceNodes
+
+end:
+    RTS
+.endproc
+
+;; fills the attribute table with a specific tile
+;; @param A: palette quad
+;; registers used: A, X, Y
+.proc FillAttributeTable
+    ;; load start address of popup attributes in ppu addr
+    LDX #>POPUP_ATTRTABLE_POS
+    STX PPU_ADDR
+    LDX #<POPUP_ATTRTABLE_POS
+    STX PPU_ADDR
+    STX write_address   ; keep low byte for easily incrementing the rows
+
+    LDY #POPUP_ATTR_HEIGHT  ; load amount of rows to write
+
+loopRow:
+    LDX #POPUP_ATTR_WIDTH   ; load amount of cols to write
+
+loopCol:
+    STA PPU_DATA    ; store the palette quad in ppu data
+    DEX             ; decrement amount of cols to write
+    BNE loopCol     ; keep looping if its greater than 0
+
+    DEY     ; decrement amount of rows to write
+    BEQ end ; go to the end of the subroutine if all rows were written to
+
+    TAX ; save palette quad in X
+
+    LDA #>POPUP_ATTRTABLE_POS   ; load high byte of attribute position
+    STA PPU_ADDR                ; store in ppu addr
+    LDA #SCREEN_ATTR_WIDTH      ; load attribute screen width in A
+    CLC                         ; clear carry for arithmetic
+    ADC write_address           ; add the low byte of the address to write to
+    STA write_address           ; store it back into the variable
+    STA PPU_ADDR                ; store it in the ppu addr
+
+    TXA         ; transfer palette quad back into A
+    JMP loopRow ; loop the row again
 
 end:
     RTS

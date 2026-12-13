@@ -4,7 +4,9 @@
 
 .include "constants.asm"
 
+.export ResourceNodeTable
 .export InitResourceNodes, PlaceResourceNodes, FindResourceNode
+.export selected_resource_index
 
 
 .segment "BSS"
@@ -13,16 +15,20 @@
     ; Byte 1: pos y (top left)
     ; Byte 2: resource type
     ResourceNodeTable: .res (RESOURCE_NODE_MEMORY_SIZE*RESOURCE_NODES_ALLOWED)
+    selected_resource_index: .res 1   ; The index of the selected resource 
+
 
 .segment "CODE"
 
     ResourcePalette:
-        .byte BG_PAL_4              ; type 0 (tree)  = palette 4
-        .byte BG_PAL_4              ; type 1 (wheat) = palette 4
+        .byte BG_PAL_4              ; type 0 (wheat)  = palette 4
+        .byte BG_PAL_4              ; type 1 (tree) = palette 4
         .byte BG_PAL_1              ; type 2 (rock)  = palette 3
 
 
 .proc InitResourceNodes
+    LDA #$FF
+    STA selected_resource_index
     LDX #$00
 @loop:  
     ; Calc offset in storage and put it in Y register
@@ -294,7 +300,7 @@
     LDA ResourceNodeTable, Y    ; Get the current resource index   
     ASL
     ASL
-    ADC #TREE_TRUNK_TOP_LEFT
+    ADC #WHEAT_FIELD_TOP_LEFT
     TAY
     RTS
 .endproc

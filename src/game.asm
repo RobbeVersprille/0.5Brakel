@@ -21,6 +21,7 @@
 
 .import InitRefinery
 .import UpdateDeposit
+.import UpdateRefinery
 .import PlaceDeposit, RotateDeposit, RemoveDeposit, FindDeposit
 .import PlaceRefinery
 .import RotateRefinery
@@ -41,7 +42,7 @@
 .import cost, money
 .import ShowHud, InitHud, SetHudUpdateFlag, UpdateHud
 .import InitText
-.import UpdatePopupScreen, SetupPopupScreen, UpdateTitleScreen, HandleTitleStartPress
+.import UpdatePopupScreen, SetupPopupScreen, UpdateTitleScreen, HandleTitleStartPress, UpdateTitleScreenTick
 .import IsOverlappingRectTest
 .import UpdateScroll
 
@@ -49,8 +50,8 @@
 .import DisableRendering, EnableRendering, ppu_mask_copy, reset_flags
 .import DisableNMI, EnableNMI, ppu_ctrl_copy
 
-.import current_worker_x, current_worker_y, current_worker_deposit, current_worker_brain
-.import AddWorker
+.import current_worker_x, current_worker_y, current_worker_deposit, current_worker_resource
+.import AddWorkerAtDeposit
 
 ;; ------------------
 ;; | BUTTON IMPORTS |
@@ -90,6 +91,7 @@
 
 .import r_seed
 .import PlaceResourceNodes, FindResourceNode
+.import selected_resource_index
 
 .export nmi_flag
  
@@ -209,8 +211,8 @@ reset_scroll:
     
 enable_rendering:
     LDA #%10000000	; Enable NMI
+    STA ppu_ctrl_copy
 	STA PPU_CTRL
-    STA ppu_mask_copy
 	LDA #%00011110	; Enable Sprites
     STA ppu_mask_copy
 	STA PPU_MASK
@@ -311,8 +313,13 @@ updateGameplay:
     JSR UpdateWorkers
 
 lateUpdate:
+    LDA flags
+    AND #GAME_OVER_FLAG
+    BNE end
+
     JSR UpdateConveyor               ; once per frame
     JSR UpdateFactory
+    JSR UpdateRefinery
     JSR UpdateDeposit
 
 end:                               ; END of MAIN
@@ -459,6 +466,13 @@ attributeLoop:
     STA flags                       ; Store the new flag
     JSR ResetCursorPos              ; Reset the cursor to the grid
     
+    LDA selected_building_mode      ; Load the selected build mode
+    CMP #WORKER_STATE               ; Check if its current "item" is worker
+    BNE endHandleHud                ; no skip the reset of selected resource
+
+    LDA #$FF
+    STA selected_resource_index     ; reset selected resource
+
     JMP endHandleHud                ; Skip To end
 
     AddDebugAmount:                 ; Add the debug amount of coins to money 
@@ -646,6 +660,8 @@ hitDeposit:
     LDX del_y                       ; Load the Y pos of the delete tile
     JSR RemoveDeposit               ; carry clear = removed
     BCS retry                       ; PPU queue full: same tile again next frame
+    LDA #HUD_UPDATE_WORKERS
+    JSR SetHudUpdateFlag            ; Update the workers in the hud
     JMP removed                     ; go to removed
 hitSellingPoint:
     LDA del_x                       ; x position of delete tile
@@ -697,8 +713,6 @@ newMaxY:
     STX temp+3                      ; store the max y
     RTS                             ; return
 .endproc
-
-
 
 .proc AdvanceDeleteTile             ; uses the bounds that LoadDeleteBounds put in temp
     INC del_x                       ; Increment the tile to delete x pos
@@ -822,14 +836,12 @@ startGame:
     STA flags                       ; Store the new state
 
     closePopup:
-        JSR DisableRendering
-        LDA nmi_flag
-        ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
-        STA nmi_flag
-
         LDA #CLOSE_POPUP
         JSR SetupPopupScreen
-
+        
+        LDA big_update_flags
+        ORA #UPDATE_POPUP
+        STA big_update_flags
 
         LDA #SFX_BUTTON_UNPRESSED   ; Load the SFX index
         JSR play_sfx                ; Uses A to know witch SFX to play
@@ -837,13 +849,12 @@ startGame:
         JMP endPaused               ; Jump to the and of the toggle logic
 
     backToStartLogic: 
-        JSR DisableRendering
-        LDA nmi_flag
-        ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
-        STA nmi_flag
+        LDA big_update_flags
+        ORA #RESET_GAME
+        STA big_update_flags
         PLA                       ; Remove last return adress
         PLA                       ; remove second part of last return address
-        JMP ResetGame
+
     endPaused:                    ; and of pause menu
         RTS
 .endproc
@@ -859,17 +870,17 @@ startGame:
     JSR CheckButtonPressed
     BCC done
 
-    JSR DisableRendering
-    LDA nmi_flag
-    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
-    STA nmi_flag
+    LDA big_update_flags
+    ORA #RESET_GAME
+    STA big_update_flags
+
     PLA                             ; Remove last return address
     PLA                             ; remove second part of last return address
-    JMP ResetGame
 
 done:
     RTS
 .endproc
+
 .proc HandleGameOver
     LDA flags
     ORA #GAME_OVER_FLAG
@@ -884,14 +895,14 @@ done:
     LDA #SFX_DEATH
     JSR play_sfx
 
-    ;; disable rendering for 1 frame
-    JSR DisableRendering
-    LDA nmi_flag
-    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
-    STA nmi_flag
-
     LDA #SHOW_GAMEOVER_SCREEN
-    JMP SetupPopupScreen
+    JSR SetupPopupScreen
+
+    LDA big_update_flags
+    ORA #UPDATE_POPUP
+    STA big_update_flags
+
+    RTS
 .endproc
 
 ;*********************************************************
@@ -1100,11 +1111,20 @@ done:
     LDA cursor_x                    ; load deposit x coordinate
     LDX cursor_y                    ; load deposit y coordinate
     JSR PlaceDeposit                ; place the deposit and queue its tile graphic
-    BCS done                        ; no free deposit slot or PPU queue full
+    BCS failed                        ; no free deposit slot or PPU queue full
     JSR SubCostFromMoney            ; only charge after placement succeeded
+
+    LDA #HUD_UPDATE_MONEY
+    JSR SetHudUpdateFlag
+
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
 
 done:
     RTS                             ; return to caller
+failed:
+        LDA #SFX_FAILED_INPUT
+        JMP play_sfx
 .endproc
 
 .proc HandleConveyorBuild           ; MAIN LOOP: builds a conveyor on the cursor tile when the build button was pressed
@@ -1116,14 +1136,20 @@ done:
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceConveyor               ; add it to the list, the NMI draws it
-    BCS done                        ; Max conveyors reached
+    BCS failed                        ; Max conveyors reached
     JSR SubCostFromMoney            ; Subtract the cost from money
 
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
 
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
+
 done:
     RTS                            ; return to Main
+failed:
+    LDA #SFX_FAILED_INPUT
+    JMP play_sfx
 .endproc
 
 .proc HandleFactoryBuild            ; MAIN LOOP: builds a factory on the cursor tile when the build button was pressed
@@ -1140,6 +1166,9 @@ done:
 
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
+
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
 
     done:
         RTS                         ; return to Main
@@ -1159,13 +1188,20 @@ done:
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceRefinery               ; TODO: FIX THIS FUNCTION
+    BCS failed
     JSR SubCostFromMoney            ; Subtract the cost from money
 
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
 
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
+
     done:
         RTS                         ; Return
+    failed:
+        LDA #SFX_FAILED_INPUT
+        JMP play_sfx
 .endproc
 
 .proc HandleCollectionBuild         ;TODO: add the build logic of Collection here 
@@ -1177,13 +1213,20 @@ done:
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceSellingPoint           ; TODO: FIX THIS FUNCTION
+    BCS failed
     JSR SubCostFromMoney
 
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
+
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
     
     done:
         RTS                         ; Return
+    failed:
+        LDA #SFX_FAILED_INPUT
+        JMP play_sfx
 .endproc
 
 
@@ -1192,15 +1235,30 @@ done:
     LDA #A_BUTTON
     JSR CheckButtonPressed
     BCC end
-    ; only assign to deposit
-    ; when check if ontop of deposit => yes show linked area
-    ; No area => unable to link to deposit
-    ; 
 
-    ;; Memory table
-    ; Byte 0 deposit index
-    ; Byte 1 tile index (current position)
-    ; Byte 2 resource index (destination position)
+    LDA selected_resource_index
+    CMP #$FF                    ; Check for invalid index
+    BNE assignDepo              ; Not invalid index assign a depo
+
+    LDA cursor_x
+    LDX cursor_y
+    JSR FindResourceNode
+    BCC failed                   ; no resource at this location
+
+    STX selected_resource_index 
+    LDA #SFX_BUTTON_PRESSED
+    JMP play_sfx                 ; Returns to main for us
+    
+    assignDepo:
+
+    LDA cursor_x
+    LDX cursor_y
+    JSR FindDeposit
+    BCC failed                   ; no deposit on this location 
+
+    STX current_worker_deposit
+    LDA selected_resource_index
+    STA current_worker_resource
 
     LDA cursor_x
     JSR TileXToPixelX
@@ -1209,15 +1267,21 @@ done:
     LDA cursor_y
     JSR TileXToPixelX
     STA current_worker_y
+    JSR AddWorkerAtDeposit
+    BCS failed                      ; Max workers reached
+    JSR SubCostFromMoney            ; Subtract the cost from money
 
-    LDA #$00
-    STA current_worker_deposit
-    STA current_worker_brain
+    LDA #HUD_UPDATE_MONEY
+    JSR SetHudUpdateFlag
 
-    JSR AddWorker
 
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
     end:
         RTS                         ; Return
+    failed:
+        LDA #SFX_FAILED_INPUT
+        JMP play_sfx
 .endproc
 
 .proc HandleCostDisplay             ; Determens wheter the cost should be displayed or not    
@@ -1327,6 +1391,8 @@ handleUpdate:
 updateTitleScreen:
     INC r_seed
     JSR UpdateTitleScreen
+    JSR UpdateTitleScreenTick
+
     JMP lateUpdate
 
     ;; updates that only need to happen during gameplay
@@ -1336,14 +1402,16 @@ updateGameplay:
 
 SkipHudUpdate:
     JSR FlushPpuQueue           ; send the PPU writes that the main loop queued (conveyor tiles)
-    
+
+    ;; all updates that needs to be done at the end
+lateUpdate:
+
+    ;; also needs to update when title screen is showing because color swapping is bound to this =(
     JSR DrawConveyor            ; palette writes, returns PPUCTRL bit 4 in A
     ORA #%10000000              ; PPUCTRL bit 7: keep NMI enabled (OR in your other PPUCTRL bits)
     STA ppu_ctrl_copy
     STA PPU_CTRL                ; must come after the palette writes
 
-    ;; all updates that needs to be done at the end
-lateUpdate:
     JSR UpdateScroll
     JSR famistudio_update       ; code from the book
 

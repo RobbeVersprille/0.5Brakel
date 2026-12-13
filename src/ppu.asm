@@ -28,12 +28,13 @@
 .include "constants.asm"
 
 .export DisableRendering, EnableRendering, DisableNMI, EnableNMI
-.export ppu_mask_copy, ppu_ctrl_copy
+.export ppu_mask_copy, ppu_ctrl_copy, current_nametable
 
 .segment "BSS"
 ppu_mask_copy: .res 1
 ppu_ctrl_copy: .res 1   ; MAKE SURE BIT 6 IS NEVER SET (master/slave) THIS DAMAGES THE PPU
 
+current_nametable: .res 1
 .segment "CODE"
 
 ;; disables rendering for background and sprites => Ideally called during VBLANK

@@ -89,14 +89,14 @@
 .import QueueTileWrite                ; queues a PPU write for the NMI, from ppuqueue.asm
 .import rect2_pos, rect2_dims, IsOverlappingRect
 
-.export DrawAllConveyorsInRect
-.import FindFactory, TakeFactoryInput ; factory.asm
-.import FindRefinery, TakeRefineryInput ; refinery.asm
-;.import FindSellingPoint, TakeSellingPointInput ; the selling point (collection) module
+.export DrawAllConveyors
+.import FindFactory, TakeFactoryInput, FactoryAccepts ; factory.asm
+.import FindRefinery, TakeRefineryInput, RefineryAccepts ; refinery.asm
 
 .import FindFactory, TakeFactoryInput ; factory.asm
 .import FindRefinery, TakeRefineryInput ; refinery.asm
-.import FindSellingPoint, SellItem ; the selling point (collection) module
+.import FindSellingPoint, SellItem, SellingPointAccepts ; the selling point (collection) module
+.import current_nametable
 
 ; .export PositionToAddress
 .export PlaceConveyor                 ; make visible to other files
@@ -108,7 +108,7 @@
 .export FindConveyor                  ; make visible to other files
 .export SpawnItem                     ; make visible to other files
 .export conveyor_list                 ; the list itself, for code that wants to walk through it
-.exportzp conveyor_dir                ; make zp var visible to other files
+.export conveyor_dir                ; make zp var visible to other files
 .exportzp conveyor_list_end           ; number of used bytes in conveyor_list (a multiple of CONVEYOR_ENTRY_SIZE)
 
 ; Conveyor directions (value of 'conveyor_dir')
@@ -127,9 +127,9 @@ ItemDirBiasX:
 ItemDirBiasY:
     .byte $00, $00, $00, $07          ; added to y before / 8: the same for sliding up
 ItemTiles:
-    .byte LOG_TILE, STONE_TILE, WHEAT_TILE, DUVEL_TILE, PLANK_TILE, SAND_TILE, BREAD_TILE ; sprite tile of ITEM_WOOD .. ITEM_FOOD
+    .byte LOG_TILE, WHEAT_TILE, STONE_TILE,  DUVEL_TILE, PLANK_TILE, SAND_TILE, BREAD_TILE ; sprite tile of ITEM_WOOD .. ITEM_FOOD
 ItemPalettes:
-    .byte SP_PAL_4, SP_PAL_3, SP_PAL_4, CURSOR_PALETTE, SP_PAL_4, SP_PAL_4, SP_PAL_4 ; sprite palette of ITEM_WOOD .. ITEM_FOOD (palettes in chr.asm: 0 cursor / duvel, 2 stone / worker, 3 wheat / bread / sand / planks / logs / coin)
+    .byte SP_PAL_4, SP_PAL_4, SP_PAL_3, CURSOR_PALETTE, SP_PAL_4, SP_PAL_4, SP_PAL_4 ; sprite palette of ITEM_WOOD .. ITEM_FOOD (palettes in chr.asm: 0 cursor / duvel, 2 stone / worker, 3 wheat / bread / sand / planks / logs / coin)
 
 ; The conveyor list: one entry per placed conveyor, entries follow each other without gaps
 CONVEYOR_ENTRY_X = 0                  ; byte 1 of an entry: x position (tile column 0..31)
@@ -157,23 +157,16 @@ ITEM_OAM_BYTES = ITEM_OAM_SLOTS * OAM_SLOT_SIZE          ; the same in bytes
 
 ; Set to 1 to spawn an item on the first conveyor in the list every CONVEYOR_DEBUG_STEPS steps, to see
 ; the items without any deposit points (cycles through all item types). Leave it 0 in the real game.
-CONVEYOR_DEBUG_SPAWN = 1
+CONVEYOR_DEBUG_SPAWN = 0
 CONVEYOR_DEBUG_STEPS = 16
 
 .segment "ZEROPAGE"                   ; variables private to this file
-    conveyor_x: .res 1                ; tile column of the conveyor that PlaceConveyor / RemoveConveyor is working on
-    conveyor_y: .res 1                ; tile row of that conveyor
-    conveyor_slot: .res 1             ; RemoveConveyor: offset of the entry that is being removed
+
     conveyor_list_end: .res 1         ; offset of the first free entry of conveyor_list = bytes in use
     conveyor_find_x: .res 1           ; FindConveyor: column it is looking for
     conveyor_find_y: .res 1           ; FindConveyor: row it is looking for
-    conveyor_dir: .res 1              ; direction of the conveyor to place (0..3)
-    conveyor_step: .res 1             ; animation step that must be on screen (0..3), written by UpdateConveyor
-    conveyor_shown: .res 1            ; animation step that the PPU shows now, written by DrawConveyor
-    conveyor_timer: .res 1            ; video frames left until the next animation step
-    conveyor_stepping: .res 1         ; UpdateConveyor: 1 in a frame in which the animation steps
+
     item_cur: .res 1                  ; the item that is being worked on (the subroutines below change X)
-    item_scan: .res 1                 ; CheckItemsOnRemoval: loop counter
     item_cx: .res 1                   ; ItemCells: tile column of the cell the item is on (or came from)
     item_cy: .res 1                   ; ItemCells: tile row of that cell
     item_tx: .res 1                   ; ItemCells: tile column of the cell in front of the item
@@ -181,17 +174,32 @@ CONVEYOR_DEBUG_STEPS = 16
     item_px: .res 1                   ; ItemPrevCell: tile column of the cell the item came from
     item_py: .res 1                   ; ItemPrevCell: tile row of that cell
     item_rr: .res 1                   ; ItemDecisions: the item that is looked at next (round robin)
-    item_budget: .res 1               ; ItemDecisions: items left to look at this frame
-    item_count: .res 1                ; number of items that are in use
-    item_start: .res 2                ; BuildItemSprites: the slot each parity starts with: item_start = even slots, item_start + 1 = odd slots
-    item_phase: .res 1                ; BuildItemSprites: which parity goes first in this frame (0 even, 1 odd), changes every frame
     item_left: .res 1                 ; BuildItemSprites: items left to look at
+
+.segment "BSS"                        ; RAM variables
+    conveyor_dir: .res 1              ; direction of the conveyor to place (0..3)
+
+    ; Temporary conveyor variables
+    conveyor_x: .res 1                ; tile column of the conveyor that PlaceConveyor / RemoveConveyor is working on
+    conveyor_y: .res 1                ; tile row of that conveyor
+    conveyor_slot: .res 1             ; RemoveConveyor: offset of the entry that is being removed
+
+    ; Animation variables
+    conveyor_step: .res 1             ; animation step that must be on screen (0..3), written by UpdateConveyor
+    conveyor_shown: .res 1            ; animation step that the PPU shows now, written by DrawConveyor
+    conveyor_timer: .res 1            ; video frames left until the next animation step
+    conveyor_stepping: .res 1         ; UpdateConveyor: 1 in a frame in which the animation steps
+
+    ; Temporary item variables
+    item_scan: .res 1                 ; CheckItemsOnRemoval: loop counter
     spawn_slot: .res 1                ; SpawnItem: the free item slot
     spawn_type: .res 1                ; SpawnItem: the item id
+
+    ; Debug variables
     debug_timer: .res 1               ; debug spawner (CONVEYOR_DEBUG_SPAWN): steps until the next item
     debug_type: .res 1                ; debug spawner: item id of the next item
 
-.segment "BSS"                        ; RAM variables
+    ; Existing conveyor data
     conveyor_list: .res CONVEYOR_LIST_SIZE ; per conveyor: x, y, direction + occupied flag. Only the first conveyor_list_end bytes are in use
 
     ; the items: one slot per index, all arrays are indexed with the item number
@@ -203,6 +211,10 @@ CONVEYOR_DEBUG_STEPS = 16
     item_prog: .res MAX_ITEMS         ; pixels it has slid away from the center of its cell (0..7)
     item_from: .res MAX_ITEMS         ; direction of its last slide while it still has to release the cell it came from, else ITEM_NO_NEXT
 
+    item_budget: .res 1               ; ItemDecisions: items left to look at this frame
+    item_count: .res 1                ; number of items that are in use
+    item_start: .res 2                ; BuildItemSprites: the slot each parity starts with: item_start = even slots, item_start + 1 = odd slots
+    item_phase: .res 1                ; BuildItemSprites: which parity goes first in this frame (0 even, 1 odd), changes every frame
 .segment "CODE"                       ; code goes into PRG-ROM
 
 ;---------------------------------------------------------------------
@@ -248,7 +260,7 @@ notFound:
     LSR A                             ; / 4
     LSR A                             ; / 8: which block of 8 rows
     CLC                               ; clear carry before adding
-    ADC #>NAMETABLE_0                 ; + $20, the high byte of nametable 0
+    ADC current_nametable             ; + $20, the high byte of nametable 0
     TAX                               ; X = high byte
 
     LDA conveyor_y                    ; row
@@ -727,6 +739,10 @@ done:
     JSR FindFactory                   ; X = the factory's slot
     BCC none                          ; no factory there
     LDY item_cur                      ; Y = the item
+    LDA item_dir,Y                    ; A = the direction the item moves in
+    JSR SellingPointAccepts           ; X = slot (kept): does the factory take items from this side?
+    BCC waits                         ; no, it comes in at the side or the front: the item waits on the belt
+    LDY item_cur                      ; Y = the item
     LDA item_type,Y                   ; A = its item id
     JSR TakeFactoryInput              ; the factory handles the incoming item
     BCC waits                         ; refused: the item waits on the belt
@@ -746,6 +762,10 @@ none:
     JSR FindRefinery                  ; X = the refinery's slot
     BCC none                          ; no refinery there
     LDY item_cur                      ; Y = the item
+    LDA item_dir,Y                    ; A = the direction the item moves in
+    JSR RefineryAccepts               ; X = slot (kept): does the refinery take items from this side?
+    BCC waits                         ; no, it comes in at the side or the front: the item waits on the belt
+    LDY item_cur                      ; Y = the item
     LDA item_type,Y                   ; A = its item id
     JSR TakeRefineryInput             ; the refinery handles the incoming item
     BCC waits                         ; refused: the item waits on the belt
@@ -764,6 +784,10 @@ none:
     LDX item_ty                       ; ...
     JSR FindSellingPoint              ; X = the selling point's slot
     BCC none                          ; no selling point there
+    LDY item_cur                      ; Y = the item
+    LDA item_dir,Y                    ; A = the direction the item moves in
+    JSR SellingPointAccepts           ; X = slot (kept): does the selling point take items from this side?
+    BCC waits                         ; no, it comes in at the side or the front: the item waits on the belt
     LDY item_cur                      ; Y = the item
     LDA item_type,Y                   ; A = its item id
     JSR SellItem         ; the selling point handles the incoming item (sells it)
@@ -1020,7 +1044,7 @@ found:
     BEQ done                          ; no
     LDA conveyor_list + CONVEYOR_ENTRY_X ; the first conveyor in the list
     LDX conveyor_list + CONVEYOR_ENTRY_Y ; ...
-    LDY debug_type                    ; the item type of this one
+    LDY #$02                    ; the item type of this one
     JSR SpawnItem                     ; (refused when its belt is busy: then the same type is tried next time)
     BCS done                          ; refused
     INC debug_type                    ; next type next time
@@ -1069,59 +1093,47 @@ done:
     LDA PaletteData + 5,Y             ; colour 2: light when normal, dark when swapped
     STA PPU_DATA                      ; write $3F06
 ready:
+
     LDA conveyor_shown                ; step that is on screen
     AND #%00000001                    ; 0 = frame A (pattern table 0), 1 = frame B (pattern table 1)
     ASL A                             ; move bit 0 up to bit 4
     ASL A                             ; ...
     ASL A                             ; ...
     ASL A                             ; ... = PPUCTRL background pattern table select
-
     RTS                               ; return to caller
 .endproc
 
-;; draws all conveyors that overlap with a specified rectangle
-;; @param rect1_pos: position of rect to compare to
-;; @param rect1_dims: dimensions of rect to compare to
+;; draws all conveyors
 ;; registers used: A, X, Y
-.proc DrawAllConveyorsInRect
-    ;; setup dimensions for conveyor
-    LDA #$00            ; load 0 in A
-    TAY                 ; also needed in y as start index, so transfer
-    STA rect2_dims      ; store 0 as width (conveyors are 1 tile so no width)
-    STA rect2_dims + 1  ; store 0 as height (conveyors are 1 tile so no height)
+.proc DrawAllConveyors
+    LDY #$00
 
     ;; check if there are any conveyors in the list
-    CMP conveyor_list_end   ; check if amount of containers is 0
-    BEQ end                 ; jumpt to the end if so
 
 loopConveyor:
+    CPY conveyor_list_end   ; check if amount of containers is 0
+    BEQ end                 ; jumpt to the end if so
+
     LDA conveyor_list, Y    ; load x position of conveyor
-    STA rect2_pos           ; store x position in rect x position
     STA conveyor_x          ; store in x variable for getting vram position
     INY                     ; increment byte index (y position byte)
     LDA conveyor_list, Y    ; load y position of conveyor
-    STA rect2_pos + 1       ; store y position in rect y position
     STA conveyor_y          ; store in y variable for getting vram position
     INY                     ; increment byte index (rotation byte)
-    
-    JSR IsOverlappingRect   ; check if conveyor is in rectangle
-    BCC skipConveyor        ; if carry clear, no overlap so skip this conveyor
 
     JSR PositionToAddress   ; get position of the conveyor in vram
     STX PPU_ADDR            ; store high byte in ppu address
     STA PPU_ADDR            ; store low byte in ppu address
 
-    LDA #CONVEYOR_FIRST_TILE                ; load first conveyor tile in A
-    CLC                                     ; clear carry for arithmetic
-    ADC conveyor_list, Y                    ; add rotation offset
-    AND #(CONVEYOR_ENTRY_OCCUPIED ^ $FF)    ; remove occupied flag to get proper rotation tile
+    LDA conveyor_list, Y    ; load first conveyor tile in A    AND #DIRECTION_MASK    ; remove occupied flag to get proper rotation tile
+    AND #CONVEYOR_DIR_MASK  ; remove occupied flag to get proper rotation tile
+    CLC                     ; clear carry for arithmetic
+    ADC #CONVEYER_RIGHT     ; add rotation offset
 
     STA PPU_DATA    ; store tile with needed rotation in vram
 
-skipConveyor:
     INY                     ; next conveyor first byte (x position)
-    CPY conveyor_list_end   ; check if there are still conveyors in list
-    BNE loopConveyor        ; if so, keep looping
+    JMP loopConveyor
 
 end:
     RTS
