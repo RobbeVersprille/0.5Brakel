@@ -21,8 +21,8 @@
 .segment "CODE"
 
     ResourcePalette:
-        .byte BG_PAL_4              ; type 0 (tree)  = palette 4
-        .byte BG_PAL_4              ; type 1 (wheat) = palette 4
+        .byte BG_PAL_4              ; type 0 (wheat)  = palette 4
+        .byte BG_PAL_4              ; type 1 (tree) = palette 4
         .byte BG_PAL_1              ; type 2 (rock)  = palette 3
 
 
@@ -300,7 +300,7 @@
     LDA ResourceNodeTable, Y    ; Get the current resource index   
     ASL
     ASL
-    ADC #TREE_TRUNK_TOP_LEFT
+    ADC #WHEAT_FIELD_TOP_LEFT
     TAY
     RTS
 .endproc

@@ -3,6 +3,7 @@
 .import QueueTileWrite                                 ; queue a tile update for the NMI
 .import SpawnItem                                      ; put an item on a conveyor
 .import FindConveyor                                   ; check the conveyor in front of a deposit
+.import RemoveWorkersAtDeposit
 
 .export deposit_x, deposit_y
 .export InitDeposit, UpdateDeposit                     ; initialise and update deposits
@@ -313,6 +314,10 @@ noConveyor:
     JSR FindDeposit                                   ; find the deposit on this tile
     BCC noDeposit                                     ; no deposit was found
     STX deposit_index                                 ; remember its slot for ResetDeposit
+    
+    LDA deposit_index
+    JSR RemoveWorkersAtDeposit
+
     LDY #EMPTY_TILE                                   ; queue the empty tile
     JSR PositionToAddress                             ; calculate its PPU address
     JSR QueueTileWrite                                ; queue the tile removal

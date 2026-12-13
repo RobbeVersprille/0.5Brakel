@@ -126,9 +126,9 @@ ItemDirBiasX:
 ItemDirBiasY:
     .byte $00, $00, $00, $07          ; added to y before / 8: the same for sliding up
 ItemTiles:
-    .byte LOG_TILE, STONE_TILE, WHEAT_TILE, DUVEL_TILE, PLANK_TILE, SAND_TILE, BREAD_TILE ; sprite tile of ITEM_WOOD .. ITEM_FOOD
+    .byte LOG_TILE, WHEAT_TILE, STONE_TILE,  DUVEL_TILE, PLANK_TILE, SAND_TILE, BREAD_TILE ; sprite tile of ITEM_WOOD .. ITEM_FOOD
 ItemPalettes:
-    .byte SP_PAL_4, SP_PAL_3, SP_PAL_4, CURSOR_PALETTE, SP_PAL_4, SP_PAL_4, SP_PAL_4 ; sprite palette of ITEM_WOOD .. ITEM_FOOD (palettes in chr.asm: 0 cursor / duvel, 2 stone / worker, 3 wheat / bread / sand / planks / logs / coin)
+    .byte SP_PAL_4, SP_PAL_4, SP_PAL_3, CURSOR_PALETTE, SP_PAL_4, SP_PAL_4, SP_PAL_4 ; sprite palette of ITEM_WOOD .. ITEM_FOOD (palettes in chr.asm: 0 cursor / duvel, 2 stone / worker, 3 wheat / bread / sand / planks / logs / coin)
 
 ; The conveyor list: one entry per placed conveyor, entries follow each other without gaps
 CONVEYOR_ENTRY_X = 0                  ; byte 1 of an entry: x position (tile column 0..31)
