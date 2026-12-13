@@ -146,7 +146,7 @@ copyWorker:
     INC workers_size    ; increment amount of workers stored
 
     LDA #HUD_UPDATE_WORKERS
-    JMP SetHudUpdateFlag
+    JSR SetHudUpdateFlag
 
 end:
     CLC

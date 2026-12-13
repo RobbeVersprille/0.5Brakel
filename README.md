@@ -1,6 +1,6 @@
-<p align="center"><img src="./resources/cover.png" width="500" alt="Brakel Factory instruction booklet"></p>
+<p align="center"><img src="./resources/cover.png" width="500" alt="LIFE ON THE LINE instruction booklet"></p>
 
-> **Thank you for choosing BRAKEL FACTORY!**
+> **Thank you for choosing LIFE ON THE LINE!**
 > Please read this booklet carefully before you start your first shift.
 
 **CONTENTS**: 
@@ -192,18 +192,16 @@ Your money earns you a title. *For now, titles are just for glory.*
 
 | Money | Title |
 |---:|---|
-| 0 | **HOBO** |
-| 1 – 500 | **STARTER** |
-| 501 – 10,000 | **COMMONER** |
-| 10,001 – 250,000 | **ENTREPRENEUR** |
-| 250,001 – 1,000,000 | **CEO** |
-| 1,000,001 – 10,000,000 | **LEGEND** |
-| 10,000,001 – 999,999,998 | **BRAKELAAR** |
-| 999,999,999 | **TOM** |
+| 0 – 4 998 | **POOR** |
+| 4 999  –  49 998| **UNEMPLOYED** |
+| 49 999 – 99 998 | **BUSINESS MAN** |
+| 99 999 – 999 998 | **RICH** |
+| 999 999 – 999 999 998| **KING** |
+| 999 999 999 | **CHEATER** |
 
 ---
 
-<p align="center"><b>BRAKEL FACTORY</b><br>by 50% BRAKEL<br>Thibe Provost · Robbe Versprille · Milan Vermeersch · Viktor Kindt</p>
+<p align="center"><b>LIFE ON THE LINE</b><br>by 50% BRAKEL<br>Thibe Provost · Robbe Versprille · Milan Vermeersch · Viktor Kindt</p>
 
 <p align="center"><i>Now get to work!</i></p>
 
