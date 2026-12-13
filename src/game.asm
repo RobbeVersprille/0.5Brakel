@@ -660,6 +660,8 @@ hitDeposit:
     LDX del_y                       ; Load the Y pos of the delete tile
     JSR RemoveDeposit               ; carry clear = removed
     BCS retry                       ; PPU queue full: same tile again next frame
+    LDA #HUD_UPDATE_WORKERS
+    JSR SetHudUpdateFlag            ; Update the workers in the hud
     JMP removed                     ; go to removed
 hitSellingPoint:
     LDA del_x                       ; x position of delete tile
