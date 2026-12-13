@@ -90,12 +90,12 @@
 .import rect2_pos, rect2_dims, IsOverlappingRect
 
 .export DrawAllConveyors
-.import FindFactory, TakeFactoryInput ; factory.asm
-.import FindRefinery, TakeRefineryInput ; refinery.asm
+.import FindFactory, TakeFactoryInput, FactoryAccepts ; factory.asm
+.import FindRefinery, TakeRefineryInput, RefineryAccepts ; refinery.asm
 
 .import FindFactory, TakeFactoryInput ; factory.asm
 .import FindRefinery, TakeRefineryInput ; refinery.asm
-.import FindSellingPoint, SellItem ; the selling point (collection) module
+.import FindSellingPoint, SellItem, SellingPointAccepts ; the selling point (collection) module
 .import current_nametable
 
 ; .export PositionToAddress
@@ -739,6 +739,10 @@ done:
     JSR FindFactory                   ; X = the factory's slot
     BCC none                          ; no factory there
     LDY item_cur                      ; Y = the item
+    LDA item_dir,Y                    ; A = the direction the item moves in
+    JSR SellingPointAccepts           ; X = slot (kept): does the factory take items from this side?
+    BCC waits                         ; no, it comes in at the side or the front: the item waits on the belt
+    LDY item_cur                      ; Y = the item
     LDA item_type,Y                   ; A = its item id
     JSR TakeFactoryInput              ; the factory handles the incoming item
     BCC waits                         ; refused: the item waits on the belt
@@ -758,6 +762,10 @@ none:
     JSR FindRefinery                  ; X = the refinery's slot
     BCC none                          ; no refinery there
     LDY item_cur                      ; Y = the item
+    LDA item_dir,Y                    ; A = the direction the item moves in
+    JSR RefineryAccepts               ; X = slot (kept): does the refinery take items from this side?
+    BCC waits                         ; no, it comes in at the side or the front: the item waits on the belt
+    LDY item_cur                      ; Y = the item
     LDA item_type,Y                   ; A = its item id
     JSR TakeRefineryInput             ; the refinery handles the incoming item
     BCC waits                         ; refused: the item waits on the belt
@@ -776,6 +784,10 @@ none:
     LDX item_ty                       ; ...
     JSR FindSellingPoint              ; X = the selling point's slot
     BCC none                          ; no selling point there
+    LDY item_cur                      ; Y = the item
+    LDA item_dir,Y                    ; A = the direction the item moves in
+    JSR SellingPointAccepts           ; X = slot (kept): does the selling point take items from this side?
+    BCC waits                         ; no, it comes in at the side or the front: the item waits on the belt
     LDY item_cur                      ; Y = the item
     LDA item_type,Y                   ; A = its item id
     JSR SellItem         ; the selling point handles the incoming item (sells it)
