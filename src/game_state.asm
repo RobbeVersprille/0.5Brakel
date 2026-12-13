@@ -137,9 +137,8 @@ initialiseGame:
 
     ; reset scroll
     JSR InitScroll
-    JSR InitResourceNodes       ; Init the resource nodes
-
     JSR ShowHud
+    JSR InitResourceNodes       ; Init the resource nodes
 
     LDA reset_flags
     ORA #START_FINISH
