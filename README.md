@@ -80,6 +80,7 @@ Press **START** and your factory adventure begins.
 <p align="center"><img src="./resources/pause.png" width="420" alt="Pause menu"></p>
 
 Need a break? Choose **CONTINUE** to get back to work, or **QUIT** to leave.
+> ⚠️ **WARNING:** Quiting the game does not save progress
 
 ### Game over
 <p align="center"><img src="./resources/gameover.png" width="420" alt="Game over screen"></p>
