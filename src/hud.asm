@@ -537,28 +537,29 @@ end:
     RTS
 .endproc
 
+;; displays the player status in the hud
 .proc ShowPlayerStatus
-    LDA #>STATUS_POS
-    STA PPU_ADDR
-    LDA #<STATUS_POS
-    STA PPU_ADDR
+    LDA #>STATUS_POS    ; load the high byte of the position address in vram
+    STA PPU_ADDR        ; store it in the ppu data
+    LDA #<STATUS_POS    ; load the low byte of the posistion address in vram
+    STA PPU_ADDR        ; store it in the ppu data
 
-    LDA money_requirement_index
-    ASL
+    LDA money_requirement_index ; load the index that corresponds with the current status
+    ASL                         ; *2 since the table is 2 bytes wide
 
-    TAX
-    LDA PlayerStatusEntries, X
-    STA string_ptr + 1
-    INX
+    TAX                         ; transfer to x to use as index
+    LDA PlayerStatusEntries, X  ; get the high byte of the string address
+    STA string_ptr + 1          ; store it in high byte of string ptr
+    INX                         ; increment byte index in table
 
-    LDA PlayerStatusEntries, X
-    STA string_ptr
-    INX
+    LDA PlayerStatusEntries, X  ; get the low byte of the string address
+    STA string_ptr              ; store it in low byte of string ptr
+    INX                         ; increment byte index in table
 
-    LDA #STATUS_LENGTH
-    STA string_size
+    LDA #STATUS_LENGTH          ; load total length of a status string in A
+    STA string_size             ; store it in string size variable
 
-    JMP DrawText
+    JMP DrawText                ; draw the status to the screen
 .endproc
 
 ;; shows the cost of the currently selected item
