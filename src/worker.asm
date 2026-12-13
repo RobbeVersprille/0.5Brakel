@@ -45,6 +45,7 @@
 
 .import oam_copy, food, ppu_ctrl_copy, HandleGameOver, SetHudUpdateFlag
 .import deposit_x, deposit_y, TakeDepositInput, ResourceNodeTable
+.import ClearOAM
 
 .segment "ZEROPAGE"
 
@@ -233,6 +234,10 @@ loopTail:
     JMP loop
 
 end:
+    LDX #$20
+    LDY #$40
+    JSR ClearOAM
+
     RTS
 .endproc
 
