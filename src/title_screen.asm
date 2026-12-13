@@ -581,54 +581,115 @@ CreditItemTableEnd:
 PreviewFactory:
 TOTAL_CONVEYORS = ConveyorsEnd - Conveyors
 Conveyors:
-.byte 9, 11, 0
-.byte 11, 11, 0
-.byte 12, 11, 0
-.byte 13, 11, 0
-.byte 11, 12, 0
-.byte 12, 12, 0
-.byte 13, 12, 0
-.byte 9, 12, 0
-.byte 9, 13, 0
-.byte 11, 13, 0
-.byte 12, 13, 0
-.byte 13, 13, 0
-.byte 16, 13, 0
-.byte 17, 13, 0
-.byte 18, 13, 0
-.byte 19, 13, 0
-.byte 20, 13, 0
-.byte 9, 17, 0
-.byte 10, 17, 0
-.byte 11, 17, 0
-.byte 13, 17, 0
-.byte 14, 17, 0
-.byte 15, 17, 0
+.byte $06, $05, $00
+.byte $07, $05, $00
+.byte $08, $05, $00
+.byte $0A, $05, $00
+.byte $0B, $05, $00
+.byte $06, $06, $00
+.byte $07, $06, $00
+.byte $08, $06, $00
+.byte $0A, $06, $00
+.byte $0B, $06, $00
+.byte $06, $07, $00
+.byte $07, $07, $00
+.byte $08, $07, $00
+.byte $09, $07, $01
+.byte $09, $08, $01
+.byte $09, $09, $00
+.byte $0A, $09, $00
+.byte $0B, $09, $00
+.byte $0C, $09, $00
+.byte $0D, $09, $00
+.byte $0E, $09, $01
+.byte $16, $02, $01
+.byte $16, $03, $02
+.byte $15, $03, $02
+.byte $14, $03, $02
+.byte $16, $08, $02
+.byte $15, $08, $02
+.byte $13, $08, $02
+.byte $12, $08, $02
+.byte $11, $08, $02
+.byte $10, $08, $01
+.byte $10, $09, $01
+.byte $0F, $07, $01
+.byte $0F, $08, $01
+.byte $0F, $09, $01
+.byte $0E, $0C, $01
+.byte $0E, $0D, $01
+.byte $1B, $0B, $02
+.byte $18, $0B, $02
+.byte $1B, $0C, $02
+.byte $1B, $0D, $02
+.byte $19, $11, $02
+.byte $18, $11, $02
+.byte $16, $11, $02
+.byte $15, $11, $02
+.byte $19, $13, $02
+.byte $18, $13, $02
+.byte $16, $13, $02
+.byte $15, $13, $02
+.byte $07, $0F, $00
+.byte $06, $0F, $00
+.byte $06, $10, $03
+.byte $02, $11, $01
+.byte $02, $12, $01
+.byte $02, $13, $00
+.byte $03, $13, $00
+.byte $04, $13, $03
+.byte $05, $13, $03
+.byte $06, $13, $03
+.byte $07, $13, $02
+.byte $05, $15, $03
+.byte $06, $15, $02
+.byte $07, $15, $02
+.byte $08, $15, $02
 ConveyorsEnd:
 
 TOTAL_REFINERIES = RefineriesEnd - Refineries
 Refineries:
-.byte 10, 11, 0
-.byte 10, 12, 0
-.byte 10, 13, 0
-.byte 12, 17, 0
+.byte $09, $05, $00
+.byte $09, $06, $00
+.byte $14, $08, $02
+.byte $17, $11, $02
+.byte $17, $13, $02
+.byte $05, $14, $03
 RefineriesEnd:
 
 TOTAL_DEPOSITS = DepositsEnd - Deposits
 Deposits:
-.byte 8, 11, 0
-.byte 8, 12, 0
-.byte 8, 13, 0
-.byte 8, 17, 0
+.byte $16, $01, $01
+.byte $05, $05, $00
+.byte $05, $06, $00
+.byte $05, $07, $00
+.byte $0F, $06, $01
+.byte $17, $08, $02
+.byte $1C, $0B, $02
+.byte $1C, $0C, $02
+.byte $1C, $0D, $02
+.byte $1A, $11, $02
+.byte $1A, $13, $02
+.byte $09, $15, $02
+.byte $08, $13, $02
+.byte $02, $10, $01
 DepositsEnd:
 
 TOTAL_SELLING_POINTS = SellingPointsEnd - SellingPoints
 SellingPoints:
-.byte 16, 17, 0
-.byte 21, 13, 0
+.byte $13, $03, $02
+.byte $0C, $05, $00
+.byte $0C, $06, $00
+.byte $0E, $0E, $01
+.byte $08, $0F, $00
+.byte $14, $11, $02
+.byte $14, $13, $02
+.byte $17, $0B, $02
 SellingPointsEnd:
 
 TOTAL_FACTORIES = FactoriesEnd - Factories
 Factories:
-.byte 14, 11, 0
+.byte $0E, $0A, $03
+.byte $19, $0B, $02
+.byte $04, $11, $01
 FactoriesEnd:
