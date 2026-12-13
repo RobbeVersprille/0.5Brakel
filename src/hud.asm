@@ -103,10 +103,13 @@ HudVarsEnd:
 ;; registers used: A, X, Y
 .proc ShowHud
 
-    JSR GetMoneyRequirementIndex
+    LDA #(HUD_UPDATE_FOOD | HUD_UPDATE_WORKERS | HUD_UPDATE_MONEY)
+    JSR SetHudUpdateFlag
+
     JSR FillNametable
     JSR DrawHudItems
     JSR FillAttributeMap
+    
     JSR ShowPlayerStatus
 
 end:
@@ -326,7 +329,7 @@ loop:
     ADC #<HUD_POS_NAMETABLE ; add low byte of nametable pos with nametable offset
     TAX                     ; transfer low byte to X to store
     LDA #>HUD_POS_NAMETABLE ; load high byte of nametable pos
-    ADC #$00                   ; add carry of previous addition
+    ADC #$00                ; add carry of previous addition
 
 storeItemNametablePos:
     STA PPU_ADDR ; store high byte into ppuaddr
@@ -616,17 +619,17 @@ drawTotal:
 
 .endproc
 
-poor_status:            .byte "    poor    "
 unemployed_status:      .byte " unemployed "
-buisness_man_status:    .byte "buisness man"
+poor_status:            .byte "    poor    "
+buisness_man_status:    .byte "business man"
 rich_status:            .byte "    rich    "
 king_status:            .byte "    king    "
 cheater_status:         .byte "   cheater  "
 
 STATUS_LENGTH = 12
 PlayerStatusEntries:
-    .byte >poor_status, <poor_status
     .byte >unemployed_status, <unemployed_status
+    .byte >poor_status, <poor_status
     .byte >buisness_man_status, <buisness_man_status
     .byte >rich_status, <rich_status
     .byte >king_status, <king_status
@@ -666,7 +669,7 @@ SelectableItemTable:
 ItemTableEnd:
 
 ;; data corresponding to cost displaying on the hud, used in ShowCost, Hidecost
-SHOW_COST_POS = $238E                                       ; start position to draw in nametable
+SHOW_COST_POS = $238B                                       ; start position to draw in nametable
 SHOW_COST_LENGTH = SHOW_COST_STR_LENGTH + (COST_BYTES * 2)  ; max amount of bytes the total text can take up (string length + max amount of segments in cost)
 
 ;; variable containing text for showing the cost
