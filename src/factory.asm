@@ -1,24 +1,17 @@
-;---------------------------------------------------------------------
-; SUBROUTINES:
-;   InitFactory         - call once on reset to initialize factory variables
-;
-;   UpdateFactory       - call from main loop
-;
-;   PlaceFactory        - IN:  A = tile x , X = tile y , the same as PlaceConveyor.
-;                       OUT: carry clear = placed, X = the factory's slot
-;                       carry set   = refused, nothing was changed.
-;                       Changes A, X, Y.
-;
-;   RemoveFactory       - IN: A = x (tile column), X = y (tile row), Y = factory index (you can get this from FindFactory)
-;                       OUT: carry clear = removed, carry set = there was no factory there (or the PPU queue was full: nothing changed)
-;
-;   RotateFactory       - IN: none. 
-;                       OUT: none. 
-;                       Changes A.
-;
-;   TakeFactoryInput    - IN: A = item ID, incoming sprites are deleted and added to inventory.
+; PUBLIC FUNCTIONS:
+;   InitFactory - call once on reset to initialize factory variables
+;   UpdateFactory - call from main loop
+;   PlaceFactory - IN:  A = tile x , X = tile y , the same as PlaceConveyor.
+;                  OUT: carry clear = placed, X = the factory's slot
+;                  carry set   = refused, nothing was changed.
+;                  Changes A, X, Y.
+;   RemoveFactory - IN: A = x (tile column), X = y (tile row), Y = factory index (you can get this from FindFactory)
+;                   OUT: carry clear = removed, carry set = there was no factory there (or the PPU queue was full: nothing changed)
+;   RotateFactory - IN: none. 
+;                   OUT: none. 
+;                   Changes A.
+;   TakeFactoryInput - IN: A = item ID, incoming sprites are deleted and added to inventory.
 ;   
-;---------------------------------------------------------------------
 
 .include "constants.asm"
 
@@ -40,9 +33,9 @@
 
 ;lookup table
 FactoryOutDx:
-    .byte $02, $02, $FF, $00        ; x offset per rotation (0, 90, 180, 270)
+    .byte $02, $00, $FF, $02        ; x offset per rotation (0, 90, 180, 270)
 factoryOutDy:
-    .byte $02, $FF, $00, $02        ; y offset per rotation
+    .byte $02, $02, $00, $FF        ; y offset per rotation
 
 
 .segment "ZEROPAGE"          ; Zero page variables
@@ -752,7 +745,11 @@ refused:
 ;; registers used: A, X, Y
 .proc DrawAllFactoriesInRect
     LDX #$00    ; load first factory index
-    
+
+    LDA #$03
+    STA rect2_dims
+    STA rect2_dims + 1
+
 loopFactories:
     LDA factory_state, X
     AND #IS_PLACED
