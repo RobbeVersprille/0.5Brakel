@@ -243,7 +243,8 @@ selling_point_state: .res MAX_SELLING_POINTS
 ;compare with the items in constants to check if it matches a real item that can be sold
     CMP #ITEM_PLANK
     BEQ sellPlanks
-
+    LDX #$00
+    
     CMP #ITEM_SAND
     BEQ sellSand
 
