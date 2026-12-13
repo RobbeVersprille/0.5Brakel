@@ -42,7 +42,7 @@
 .import cost, money
 .import ShowHud, InitHud, SetHudUpdateFlag, UpdateHud
 .import InitText
-.import UpdatePopupScreen, SetupPopupScreen, UpdateTitleScreen, HandleTitleStartPress
+.import UpdatePopupScreen, SetupPopupScreen, UpdateTitleScreen, HandleTitleStartPress, UpdateTitleScreenTick
 .import IsOverlappingRectTest
 .import UpdateScroll
 
@@ -1372,6 +1372,8 @@ handleUpdate:
 updateTitleScreen:
     INC r_seed
     JSR UpdateTitleScreen
+    JSR UpdateTitleScreenTick
+
     JMP lateUpdate
 
     ;; updates that only need to happen during gameplay
@@ -1385,6 +1387,7 @@ SkipHudUpdate:
     ;; all updates that needs to be done at the end
 lateUpdate:
 
+    ;; also needs to update when title screen is showing because color swapping is bound to this =(
     JSR DrawConveyor            ; palette writes, returns PPUCTRL bit 4 in A
     ORA #%10000000              ; PPUCTRL bit 7: keep NMI enabled (OR in your other PPUCTRL bits)
     STA ppu_ctrl_copy
