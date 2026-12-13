@@ -209,8 +209,9 @@ loopRefinery:
 
     STA PPU_DATA    ; store refinery tile in vram
 
-    INY
-    JMP loopRefinery
+    INY                 ; increment refinery index
+    CPY #MAX_REFINERIES ; compare to max amount of refineries
+    BNE loopRefinery    ; if they are not equal, keep looping
 
 end:
     RTS

@@ -350,7 +350,8 @@ loopSellingPoints:
     STA PPU_DATA    ; store this in ppu data
 
     INY                     ; increment selling point index
-    JMP loopSellingPoints   ; loop selling point
+    CPY #MAX_SELLING_POINTS ; compare to max selling points
+    BNE loopSellingPoints   ; if they are not equal, keep looping
 
 end:
     RTS

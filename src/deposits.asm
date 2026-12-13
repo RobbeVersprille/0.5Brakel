@@ -366,8 +366,9 @@ loopDeposit:
 
     STA PPU_DATA    ; store this in ppu data
 
-    INY             ; increment deposit index
-    JMP loopDeposit ; loop deposit
+    INY                 ; increment deposit index
+    CPY #MAX_DEPOSITS   ; compare to max amount of deposits
+    BNE loopDeposit     ; if they are not equal keep looping
 
 end:
     RTS
