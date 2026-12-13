@@ -318,17 +318,17 @@ StaticTiles                           ; Expand StaticTiles macro here for CHR1
 .byte $C3,$7E,$6E,$FA,$DE,$76,$7E,$99,$BD,$7E,$52,$DE,$FA,$4A,$7E,$E7 ; BOTTOM 2
 
 ;;180 degrees
-.byte $81,$7F,$66,$DA,$DA,$66,$7F,$99,$81,$FE,$DB,$7F,$7F,$DB,$FE,$99
-.byte $81,$7F,$66,$DA,$DA,$66,$7F,$99,$81,$FE,$DB,$7F,$7F,$DB,$FE,$99
+.byte $81,$7E,$F6,$DF,$FB,$EE,$7E,$99,$81,$FF,$4B,$7A,$5E,$53,$FF,$99
+.byte $81,$7E,$F6,$DF,$FB,$EE,$7E,$99,$81,$FF,$4B,$7A,$5E,$53,$FF,$99
 .byte $D8,$58,$58,$5F,$5F,$C1,$5D,$51,$D8,$58,$58,$5F,$5F,$C1,$5D,$5D
-.byte $19,$1B,$1A,$9E,$9E,$82,$BB,$B9,$19,$1A,$1B,$9F,$9F,$83,$BA,$A9
+.byte $19,$1A,$1A,$9F,$9F,$82,$BA,$B9,$19,$1B,$1B,$9E,$9E,$83,$BB,$A9
 .byte $51,$41,$DD,$5D,$5D,$40,$7F,$84,$5D,$41,$DD,$45,$55,$40,$7F,$84
-.byte $A9,$BB,$82,$FE,$FE,$02,$FF,$21,$B9,$BA,$83,$FF,$FF,$03,$FE,$21
+.byte $B9,$BA,$82,$FF,$FF,$02,$FE,$21,$A9,$BB,$83,$FE,$FE,$03,$FF,$21
 
 ;;270 degrees
-.byte $C3,$7E,$66,$5B,$5B,$66,$7E,$99,$BD,$7E,$5A,$7F,$7F,$5A,$7E,$E7
-.byte $C3,$7E,$18,$FB,$FB,$03,$00,$1F,$BD,$7E,$18,$FB,$FA,$03,$00,$1F
-.byte $C3,$7E,$1A,$DA,$5A,$DB,$1A,$FA,$BD,$7E,$1A,$DA,$DA,$DB,$1A,$FA
-.byte $C3,$7E,$66,$5B,$5B,$66,$7E,$99,$BD,$7E,$5A,$7F,$7F,$5A,$7E,$E7
+.byte $99,$7E,$76,$5F,$7B,$6E,$7E,$BD,$E7,$7E,$4A,$7B,$5F,$52,$7E,$C3
+.byte $99,$7E,$18,$FB,$FB,$03,$00,$1F,$E7,$7E,$18,$FB,$FA,$03,$00,$1F
+.byte $99,$7E,$1A,$DA,$DA,$DB,$1A,$FA,$E7,$7E,$1A,$DA,$5A,$DB,$1A,$FA
+.byte $99,$7E,$76,$5F,$7B,$6E,$7E,$BD,$E7,$7E,$4A,$7B,$5F,$52,$7E,$C3
 .byte $1F,$18,$1A,$FA,$FB,$00,$FF,$84,$1F,$18,$1B,$FB,$FB,$00,$FF,$84
 .byte $FA,$02,$3B,$3A,$BA,$02,$FE,$21,$FA,$02,$BB,$A2,$AA,$02,$FE,$21
