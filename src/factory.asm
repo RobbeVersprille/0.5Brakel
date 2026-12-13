@@ -25,7 +25,7 @@
 .import FindConveyor
 .import FindDeposit
 
-.export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory
+.export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory, FactoryAccepts
 .export factory_state       ;
 .export FactoryDraw, DrawAllFactoriesInRect
 .exportzp factory_dir
@@ -900,5 +900,19 @@ end:
         STX PPU_ADDR
         STA PPU_ADDR
         STY PPU_DATA
+        RTS
+.endproc
+
+.proc FactoryAccepts
+    STA factory_dir             
+    LDA factory_state, X
+    AND #BUILDING_DIRECTION_MASK      ; bits 0-1 = the direction of the factory
+    CMP factory_dir             ; the same direction as the item moves in?
+    BEQ accepted
+    CLC                               ; no: side or front
+    RTS
+
+    accepted:
+        SEC                               ; yes: it comes in at the back
         RTS
 .endproc
