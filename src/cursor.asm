@@ -324,7 +324,7 @@ endMoveInWorld:
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsWorker:          ; Set Sprite as worker
-            LDA #WORKER_TILE
+            LDA #HAND_CURSOR
             STA oam_copy, X
             JMP endBuildModes
         SetSpriteAsDeleting:            ; Set Sprite as area select

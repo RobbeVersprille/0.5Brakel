@@ -126,9 +126,9 @@ ItemDirBiasX:
 ItemDirBiasY:
     .byte $00, $00, $00, $07          ; added to y before / 8: the same for sliding up
 ItemTiles:
-    .byte LOG_TILE, STONE_TILE, WHEAT_TILE, DUVEL_TILE, PLANK_TILE, SAND_TILE, BREAD_TILE ; sprite tile of ITEM_WOOD .. ITEM_FOOD
+    .byte LOG_TILE, WHEAT_TILE, STONE_TILE,  DUVEL_TILE, PLANK_TILE, SAND_TILE, BREAD_TILE ; sprite tile of ITEM_WOOD .. ITEM_FOOD
 ItemPalettes:
-    .byte SP_PAL_4, SP_PAL_3, SP_PAL_4, CURSOR_PALETTE, SP_PAL_4, SP_PAL_4, SP_PAL_4 ; sprite palette of ITEM_WOOD .. ITEM_FOOD (palettes in chr.asm: 0 cursor / duvel, 2 stone / worker, 3 wheat / bread / sand / planks / logs / coin)
+    .byte SP_PAL_4, SP_PAL_4, SP_PAL_3, CURSOR_PALETTE, SP_PAL_4, SP_PAL_4, SP_PAL_4 ; sprite palette of ITEM_WOOD .. ITEM_FOOD (palettes in chr.asm: 0 cursor / duvel, 2 stone / worker, 3 wheat / bread / sand / planks / logs / coin)
 
 ; The conveyor list: one entry per placed conveyor, entries follow each other without gaps
 CONVEYOR_ENTRY_X = 0                  ; byte 1 of an entry: x position (tile column 0..31)
@@ -156,7 +156,7 @@ ITEM_OAM_BYTES = ITEM_OAM_SLOTS * OAM_SLOT_SIZE          ; the same in bytes
 
 ; Set to 1 to spawn an item on the first conveyor in the list every CONVEYOR_DEBUG_STEPS steps, to see
 ; the items without any deposit points (cycles through all item types). Leave it 0 in the real game.
-CONVEYOR_DEBUG_SPAWN = 1
+CONVEYOR_DEBUG_SPAWN = 0
 CONVEYOR_DEBUG_STEPS = 16
 
 .segment "ZEROPAGE"                   ; variables private to this file

@@ -90,6 +90,7 @@
 
 .import r_seed
 .import PlaceResourceNodes, FindResourceNode
+.import selected_resource_index
 
 .export nmi_flag
  
@@ -463,6 +464,13 @@ attributeLoop:
     STA flags                       ; Store the new flag
     JSR ResetCursorPos              ; Reset the cursor to the grid
     
+    LDA selected_building_mode      ; Load the selected build mode
+    CMP #WORKER_STATE               ; Check if its current "item" is worker
+    BNE endHandleHud                ; no skip the reset of selected resource
+
+    LDA #$FF
+    STA selected_resource_index     ; reset selected resource
+
     JMP endHandleHud                ; Skip To end
 
     AddDebugAmount:                 ; Add the debug amount of coins to money 
@@ -1204,15 +1212,30 @@ done:
     LDA #A_BUTTON
     JSR CheckButtonPressed
     BCC end
-    ; only assign to deposit
-    ; when check if ontop of deposit => yes show linked area
-    ; No area => unable to link to deposit
-    ; 
 
-    ;; Memory table
-    ; Byte 0 deposit index
-    ; Byte 1 tile index (current position)
-    ; Byte 2 resource index (destination position)
+    LDA selected_resource_index
+    CMP #$FF                    ; Check for invalid index
+    BNE assignDepo              ; Not invalid index assign a depo
+
+    LDA cursor_x
+    LDX cursor_y
+    JSR FindResourceNode
+    BCC failed                   ; no resource at this location
+
+    STX selected_resource_index 
+    LDA #SFX_BUTTON_PRESSED
+    JMP play_sfx                 ; Returns to main for us
+    
+    assignDepo:
+
+    LDA cursor_x
+    LDX cursor_y
+    JSR FindDeposit
+    BCC failed                   ; no deposit on this location 
+
+    STX current_worker_deposit
+    LDA selected_resource_index
+    STA current_worker_resource
 
     LDA cursor_x
     JSR TileXToPixelX
@@ -1221,16 +1244,16 @@ done:
     LDA cursor_y
     JSR TileXToPixelX
     STA current_worker_y
-
-    ;; TODO: replace with correct resource/deposit index
-    LDA #$00
-    STA current_worker_deposit
-    STA current_worker_resource
-
     JSR AddWorkerAtDeposit
+    BCS failed                      ; Max workers reached
 
+    LDA #SFX_BUTTON_PRESSED
+    JMP play_sfx
     end:
         RTS                         ; Return
+    failed:
+        LDA #SFX_FAILED_INPUT
+        JMP play_sfx
 .endproc
 
 .proc HandleCostDisplay             ; Determens wheter the cost should be displayed or not    
