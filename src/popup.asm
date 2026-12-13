@@ -150,10 +150,11 @@ end:
 .endproc
 
 ;; clears all sprites except for the cursor sprites
-;; regisers used: A, X
+;; regisers used: A, X, Y
 .proc ClearSprites
-    LDX #$20        ; load first oam byte after all the cursor sprites in X
-    JMP ClearOAM    ; clear all sprites in oam starting from X
+    LDX #$20            ; load first oam byte after all the cursor sprites in X
+    LDY #($ff - $20)
+    JMP ClearOAM        ; clear all sprites in oam starting from X
 .endproc
 
 ;; sets up the pause popup screen
