@@ -33,9 +33,9 @@
 
 ;lookup table
 FactoryOutDx:
-    .byte $02, $02, $FF, $00        ; x offset per rotation (0, 90, 180, 270)
+    .byte $02, $00, $FF, $02        ; x offset per rotation (0, 90, 180, 270)
 factoryOutDy:
-    .byte $02, $FF, $00, $02        ; y offset per rotation
+    .byte $02, $02, $00, $FF        ; y offset per rotation
 
 
 .segment "ZEROPAGE"          ; Zero page variables
