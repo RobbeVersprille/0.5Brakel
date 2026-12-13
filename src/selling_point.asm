@@ -42,7 +42,7 @@
 
 .import food
 
-.export InitSellingPoint, FindSellingPoint, PlaceSellingPoint, RotateSellingPoint, RemoveSellingPoint
+.export InitSellingPoint, FindSellingPoint, PlaceSellingPoint, RotateSellingPoint, RemoveSellingPoint, DrawAllSellingPoints
 .export SellItem
 .exportzp selling_point_dir
 
@@ -61,6 +61,7 @@ selling_point_find_y: .res 1
 selling_point_x: .res MAX_SELLING_POINTS
 selling_point_y: .res MAX_SELLING_POINTS
 selling_point_state: .res MAX_SELLING_POINTS
+    DIRECTION_MASK = %00000011
     IS_PLACED = %10000000
 .segment "CODE"
 
@@ -320,4 +321,39 @@ selling_point_state: .res MAX_SELLING_POINTS
         
         SEC                             ; set carry: success
         RTS     ; return
+.endproc
+
+;; draws all selling points
+;; registers used: A, X, Y
+.proc DrawAllSellingPoints
+    LDY #$00    ; load 0 in Y to use as index
+
+loopSellingPoints:
+    LDA selling_point_state, Y  ; load selling point state at index Y in A
+    AND #IS_PLACED              ; check if is placed flag is set
+    BEQ end                     ; if not, all selling points have been checked so go to end
+
+    LDA selling_point_x, Y      ; load x position in A
+    STA selling_point_tile_x    ; store in selling point tile x variable
+    LDA selling_point_y, Y      ; load y position in A
+    STA selling_point_tile_y    ; store in selling point tile y variable
+    JSR PositionToAddress       ; get the position of the tile in vram
+
+    STX PPU_ADDR    ; store high byte of address
+    STA PPU_ADDR    ; store low byte of address
+
+    LDA selling_point_state, Y      ; load selling point state in A
+    AND #DIRECTION_MASK
+    CLC                             ; clear carry
+    ADC #SELLING_POINT_TILE_RIGHT   ; add the default rotation tile to get actual rotation
+
+    STA PPU_DATA    ; store this in ppu data
+
+    INY                     ; increment selling point index
+    CPY #MAX_SELLING_POINTS ; compare to max selling points
+    BNE loopSellingPoints   ; if they are not equal, keep looping
+
+end:
+    RTS
+
 .endproc

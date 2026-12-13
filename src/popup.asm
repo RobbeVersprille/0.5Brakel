@@ -31,7 +31,7 @@
 .import string_table_size, nametable_offset
 .import rect1_pos, rect1_dims
 .import DrawTextTable, ClearOAM
-.import DrawAllConveyorsInRect, DrawAllRefineriesInRect, DrawAllFactoriesInRect
+.import DrawAllConveyors, DrawAllRefineries, DrawAllFactoriesInRect, DrawAllDeposits, DrawAllSellingPoints, PlaceResourceNodes
 
 POPUP_COLOR_PALETTE = %10101010
 
@@ -247,9 +247,13 @@ drawColumn:
     STA rect1_dims + 1
 
     ;; draw all buildings that got overwritten by the popup screen
-    JSR DrawAllConveyorsInRect
-    JSR DrawAllRefineriesInRect
     JSR DrawAllFactoriesInRect
+    JSR DrawAllConveyors
+    JSR DrawAllRefineries
+    JSR DrawAllDeposits
+    JSR DrawAllSellingPoints
+
+    JSR PlaceResourceNodes
 
 end:
     RTS

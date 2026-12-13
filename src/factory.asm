@@ -725,26 +725,30 @@ refused:
 .proc DrawAllFactoriesInRect
     LDX #$00    ; load first factory index
 
+    LDA #$03
+    STA rect2_dims
+    STA rect2_dims + 1
+
 loopFactories:
     LDA factory_state, X
     AND #IS_PLACED
-    BEQ skipFactory
+    BEQ end
     
     LDA factory_x, X    ; load x pos of factory in A
     STA rect2_pos       ; store in x postition of second rect
     LDA factory_y, X    ; load y pos of factory in A
     STA rect2_pos + 1   ; store in y position of second rect
 
-    LDA factory_width, X    ; load width of factory in A
-    STA rect2_dims          ; store in x dimension of second rect
-    LDA factory_height, X   ; load height of factory in A
-    STA rect2_dims + 1      ; store in y dimension of second rect
-
     JSR IsOverlappingRect   ; check if the factory is overlapping the rectangle
     BCC skipFactory         ; if carry clear, its not overlapping so skip this factory
 
     TXA ; transfer X to A
     PHA ; push current factory index
+
+    ;; setup factory direction for force draw
+    LDA factory_state, X
+    AND #ROTATION_MASK
+    STA factory_dir
 
     JSR ForceDrawFactory    ; draw this factory
     
@@ -756,6 +760,7 @@ skipFactory:
     CPX #MAX_FACTORIES  ; compare to total amount of factories
     BNE loopFactories   ; keep looping if they are not equal
 
+end:
     RTS
 .endproc
 
