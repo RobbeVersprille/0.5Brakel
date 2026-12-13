@@ -53,7 +53,7 @@ selling_point_index: .res 1
 selling_point_tile_x: .res 1
 selling_point_tile_y: .res 1
 selling_point_dir: .res 1
-
+selling_point_temp_dir: .res 1
 selling_point_find_x: .res 1
 selling_point_find_y: .res 1
 
@@ -361,10 +361,10 @@ end:
 .endproc
 
 .proc SellingPointAccepts
-    STA selling_point_dir             
+    STA selling_point_temp_dir             
     LDA selling_point_state, X
     AND #BUILDING_DIRECTION_MASK      ; bits 0-1 = the direction of the selling point
-    CMP selling_point_dir             ; the same direction as the item moves in?
+    CMP selling_point_temp_dir             ; the same direction as the item moves in?
     BEQ accepted
     CLC                               ; no: side or front
     RTS
