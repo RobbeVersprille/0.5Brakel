@@ -51,6 +51,19 @@
     .endscope
 .endmacro
 
+.macro CopyBinaryNumber number_addr, size
+.scope
+    LDX #$00
+@loop:
+    LDA number, X
+    STA number_addr, X
+
+    INX
+    CPX #size
+    BNE @loop
+.endscope
+.endmacro
+
 ;; toggles a flag in a variable
 ;; @param to_toggle: bitmask of flag to toggle
 ;; @param flags: variable with flags
