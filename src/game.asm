@@ -1269,6 +1269,11 @@ failed:
     STA current_worker_y
     JSR AddWorkerAtDeposit
     BCS failed                      ; Max workers reached
+    JSR SubCostFromMoney            ; Subtract the cost from money
+
+    LDA #HUD_UPDATE_MONEY
+    JSR SetHudUpdateFlag
+
 
     LDA #SFX_BUTTON_PRESSED
     JSR play_sfx
