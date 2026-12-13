@@ -43,6 +43,7 @@
 .export workers_size, current_worker_x, current_worker_y, current_worker_deposit, current_worker_resource
 .export InitWorkers, AddWorkerAtDeposit, RemoveWorkersAtDeposit, UpdateWorkers
 
+.import math_register
 .import oam_copy, food, ppu_ctrl_copy, HandleGameOver, SetHudUpdateFlag
 .import deposit_x, deposit_y, TakeDepositInput, ResourceNodeTable
 .import ClearOAM
@@ -258,7 +259,7 @@ end:
     ;; check if the workers need to consume food this frame
     LDA worker_tick     ; load worker tick in A
     AND #CONSUME_FOOD   ; check if consume food flag is enabled
-    BEQ checkUpdate     ; if not, go to update
+    BEQ setupUpdate     ; if not, go to update
 
     JSR ConsumeFood ; consume food
 
@@ -273,15 +274,6 @@ end:
     ;; since timer got reset to 0, skip ticking the timer and updating the workers
     JMP FillOAM
 
-    ;; check if the workers need to update this frame
-checkUpdate:
-    LDA worker_tick     ; load the worker tick in A
-    AND #UPDATE_WORKERS ; keep only the update worker bits
-    CMP #UPDATE_WORKERS ; check if all bits in the mask are set
-    BEQ setupUpdate     ; if so, setup an update
-
-    JMP nextTick        ; else, just tick the timer without updating the workers
-
 setupUpdate:
     LDX #$00    ; load worker index to use as index
 
@@ -289,8 +281,18 @@ updateWorker:
     CPX workers_size    ; check if worker index is still a valid index
     BEQ nextTick        ; if not, stop updating the workers and tick the counter
 
+    ;; check if the worker should update
+    TXA                     ; transfer worker index to A
+    AND #UPDATE_WORKERS     ; only keep the worker update bits
+    STA math_register       ; store it in the math register for doing things with A
+    LDA worker_tick         ; load the current worker tick in A
+    AND #UPDATE_WORKERS     ; only keep the worker update bits
+    CMP math_register       ; compare to the worker index (with only the worker update bits)
+    BNE skipWorker          ; if its not equal, skip this worker
+
     JSR UpdateSingleWorker
 
+skipWorker:
     INX                 ; increment the worker index
     JMP updateWorker    ; update loop update workers, valid index gets checked at the beginning of the loop
 

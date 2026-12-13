@@ -40,7 +40,7 @@
 .include "constants.asm"
 
 .import SetHudUpdateFlag
-.import add_register
+.import math_register
 
 .export money, cost, money_requirement_index
 .export InitMoney, AddMoney, SubMoney, SubCostFromMoney, GetMoneyRequirementIndex
@@ -202,10 +202,10 @@ processByte:
 nextEntry:
     
     ;; get next table entry by adding the bytes that were not checked
-    STX add_register    ; store amount of bytes that were left for money index in the add register
+    STX math_register    ; store amount of bytes that were left for money index in the add register
     TYA                 ; transfer byte index to A for adding
     SEC                 ; set the carry because we always want to add at least 1 + amount to skip
-    ADC add_register    ; add the amount of bytes we skipped
+    ADC math_register    ; add the amount of bytes we skipped
     TAY                 ; transfer new byte index into A again
 
     LDX #(MONEY_BYTES - 1)  ; load last byte index for money variable
