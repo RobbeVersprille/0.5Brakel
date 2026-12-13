@@ -10,6 +10,7 @@
 .export FindDeposit                                    ; search and retrieve
 .export RemoveDeposit, TakeDepositInput                ; removal and worker input
 .export deposit_dir                                  ; current placement direction
+.export DrawAllDeposits
 
 DIRECTION_MASK = %00000011                             ; two bits store one of four directions
 IS_PLACED = %10000000                                  ; bit 7 means this deposit slot is in use
@@ -337,4 +338,37 @@ noDeposit:
     STA deposit_x, Y                                  ; clear x coordinate
     STA deposit_y, Y                                  ; clear y coordinate
     RTS                                               ; return to caller
+.endproc
+
+;; draws all deposits
+;; registers used: A, X, Y
+.proc DrawAllDeposits
+    LDY #$00    ; store 0 in Y to use as index
+
+loopDeposit:
+    LDA deposit_state, Y    ; load deposit state at index Y in A
+    AND #IS_PLACED          ; check if is placed flag is set
+    BEQ end                 ; if not, all refineries have been checked so go to end
+
+    LDA deposit_x, Y        ; load x position in A
+    STA deposit_tile_x      ; store in deposit tile x variable
+    LDA deposit_y, Y        ; load y position in A
+    STA deposit_tile_y      ; store in deposit tile y variable
+    JSR PositionToAddress   ; get the position of the tile in vram
+
+    STX PPU_ADDR    ; store high byte of address
+    STA PPU_ADDR    ; store low byte of address
+
+    LDA deposit_state, Y        ; load deposit state in A
+    AND #DIRECTION_MASK         ; only keep direction bits
+    CLC                         ; clear carry
+    ADC #DEPOSIT_TILE_RIGHT     ; add the default rotation tile to actual rotation
+
+    STA PPU_DATA    ; store this in ppu data
+
+    INY             ; increment deposit index
+    JMP loopDeposit ; loop deposit
+
+end:
+    RTS
 .endproc
