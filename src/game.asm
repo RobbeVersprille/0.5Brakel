@@ -712,8 +712,6 @@ newMaxY:
     RTS                             ; return
 .endproc
 
-
-
 .proc AdvanceDeleteTile             ; uses the bounds that LoadDeleteBounds put in temp
     INC del_x                       ; Increment the tile to delete x pos
     LDA temp+1                      ; max x
@@ -1125,6 +1123,9 @@ done:
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
 
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
+
 done:
     RTS                             ; return to caller
 .endproc
@@ -1144,6 +1145,9 @@ done:
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
 
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
+
 done:
     RTS                            ; return to Main
 .endproc
@@ -1162,6 +1166,9 @@ done:
 
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
+
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
 
     done:
         RTS                         ; return to Main
@@ -1186,6 +1193,9 @@ done:
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
 
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
+
     done:
         RTS                         ; Return
 .endproc
@@ -1203,6 +1213,9 @@ done:
 
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
+
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
     
     done:
         RTS                         ; Return
@@ -1250,7 +1263,7 @@ done:
     BCS failed                      ; Max workers reached
 
     LDA #SFX_BUTTON_PRESSED
-    JMP play_sfx
+    JSR play_sfx
     end:
         RTS                         ; Return
     failed:
