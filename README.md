@@ -101,7 +101,7 @@ Workers have to eat. **When there is no food left, it's GAME OVER.**
 | **C** | Money | 999,999,999 |
 | **D** | Cost of the selected item | |
 | **1** | Deposit Point | |
-| **2** | Belt | |
+| **2** | Conveyor | |
 | **3** | Refinery | |
 | **4** | Factory | |
 | **5** | Sell Point | |
@@ -117,8 +117,8 @@ Workers have to eat. **When there is no food left, it's GAME OVER.**
 
 | Icon | Name | What it does |
 |:---:|---|---|
-| ![](./resources/icon-deposit.png) | **DEPOSIT POINT** | Workers drop their resources here. It places them on the connected belt. |
-| ![](./resources/icon-belt.png) | **BELT** | Moves items from one place to another. |
+| ![](./resources/icon-deposit.png) | **DEPOSIT POINT** | Workers drop their resources here. It places them on the connected conveyor. |
+| ![](./resources/icon-belt.png) | **CONVEYOR** | Moves items from one place to another. |
 | ![](./resources/icon-refinery.png) | **REFINERY** | Refines raw goods. |
 | ![](./resources/icon-factory.png) | **FACTORY** | Makes complex goods. |
 | ![](./resources/icon-sell.png) | **SELL POINT** | Collects and sells goods, raising your food and money. |
