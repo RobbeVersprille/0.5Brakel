@@ -348,7 +348,7 @@ noDeposit:
 loopDeposit:
     LDA deposit_state, Y    ; load deposit state at index Y in A
     AND #IS_PLACED          ; check if is placed flag is set
-    BEQ end                 ; if not, all refineries have been checked so go to end
+    BEQ end                 ; if not, all deposits have been checked so go to end
 
     LDA deposit_x, Y        ; load x position in A
     STA deposit_tile_x      ; store in deposit tile x variable
