@@ -6,7 +6,7 @@
 
 .import FindConveyor
 
-.export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery, RemoveRefinery, TakeRefineryInput, DrawAllRefineries, UpdateRefinery
+.export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery, RemoveRefinery, TakeRefineryInput, DrawAllRefineries, UpdateRefinery, RefineryAccepts
 .exportzp refinery_dir
 
 ;lookup tables for the x and y step per direction (right, down, left, up)
@@ -456,4 +456,18 @@ next:
     STA refinery_x, Y
     STA refinery_y, Y       
     RTS
+.endproc
+
+.proc RefineryAccepts
+    STA refinery_dir             
+    LDA refinery_state, X
+    AND #BUILDING_DIRECTION_MASK      ; bits 0-1 = the direction of the factory
+    CMP refinery_dir             ; the same direction as the item moves in?
+    BEQ accepted
+    CLC                               ; no: side or front
+    RTS
+
+    accepted:
+        SEC                               ; yes: it comes in at the back
+        RTS
 .endproc
