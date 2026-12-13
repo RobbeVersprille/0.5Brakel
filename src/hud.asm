@@ -669,7 +669,7 @@ SelectableItemTable:
 ItemTableEnd:
 
 ;; data corresponding to cost displaying on the hud, used in ShowCost, Hidecost
-SHOW_COST_POS = $238B                                       ; start position to draw in nametable
+SHOW_COST_POS = $2370                                       ; start position to draw in nametable
 SHOW_COST_LENGTH = SHOW_COST_STR_LENGTH + (COST_BYTES * 2)  ; max amount of bytes the total text can take up (string length + max amount of segments in cost)
 
 ;; variable containing text for showing the cost
