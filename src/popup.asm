@@ -31,7 +31,7 @@
 .import string_table_size, nametable_offset
 .import rect1_pos, rect1_dims
 .import DrawTextTable, ClearOAM
-.import DrawAllConveyorsInRect, DrawAllRefineries, DrawAllFactoriesInRect, DrawAllDeposits, DrawAllSellingPoints
+.import DrawAllConveyorsInRect, DrawAllRefineries, DrawAllFactoriesInRect, DrawAllDeposits, DrawAllSellingPoints, PlaceResourceNodes
 
 POPUP_COLOR_PALETTE = %10101010
 
@@ -252,6 +252,8 @@ drawColumn:
     JSR DrawAllRefineries
     JSR DrawAllDeposits
     JSR DrawAllSellingPoints
+
+    JSR PlaceResourceNodes
 
 end:
     RTS
