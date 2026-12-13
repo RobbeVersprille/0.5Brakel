@@ -96,6 +96,7 @@
 .import FindFactory, TakeFactoryInput ; factory.asm
 .import FindRefinery, TakeRefineryInput ; refinery.asm
 .import FindSellingPoint, SellItem, SellingPointAccepts ; the selling point (collection) module
+.import current_nametable
 
 ; .export PositionToAddress
 .export PlaceConveyor                 ; make visible to other files
@@ -259,7 +260,7 @@ notFound:
     LSR A                             ; / 4
     LSR A                             ; / 8: which block of 8 rows
     CLC                               ; clear carry before adding
-    ADC #>NAMETABLE_0                 ; + $20, the high byte of nametable 0
+    ADC current_nametable             ; + $20, the high byte of nametable 0
     TAX                               ; X = high byte
 
     LDA conveyor_y                    ; row

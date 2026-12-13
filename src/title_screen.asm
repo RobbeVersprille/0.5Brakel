@@ -32,11 +32,21 @@
 .include "constants.asm"
 .include "macros.asm"
 
-.importzp string_table_ptr
-.import string_table_size, nametable_offset, scroll_y
-.import DrawTextTable
+.importzp string_table_ptr, string_ptr
+.import string_table_size, string_size, nametable_offset, scroll_y
+.import DrawTextTable, DrawText, UpdateScroll, FlushPpuQueue
+
+.importzp refinery_dir, factory_dir, selling_point_dir
+
+.import conveyor_dir, PlaceConveyor
+.import PlaceRefinery
+.import deposit_dir, PlaceDeposit
+.import PlaceSellingPoint
+.import PlaceFactory
+.import current_nametable
 
 .export SetupTitleScreen, ShowTitleScreen, UpdateTitleScreen, InitTitleScreen, HandleTitleStartPress
+.export UpdateTitleScreenTick
 
 ;; ========================================================
 ;;  CONSTANTS
@@ -61,8 +71,8 @@ TITLE_ATTRIBUTE_OFFSET  = (TITLE_ATTR_POS_Y * SCREEN_ATTR_WIDTH) + TITLE_ATTR_PO
 TITLE_ATTRIBUTE_POS     = ATTRIBUTE_0 + TITLE_ATTRIBUTE_OFFSET
 
 ;; ------------------- LOGO CONSTANST ---------------------
-LOGO_WIDTH = 9
-LOGO_HEIGHT = 3
+LOGO_WIDTH = 5
+LOGO_HEIGHT = 4
 
 ;; logo position in tilemap
 LOGO_POS_X = TITLE_POS_X + (TITLE_SCREEN_WIDTH - LOGO_WIDTH) / 2
@@ -88,11 +98,11 @@ CREDITS_HEIGHT  = 8
 
 ;; position of credits in tilemap
 CREDITS_POS_X = TITLE_POS_X + 9
-CREDITS_POS_Y = TITLE_POS_Y + 5
+CREDITS_POS_Y = TITLE_POS_Y + 6
 
 ;; position of credits in attribute map
-CREDITS_ATTR_POS_X = (TITLE_POS_X + CREDITS_POS_X) / ATTR_DIM
-CREDITS_ATTR_POS_Y = (TITLE_POS_Y + CREDITS_POS_Y) / ATTR_DIM
+CREDITS_ATTR_POS_X = (CREDITS_POS_X) / ATTR_DIM
+CREDITS_ATTR_POS_Y = (CREDITS_POS_Y) / ATTR_DIM
 
 ;; absolute position in nametable
 CREDITS_NAMETABLE_OFFSET    = (CREDITS_POS_Y * SCREEN_WIDTH) + CREDITS_POS_X
@@ -107,11 +117,20 @@ CREDITS_ATTR_HEIGHT = CREDITS_HEIGHT / ATTR_DIM
 CREDITS_ATTRIBUTE_OFFSET = (CREDITS_ATTR_POS_Y * SCREEN_ATTR_WIDTH) + CREDITS_ATTR_POS_X
 CREDITS_ATTRIBUTE_POS    = ATTRIBUTE_0 + CREDITS_ATTRIBUTE_OFFSET
 
+PALETTE_TO_SWAP = 2
+
+START_TEXT_X = CREDITS_POS_X
+START_TEXT_Y = CREDITS_POS_Y + 7
+
+START_TEXT_NAMETABLE_OFFSET = (START_TEXT_Y * SCREEN_WIDTH) + START_TEXT_X
+START_TEXT_NAMETABLE_POS    = NAMETABLE_0 + START_TEXT_NAMETABLE_OFFSET
+
 ;; ========================================================
 ;;  CODE
 ;; ========================================================
 
 .segment "ZEROPAGE"
+place_subroutine: .res 2
 
 .segment "BSS"
 write_address:  .res 2
@@ -121,10 +140,16 @@ state:          .res 1
     WAIT_IN_SCROLL  = $02
     SKIP_SCROLL     = $03
     END_SCROLL      = $04
+    DONE            = $05
+    START_PRESSED   = $05
 
 wait_time:      .res 1
     INITIAL_WAIT = 128
     SCROLL_WAIT = 1
+
+title_screen_tick:  .res 1
+    COLOR_SWAP_TICK = %00100000 ; every 64 frames the color gets swapped
+    SWAP_FLAG       = %10000000 ; flag what direction to swap
 
 .segment "CODE"
 
@@ -136,6 +161,7 @@ wait_time:      .res 1
     STA write_address + 1
     STA state
     STA wait_time
+    STA title_screen_tick
 
     RTS
 
@@ -181,6 +207,15 @@ setupPalettes:
 ;; draw title screen to the screen => HAS TO BE DONE IN VBLANK
 ;; registers used: A, X, Y
 .proc ShowTitleScreen
+
+    LDA #>NAMETABLE_2
+    STA current_nametable
+
+    JSR DrawPreviewFactory
+
+    LDA #>NAMETABLE_0
+    STA current_nametable
+
     JSR LoadNametable
     JMP LoadAttributeTable
 .endproc
@@ -193,7 +228,7 @@ setupPalettes:
 
     ;; check if no update needs to happen
 checkEndScroll:
-    CMP #END_SCROLL ; compare to END_SCROLL state
+    CMP #END_SCROLL ; compare to END_SCROLL state which is the first state where no scrolling needs to happen
     BEQ end         ; if state is the same, jump to the end
 
     ;; check we need to wait to start scrolling
@@ -257,6 +292,86 @@ end:
     RTS
 .endproc
 
+;; updates the title screen tick
+.proc UpdateTitleScreenTick
+    LDA state
+    CMP #END_SCROLL
+    BNE doTick
+
+    JSR OnScrollEnd
+
+doTick:
+    INC title_screen_tick
+    LDA title_screen_tick
+    AND #COLOR_SWAP_TICK
+    BEQ end
+
+    LDA title_screen_tick
+    EOR #COLOR_SWAP_TICK
+    STA title_screen_tick
+
+    LDA #PALETTE_TO_SWAP            ; load index of color palette to swap
+    ASL                             ; *2
+    ASL                             ; *4 to get first byte of color palette
+    TAX                             ; transfer to A to use as index
+
+    LDA #>PALETTE_ADDR  ; load high byte of palette address in A
+    STA PPU_ADDR        ; store it in ppu address
+    TXA                 ; transfer byte index to a
+    STA PPU_ADDR        ; store in ppu address
+
+    LDA title_screen_tick
+    EOR #SWAP_FLAG
+    STA title_screen_tick
+    AND #SWAP_FLAG
+    BEQ swapOdd
+
+swapEven:
+    LDY TitleScreenPalettes, X
+    STY PPU_DATA
+    LDY TitleScreenPalettes + 1, X
+    STY PPU_DATA
+    LDY TitleScreenPalettes + 2, X
+    STY PPU_DATA
+    LDY TitleScreenPalettes + 3, X
+    STY PPU_DATA
+
+    JMP end
+
+swapOdd:
+    LDY TitleScreenPalettes + 3, X  ; load first color of the color palette in Y
+    STY PPU_DATA
+    LDY TitleScreenPalettes + 1, X
+    STY PPU_DATA
+    LDY TitleScreenPalettes + 2, X
+    STY PPU_DATA
+    LDY TitleScreenPalettes, X
+    STY PPU_DATA
+
+end:
+    RTS
+.endproc
+
+.proc OnScrollEnd
+    LDA #DONE
+    STA state
+    
+    LDA #<start_text
+    STA string_ptr
+    LDA #>start_text
+    STA string_ptr + 1
+
+    LDA #START_TEXT_SIZE
+    STA string_size
+
+    LDA #>START_TEXT_NAMETABLE_POS
+    STA PPU_ADDR
+    LDA #<START_TEXT_NAMETABLE_POS
+    STA PPU_ADDR
+
+    JMP DrawText
+.endproc
+
 ;; handles a start press in the title screen
 ;; return C: carry is set when
 ;; registers used: A
@@ -275,6 +390,7 @@ end:
 ;; load the title screen tiles in the nametable
 ;; registers used: A, X, Y
 .proc LoadNametable
+
     ;; load nametable position in variable
     LDA #>LOGO_NAMETABLE_POS
     STA write_address + 1
@@ -283,66 +399,40 @@ end:
     STA write_address
     STA PPU_ADDR
 
-drawLogo:
-    LDX #(LOGO_WIDTH - 3)   ; load logo width in X (-3 because first row has 2 empty tiles)
-
-;; the first row contains an empty tile at the beginning and end
-drawFirstRow:
-
-    ;; first tile is empty in first row
-    LDA #EMPTY_TILE ; load emtpy tile in A
-    STA PPU_DATA    ; store first empty tile
-
-    LDA #LOGO_TILE_0    ; load the first logo tile in A
-
-    ;; load first row of logo tiles
-@loop:
-    STA PPU_DATA    ; store current logo tile in vram
-    CLC             ; clear carry for incrementing logo tile
-    ADC #$01        ; increment logo tile in A
-    DEX             ; decrement amount of tiles to write in current row
-    BNE @loop       ; keep writing to row if amount did not reach 0
-
-    ;; last tile is empty in first row
-    TAX             ; save current logo tile to draw in X
-    LDA #EMPTY_TILE ; load empty tile in A
-    STA PPU_DATA    ; store empty tile in vram
-    TXA             ; load saved current logo tile back into A
-
-drawOtherRows:
-    LDY #LOGO_HEIGHT    ; load amount of rows in logo in Y
+    LDY #LOGO_HEIGHT
+    LDA #LOGO_TILE_0
 
 loopRow:
-    TAX ; save current logo tile to draw in X
+    LDX #LOGO_WIDTH
+
+loopCol:
+    STA PPU_DATA
+    CLC
+    ADC #$01
+
+    DEX
+    BNE loopCol
+
+    DEY
+    BEQ showCredits
+
+    PHA
 
     ;; set ppu write to next row
     CLC                     ; clear carry for arithmetic
     LDA write_address       ; load low byte of start address of prev row to write in A
     ADC #SCREEN_WIDTH       ; increment with screen width to get next row
     STA write_address       ; store low byte of start address of current row to write in variable
+    TAX
     LDA write_address + 1   ; load high byte of start address of prev row to write in A
     ADC #$00                ; add potential previous carry
     STA write_address + 1   ; store high byte of start address of current row to write in variable
+    STA PPU_ADDR
+    STX PPU_ADDR
 
-    ;; set ppu address
-    STA PPU_ADDR        ; store high byte of current row to write in vram
-    LDA write_address   ; load low byte of current row to write in A
-    STA PPU_ADDR        ; store low byte in vram
+    PLA
 
-    TXA             ; load current logo tile back into A
-    LDX #LOGO_WIDTH ; load width of the logo in X to use as counter
-
-    ;; write a tile
-@loopCol:
-    STA PPU_DATA    ; store current logo tile in vram
-    CLC             ; clear carry for arithmetic
-    ADC #$01        ; increment current logo tile
-
-    DEX         ; decrement amount of tiles to draw
-    BNE @loopCol ; if amount of cols to draw is bigger than 0, keep drawing
-
-    DEY         ; decrement amount of rows to draw
-    BNE loopRow ; if amount of rows to draw is bigger than 0, keep drawing lines
+    JMP loopRow
 
 showCredits:
 
@@ -399,14 +489,53 @@ end:
 
 .endproc
 
+.macro DrawPreviewList list_start, direction, place_subroutine, total_amount
+.scope
+    LDY #$00
+
+@loop:
+    LDA list_start + 2, Y    ; load conveyor direction in A
+    STA direction
+
+    TYA
+    PHA
+
+    LDA list_start, Y
+    LDX list_start + 1, Y
+
+    JSR place_subroutine
+    JSR FlushPpuQueue
+
+    PLA
+    TAY
+
+    INY
+    INY
+    INY
+
+    CMP #total_amount
+    BNE @loop
+.endscope
+.endmacro
+
+.proc DrawPreviewFactory
+    DrawPreviewList Conveyors, conveyor_dir, PlaceConveyor, TOTAL_CONVEYORS
+    DrawPreviewList Refineries, refinery_dir, PlaceRefinery, TOTAL_REFINERIES
+    DrawPreviewList Deposits, deposit_dir, PlaceDeposit, TOTAL_DEPOSITS
+    DrawPreviewList SellingPoints, selling_point_dir, PlaceSellingPoint, TOTAL_SELLING_POINTS
+    DrawPreviewList Factories, factory_dir, PlaceFactory, TOTAL_FACTORIES
+
+end:
+    RTS
+.endproc
 
 ;; =====================Color Palettes=====================
 
 TITLE_SCREEN_PALETTES_SIZE = TitleScreenPalettesEnd - TitleScreenPalettes
 TitleScreenPalettes:
-    .byte $1A, $1A, $00, $00
-    .byte $00, $00, $00, $00
-    .byte $00, $00, $00, $00
+    .byte $1A, $1A, $00, $0F
+    .byte $00, $00, $10, $0F
+    .byte $1A, $1A, $3C, $0F
     .byte $00, $00, $00, $00
 TitleScreenPalettesEnd:
 
@@ -417,7 +546,7 @@ credits_text: .byte "by 50%brakel"
 credits_text_end:
 
 START_TEXT_SIZE = start_text_end - start_text
-start_text: .byte "press start-"
+start_text: .byte "-press start-"
 start_text_end:
 
 THIBE_CREDIT_SIZE = thibe_credit_end - thibe_credit
@@ -445,5 +574,122 @@ CreditItemTable:
     .byte (3 << 5 | 1), <robbe_credit, >robbe_credit, ROBBE_CREDIT_SIZE
     .byte (4 << 5 | 1), <milan_credit, >milan_credit, MILAN_CREDIT_SIZE
     .byte (5 << 5 | 1), <viktor_credit, >viktor_credit, VIKTOR_CREDIT_SIZE
-    .byte (7 << 5 | 0), <start_text, >start_text, START_TEXT_SIZE
 CreditItemTableEnd:
+
+.byte (7 << 5 | 1), <start_text, >start_text, START_TEXT_SIZE
+
+PreviewFactory:
+TOTAL_CONVEYORS = ConveyorsEnd - Conveyors
+Conveyors:
+.byte $06, $05, $00
+.byte $07, $05, $00
+.byte $08, $05, $00
+.byte $0A, $05, $00
+.byte $0B, $05, $00
+.byte $06, $06, $00
+.byte $07, $06, $00
+.byte $08, $06, $00
+.byte $0A, $06, $00
+.byte $0B, $06, $00
+.byte $06, $07, $00
+.byte $07, $07, $00
+.byte $08, $07, $00
+.byte $09, $07, $01
+.byte $09, $08, $01
+.byte $09, $09, $00
+.byte $0A, $09, $00
+.byte $0B, $09, $00
+.byte $0C, $09, $00
+.byte $0D, $09, $00
+.byte $0E, $09, $01
+.byte $16, $02, $01
+.byte $16, $03, $02
+.byte $15, $03, $02
+.byte $14, $03, $02
+.byte $16, $08, $02
+.byte $15, $08, $02
+.byte $13, $08, $02
+.byte $12, $08, $02
+.byte $11, $08, $02
+.byte $10, $08, $01
+.byte $10, $09, $01
+.byte $0F, $07, $01
+.byte $0F, $08, $01
+.byte $0F, $09, $01
+.byte $0E, $0C, $01
+.byte $0E, $0D, $01
+.byte $1B, $0B, $02
+.byte $18, $0B, $02
+.byte $1B, $0C, $02
+.byte $1B, $0D, $02
+.byte $19, $11, $02
+.byte $18, $11, $02
+.byte $16, $11, $02
+.byte $15, $11, $02
+.byte $19, $13, $02
+.byte $18, $13, $02
+.byte $16, $13, $02
+.byte $15, $13, $02
+.byte $07, $0F, $00
+.byte $06, $0F, $00
+.byte $06, $10, $03
+.byte $02, $11, $01
+.byte $02, $12, $01
+.byte $02, $13, $00
+.byte $03, $13, $00
+.byte $04, $13, $03
+.byte $05, $13, $03
+.byte $06, $13, $03
+.byte $07, $13, $02
+.byte $05, $15, $03
+.byte $06, $15, $02
+.byte $07, $15, $02
+.byte $08, $15, $02
+ConveyorsEnd:
+
+TOTAL_REFINERIES = RefineriesEnd - Refineries
+Refineries:
+.byte $09, $05, $00
+.byte $09, $06, $00
+.byte $14, $08, $02
+.byte $17, $11, $02
+.byte $17, $13, $02
+.byte $05, $14, $03
+RefineriesEnd:
+
+TOTAL_DEPOSITS = DepositsEnd - Deposits
+Deposits:
+.byte $16, $01, $01
+.byte $05, $05, $00
+.byte $05, $06, $00
+.byte $05, $07, $00
+.byte $0F, $06, $01
+.byte $17, $08, $02
+.byte $1C, $0B, $02
+.byte $1C, $0C, $02
+.byte $1C, $0D, $02
+.byte $1A, $11, $02
+.byte $1A, $13, $02
+.byte $09, $15, $02
+.byte $08, $13, $02
+.byte $02, $10, $01
+DepositsEnd:
+
+TOTAL_SELLING_POINTS = SellingPointsEnd - SellingPoints
+SellingPoints:
+.byte $13, $03, $02
+.byte $0C, $05, $00
+.byte $0C, $06, $00
+.byte $0E, $0E, $01
+.byte $08, $0F, $00
+.byte $14, $11, $02
+.byte $14, $13, $02
+.byte $17, $0B, $02
+SellingPointsEnd:
+
+TOTAL_FACTORIES = FactoriesEnd - Factories
+Factories:
+.byte $0E, $0A, $03
+.byte $19, $0B, $02
+.byte $04, $11, $01
+FactoriesEnd:

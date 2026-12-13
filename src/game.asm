@@ -42,7 +42,7 @@
 .import cost, money
 .import ShowHud, InitHud, SetHudUpdateFlag, UpdateHud
 .import InitText
-.import UpdatePopupScreen, SetupPopupScreen, UpdateTitleScreen, HandleTitleStartPress
+.import UpdatePopupScreen, SetupPopupScreen, UpdateTitleScreen, HandleTitleStartPress, UpdateTitleScreenTick
 .import IsOverlappingRectTest
 .import UpdateScroll
 
@@ -836,14 +836,12 @@ startGame:
     STA flags                       ; Store the new state
 
     closePopup:
-        JSR DisableRendering
-        LDA nmi_flag
-        ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
-        STA nmi_flag
-
         LDA #CLOSE_POPUP
         JSR SetupPopupScreen
-
+        
+        LDA big_update_flags
+        ORA #UPDATE_POPUP
+        STA big_update_flags
 
         LDA #SFX_BUTTON_UNPRESSED   ; Load the SFX index
         JSR play_sfx                ; Uses A to know witch SFX to play
@@ -851,13 +849,12 @@ startGame:
         JMP endPaused               ; Jump to the and of the toggle logic
 
     backToStartLogic: 
-        JSR DisableRendering
-        LDA nmi_flag
-        ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
-        STA nmi_flag
+        LDA big_update_flags
+        ORA #RESET_GAME
+        STA big_update_flags
         PLA                       ; Remove last return adress
         PLA                       ; remove second part of last return address
-        JMP ResetGame
+
     endPaused:                    ; and of pause menu
         RTS
 .endproc
@@ -873,13 +870,12 @@ startGame:
     JSR CheckButtonPressed
     BCC done
 
-    JSR DisableRendering
-    LDA nmi_flag
-    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
-    STA nmi_flag
+    LDA big_update_flags
+    ORA #RESET_GAME
+    STA big_update_flags
+
     PLA                             ; Remove last return address
     PLA                             ; remove second part of last return address
-    JMP ResetGame
 
 done:
     RTS
@@ -899,18 +895,14 @@ done:
     LDA #SFX_DEATH
     JSR play_sfx
 
-    ;; disable rendering for 1 frame
-    JSR DisableRendering
-    LDA nmi_flag
-    ORA #(ENABLE_RENDERING | WAIT_RENDER_FRAME)  ; disable rendering for 1 frame and then enable rendering
-    STA nmi_flag
+    LDA #SHOW_GAMEOVER_SCREEN
+    JSR SetupPopupScreen
 
     LDA big_update_flags
     ORA #UPDATE_POPUP
     STA big_update_flags
 
-    LDA #SHOW_GAMEOVER_SCREEN
-    JMP SetupPopupScreen
+    RTS
 .endproc
 
 ;*********************************************************
@@ -1380,6 +1372,8 @@ handleUpdate:
 updateTitleScreen:
     INC r_seed
     JSR UpdateTitleScreen
+    JSR UpdateTitleScreenTick
+
     JMP lateUpdate
 
     ;; updates that only need to happen during gameplay
@@ -1389,14 +1383,16 @@ updateGameplay:
 
 SkipHudUpdate:
     JSR FlushPpuQueue           ; send the PPU writes that the main loop queued (conveyor tiles)
-    
+
+    ;; all updates that needs to be done at the end
+lateUpdate:
+
+    ;; also needs to update when title screen is showing because color swapping is bound to this =(
     JSR DrawConveyor            ; palette writes, returns PPUCTRL bit 4 in A
     ORA #%10000000              ; PPUCTRL bit 7: keep NMI enabled (OR in your other PPUCTRL bits)
     STA ppu_ctrl_copy
     STA PPU_CTRL                ; must come after the palette writes
 
-    ;; all updates that needs to be done at the end
-lateUpdate:
     JSR UpdateScroll
     JSR famistudio_update       ; code from the book
 
