@@ -232,9 +232,6 @@ end:
     CPY #REFINERY_NO_PENDING          ; ...
     BNE refused                       ; yes: take no input, the item waits on the belt
 
-    STA incoming_item
-    LDX refinery_index
-
     CMP #ITEM_WHEAT
     BEQ addWheat
 
@@ -457,6 +454,6 @@ next:
     LDA #$FF
 
     STA refinery_x, Y
-    STA refinery_y, Y
+    STA refinery_y, Y       
     RTS
 .endproc
