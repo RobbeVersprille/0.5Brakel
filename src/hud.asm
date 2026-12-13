@@ -566,6 +566,34 @@ drawTotal:
 
 .endproc
 
+POOR_TITLE_LENGTH = poor_title_end - poor_title
+poor_title:         .byte "Poor"
+poor_title_end:
+
+UNEMPLOYED_TITLE_LEGNTH = unemployed_title_end - unemployed_title
+unemployed_title:   .byte "Unemployed"
+unemployed_title_end:
+
+BUISNESS_MAN_TITLE_LENGTH = buisness_man_title_end - buisness_man_title
+buisness_man_title: .byte "Buisness Man"
+buisness_man_title_end:
+
+RICH_TITLE_LENGTH = rich_title_end - rich_title
+rich_title:         .byte "Rich"
+rich_title_end:
+
+KING_TITLE_LENGTH = king_title_end - king_title
+king_title:         .byte "King"
+king_title_end:
+
+CHEATER_TITLE_LENGTH = cheater_title_end - cheater_title
+cheater_title:      .byte "Cheater"
+cheater_title_end:
+
+PlayerTitles:
+    .byte #>poor_title, #<poor_title, POOR_TITLE_LENGTH, 
+PlayerTitlesEnd:
+
 ;; Item table stores positions of hud items
 ;; Byte 1: position
 ;;      bit 0-4: X position in hud
