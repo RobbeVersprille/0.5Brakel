@@ -21,6 +21,7 @@
 
 .import InitRefinery
 .import UpdateDeposit
+.import UpdateRefinery
 .import PlaceDeposit, RotateDeposit, RemoveDeposit, FindDeposit
 .import PlaceRefinery
 .import RotateRefinery
@@ -318,6 +319,7 @@ lateUpdate:
 
     JSR UpdateConveyor               ; once per frame
     JSR UpdateFactory
+    JSR UpdateRefinery
     JSR UpdateDeposit
 
 end:                               ; END of MAIN
@@ -658,6 +660,8 @@ hitDeposit:
     LDX del_y                       ; Load the Y pos of the delete tile
     JSR RemoveDeposit               ; carry clear = removed
     BCS retry                       ; PPU queue full: same tile again next frame
+    LDA #HUD_UPDATE_WORKERS
+    JSR SetHudUpdateFlag            ; Update the workers in the hud
     JMP removed                     ; go to removed
 hitSellingPoint:
     LDA del_x                       ; x position of delete tile
@@ -709,8 +713,6 @@ newMaxY:
     STX temp+3                      ; store the max y
     RTS                             ; return
 .endproc
-
-
 
 .proc AdvanceDeleteTile             ; uses the bounds that LoadDeleteBounds put in temp
     INC del_x                       ; Increment the tile to delete x pos
@@ -1123,6 +1125,9 @@ done:
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
 
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
+
 done:
     RTS                             ; return to caller
 .endproc
@@ -1142,6 +1147,9 @@ done:
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
 
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
+
 done:
     RTS                            ; return to Main
 .endproc
@@ -1160,6 +1168,9 @@ done:
 
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
+
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
 
     done:
         RTS                         ; return to Main
@@ -1184,6 +1195,9 @@ done:
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
 
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
+
     done:
         RTS                         ; Return
 .endproc
@@ -1201,6 +1215,9 @@ done:
 
     LDA #HUD_UPDATE_MONEY
     JSR SetHudUpdateFlag
+
+    LDA #SFX_BUTTON_PRESSED
+    JSR play_sfx
     
     done:
         RTS                         ; Return
@@ -1248,7 +1265,7 @@ done:
     BCS failed                      ; Max workers reached
 
     LDA #SFX_BUTTON_PRESSED
-    JMP play_sfx
+    JSR play_sfx
     end:
         RTS                         ; Return
     failed:
