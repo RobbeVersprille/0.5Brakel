@@ -6,6 +6,7 @@
 
 .export ResourceNodeTable
 .export InitResourceNodes, PlaceResourceNodes, FindResourceNode
+.export selected_resource_index
 
 
 .segment "BSS"
@@ -14,6 +15,8 @@
     ; Byte 1: pos y (top left)
     ; Byte 2: resource type
     ResourceNodeTable: .res (RESOURCE_NODE_MEMORY_SIZE*RESOURCE_NODES_ALLOWED)
+    selected_resource_index: .res 1   ; The index of the selected resource 
+
 
 .segment "CODE"
 
@@ -24,6 +27,8 @@
 
 
 .proc InitResourceNodes
+    LDA #$FF
+    STA selected_resource_index
     LDX #$00
 @loop:  
     ; Calc offset in storage and put it in Y register

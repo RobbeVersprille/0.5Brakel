@@ -156,7 +156,7 @@ ITEM_OAM_BYTES = ITEM_OAM_SLOTS * OAM_SLOT_SIZE          ; the same in bytes
 
 ; Set to 1 to spawn an item on the first conveyor in the list every CONVEYOR_DEBUG_STEPS steps, to see
 ; the items without any deposit points (cycles through all item types). Leave it 0 in the real game.
-CONVEYOR_DEBUG_SPAWN = 1
+CONVEYOR_DEBUG_SPAWN = 0
 CONVEYOR_DEBUG_STEPS = 16
 
 .segment "ZEROPAGE"                   ; variables private to this file

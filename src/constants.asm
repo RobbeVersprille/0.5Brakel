@@ -356,7 +356,7 @@ COST_DESTROY_BYTE2 = 00     ; Value = 0
     CURSOR_TILE
     AREA_SELECT_CURSOR_TILE
     AREA_CORNER_TOP
-
+    HAND_CURSOR
     FONT_TILE_PROCENT = $25
 
     ;; item tiles

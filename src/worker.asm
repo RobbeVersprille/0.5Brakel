@@ -118,10 +118,11 @@ resources: .word $18E0
 ;; @param current_worker_deposit: index of the deposit in the deposit list
 ;; @param current_worker_brain: index of the resource to get
 ;; registers used: A, X
+;; Sets carry on fail
 .proc AddWorkerAtDeposit
     LDX workers_size    ; load amount of worker workers stored in X (use as index later)
     CPX #MAX_WORKERS    ; compare to max amount of workers that can be stored
-    BEQ end             ; if they are equal, dont add worker and to to end
+    BEQ failed          ; if they are equal, dont add worker and to to end
 
 copyWorker:
     LDA current_worker_x    ; load x position of worker to add
@@ -147,6 +148,10 @@ copyWorker:
     JMP SetHudUpdateFlag
 
 end:
+    CLC
+    RTS
+failed: 
+    SEC
     RTS
 .endproc
 
