@@ -1111,7 +1111,7 @@ done:
     LDA cursor_x                    ; load deposit x coordinate
     LDX cursor_y                    ; load deposit y coordinate
     JSR PlaceDeposit                ; place the deposit and queue its tile graphic
-    BCS done                        ; no free deposit slot or PPU queue full
+    BCS failed                        ; no free deposit slot or PPU queue full
     JSR SubCostFromMoney            ; only charge after placement succeeded
 
     LDA #HUD_UPDATE_MONEY
@@ -1122,6 +1122,9 @@ done:
 
 done:
     RTS                             ; return to caller
+failed:
+        LDA #SFX_FAILED_INPUT
+        JMP play_sfx
 .endproc
 
 .proc HandleConveyorBuild           ; MAIN LOOP: builds a conveyor on the cursor tile when the build button was pressed
@@ -1133,7 +1136,7 @@ done:
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceConveyor               ; add it to the list, the NMI draws it
-    BCS done                        ; Max conveyors reached
+    BCS failed                        ; Max conveyors reached
     JSR SubCostFromMoney            ; Subtract the cost from money
 
     LDA #HUD_UPDATE_MONEY
@@ -1144,6 +1147,9 @@ done:
 
 done:
     RTS                            ; return to Main
+failed:
+    LDA #SFX_FAILED_INPUT
+    JMP play_sfx
 .endproc
 
 .proc HandleFactoryBuild            ; MAIN LOOP: builds a factory on the cursor tile when the build button was pressed
@@ -1182,6 +1188,7 @@ done:
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceRefinery               ; TODO: FIX THIS FUNCTION
+    BCS failed
     JSR SubCostFromMoney            ; Subtract the cost from money
 
     LDA #HUD_UPDATE_MONEY
@@ -1192,6 +1199,9 @@ done:
 
     done:
         RTS                         ; Return
+    failed:
+        LDA #SFX_FAILED_INPUT
+        JMP play_sfx
 .endproc
 
 .proc HandleCollectionBuild         ;TODO: add the build logic of Collection here 
@@ -1203,6 +1213,7 @@ done:
     LDA cursor_x                    ; the tile column under the cursor
     LDX cursor_y                    ; the tile row under the cursor
     JSR PlaceSellingPoint           ; TODO: FIX THIS FUNCTION
+    BCS failed
     JSR SubCostFromMoney
 
     LDA #HUD_UPDATE_MONEY
@@ -1213,6 +1224,9 @@ done:
     
     done:
         RTS                         ; Return
+    failed:
+        LDA #SFX_FAILED_INPUT
+        JMP play_sfx
 .endproc
 
 
@@ -1255,6 +1269,11 @@ done:
     STA current_worker_y
     JSR AddWorkerAtDeposit
     BCS failed                      ; Max workers reached
+    JSR SubCostFromMoney            ; Subtract the cost from money
+
+    LDA #HUD_UPDATE_MONEY
+    JSR SetHudUpdateFlag
+
 
     LDA #SFX_BUTTON_PRESSED
     JSR play_sfx

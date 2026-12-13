@@ -26,16 +26,16 @@
 .import FindDeposit
 .import current_nametable
 
-.export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory
+.export PlaceFactory, RemoveFactory, RotateFactory, InitFactory, UpdateFactory, TakeFactoryInput, FindFactory, FactoryAccepts
 .export factory_state       ;
 .export FactoryDraw, DrawAllFactoriesInRect
 .exportzp factory_dir
 
 ;lookup table
 FactoryOutDx:
-    .byte $02, $02, $FF, $00        ; x offset per rotation (0, 90, 180, 270)
+    .byte $02, $00, $FF, $02        ; x offset per rotation (0, 90, 180, 270)
 factoryOutDy:
-    .byte $02, $FF, $00, $02        ; y offset per rotation
+    .byte $02, $02, $00, $FF        ; y offset per rotation
 
 
 .segment "ZEROPAGE"          ; Zero page variables
@@ -58,6 +58,7 @@ factory_check_end_x: .res 1
 factory_check_end_y: .res 1
 
 factory_dir: .res 1                          ; Direction of the factory
+factory_temp_dir: .res 1
 
 factory_find_x: .res 1
 factory_find_y: .res 1
@@ -898,5 +899,19 @@ end:
         STX PPU_ADDR
         STA PPU_ADDR
         STY PPU_DATA
+        RTS
+.endproc
+
+.proc FactoryAccepts
+    STA factory_temp_dir             
+    LDA factory_state, X
+    AND #BUILDING_DIRECTION_MASK      ; bits 0-1 = the direction of the factory
+    CMP factory_temp_dir             ; the same direction as the item moves in?
+    BEQ accepted
+    CLC                               ; no: side or front
+    RTS
+
+    accepted:
+        SEC                               ; yes: it comes in at the back
         RTS
 .endproc

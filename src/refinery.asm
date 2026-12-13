@@ -7,7 +7,7 @@
 
 .import FindConveyor
 
-.export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery, RemoveRefinery, TakeRefineryInput, DrawAllRefineries, UpdateRefinery
+.export InitRefinery, PlaceRefinery, RotateRefinery, FindRefinery, RemoveRefinery, TakeRefineryInput, DrawAllRefineries, UpdateRefinery, RefineryAccepts
 .exportzp refinery_dir
 
 ;lookup tables for the x and y step per direction (right, down, left, up)
@@ -31,6 +31,7 @@ refinery_out_item: .res 1
 refinery_slot: .res 1
 incoming_item: .res 1
 
+refinery_temp_dir: .res 1
 .segment "BSS"              ; BSS variables
 
 refinery_wheat: .res MAX_REFINERIES       ; Reserve 1 byte for wheat ingredient
@@ -457,4 +458,18 @@ next:
     STA refinery_x, Y
     STA refinery_y, Y       
     RTS
+.endproc
+
+.proc RefineryAccepts
+    STA refinery_temp_dir             
+    LDA refinery_state, X
+    AND #BUILDING_DIRECTION_MASK      ; bits 0-1 = the direction of the factory
+    CMP refinery_temp_dir             ; the same direction as the item moves in?
+    BEQ accepted
+    CLC                               ; no: side or front
+    RTS
+
+    accepted:
+        SEC                               ; yes: it comes in at the back
+        RTS
 .endproc
