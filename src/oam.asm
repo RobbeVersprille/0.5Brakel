@@ -31,11 +31,13 @@ oam_copy: .res 256
 
 .proc InitOamData
     LDX #$00        ; load index to start clearing in X
+    LDY #$00        ; 0 will clear everything
     JMP ClearOAM    ; clear all oam bytes
 .endproc
 
 ;; clears all bytes in the oam copy
 ;; @param X: byte index to start from
+;; @param Y: total amount to clear (0 will clear everything)
 ;; registers used: A, X
 .proc ClearOAM
     LDA #$00        ; load reset value in A
@@ -43,6 +45,7 @@ oam_copy: .res 256
 @loop:
     STA oam_copy, X ; store reset value in oam_copy at index of X
     INX             ; increment counter
+    DEY
     BNE @loop       ; if X hasnt overflowed into 0, keep looping
 
     RTS
