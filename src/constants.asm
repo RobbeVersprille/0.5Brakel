@@ -144,13 +144,14 @@ MAX_FACTORIES = 4              ;Set a limit for the number of factories in the g
 FACTORY_QUEUE_ENTRIES = 10      ; tiles in a factory (2x3 or 3x2): queue entries one placement needs
 MAX_INVENTORY = 15             ;Limit of 1 resource that a factory can hold
 BUILDING_DIRECTION_MASK = %00000011      ;direction mask to make the rotation wrap 3 -> 0
+FACTORY_NO_PENDING = $FF
 
 ;; ==============================================
 ;;  REFINERY CONSTANTS
 ;; ==============================================
 
 MAX_REFINERIES = 12 ; Maximum number of refineries allowed
-
+REFINERY_NO_PENDING = $FF
 ;; ==============================================
 ;;  DEPOSIT CONSTANTS
 ;; ==============================================
