@@ -19,7 +19,7 @@
     ROTATE_FLAG          = %00010000 ; bit 4 = rotate selected item
     TITLE_SCREEN         = %00100000 ; bit 5 = title screen is playing
     DELETING_FLAG        = %01000000 ; bit 6 = deleting of shit is happening
-    GAME_OVER_FLAG            = %10000000 ; bit 7 = Game is game over
+    GAME_OVER_FLAG       = %10000000 ; bit 7 = Game is game over
 
 ;; ----------------------------------------------
 ;; CURSOR CONSTANTS
@@ -171,7 +171,7 @@ MAX_SELLING_POINTS = 8
 ;;  RESET CONSTANTS
 ;; ==============================================
 
-MAX_WORKERS = 16
+MAX_WORKERS = 24
 
 ;; ==============================================
 ;;  RESET CONSTANTS
