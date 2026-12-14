@@ -48,9 +48,7 @@
 .import deposit_x, deposit_y, TakeDepositInput, ResourceNodeTable
 .import ClearOAM
 
-.segment "ZEROPAGE"
-
-.segment "WRAM"
+.segment "BSS"
 WORKER_ATTRIBUTE    = $02
 WORKER_SPRITE       = WORKER_TILE
 

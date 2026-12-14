@@ -694,7 +694,7 @@ SellingPointsEnd:
 
 TOTAL_FACTORIES = FactoriesEnd - Factories
 Factories:
-.byte $0E, $0A, $03
+.byte $0E, $0A, $01
 .byte $19, $0B, $02
-.byte $04, $11, $01
+.byte $04, $11, $03
 FactoriesEnd:
