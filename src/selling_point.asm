@@ -306,14 +306,17 @@ selling_point_state: .res MAX_SELLING_POINTS
         JSR AddMoney                    ; add amount stored in constants
         JMP done
     sellWood:
+        LDX #$01
         LDA #ITEM_WOOD_PRICE
         JSR AddMoney                    ; add amount stored in constants
         JMP done
     sellStone:
+        LDX #$01
         LDA #ITEM_STONE_PRICE
         JSR AddMoney                    ; add amount stored in constants
         JMP done
     sellWheat:
+        LDX #$01
         LDA #ITEM_WHEAT_PRICE
         JSR AddMoney                    ; add amount stored in constants
                                         

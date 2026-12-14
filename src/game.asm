@@ -476,7 +476,7 @@ attributeLoop:
     JMP endHandleHud                ; Skip To end
 
     AddDebugAmount:                 ; Add the debug amount of coins to money 
-       LDX #$00                     ; Set the offset to 0
+       LDX #$01                     ; Set the offset to 0
        LDA #DEBUG_COIN_AMOUNT       ; Load the debug amount
        JSR AddMoney                 ; Subroutine from money
 
