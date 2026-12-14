@@ -40,7 +40,7 @@
 .include "constants.asm"
 
 .import SetHudUpdateFlag
-.import math_register
+.import add_register
 
 .export money, cost, money_requirement_index
 .export InitMoney, AddMoney, SubMoney, SubCostFromMoney, GetMoneyRequirementIndex
@@ -202,10 +202,10 @@ processByte:
 nextEntry:
     
     ;; get next table entry by adding the bytes that were not checked
-    STX math_register    ; store amount of bytes that were left for money index in the add register
+    STX add_register    ; store amount of bytes that were left for money index in the add register
     TYA                 ; transfer byte index to A for adding
     SEC                 ; set the carry because we always want to add at least 1 + amount to skip
-    ADC math_register    ; add the amount of bytes we skipped
+    ADC add_register    ; add the amount of bytes we skipped
     TAY                 ; transfer new byte index into A again
 
     LDX #(MONEY_BYTES - 1)  ; load last byte index for money variable
@@ -220,10 +220,10 @@ end:
 ;; this table is in big endian so GetMoneyRequirementIndex could easily loop over the big values first
 MONEY_REQUIREMENT_SIZE = MoneyRequirementEnd - MoneyRequirement
 MoneyRequirement:
-    .byte $00, $00, $00, $00, $00   ; 0
-    .byte $00, $00, $00, $31, $63   ; 4 999
-    .byte $00, $00, $04, $63, $63   ; 49 999
-    .byte $00, $00, $09, $63, $63   ; 99 999
-    .byte $00, $00, $63, $63, $63   ; 999 999
-    .byte $09, $63, $63, $63, $63   ; 999 999 999
+    .byte $00, $00, $00, $00, $00   ; 0 => Unemployed
+    .byte $00, $00, $00, $09, $63   ; 999 => Poor
+    .byte $00, $00, $00, $63, $63   ; 9 999 => Business man
+    .byte $00, $00, $09, $63, $63   ; 99 999 => Rich
+    .byte $00, $09, $63, $63, $63   ; 9 999 999 => King
+    .byte $09, $63, $63, $63, $63   ; 999 999 999 => Cheater
 MoneyRequirementEnd:
