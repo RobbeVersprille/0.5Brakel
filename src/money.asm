@@ -66,7 +66,7 @@ MoneyVariablesEnd:
     CPX #(MoneyVariablesEnd - MoneyVariables)   ; check if index < MONEY_BYTES
     BNE @loop                                   ; while index < MONEY_BYTES keep looping
     
-    LDA #02
+    LDA #05
     LDX #1
     JSR AddMoney
     LDA #HUD_UPDATE_MONEY
