@@ -254,7 +254,7 @@ POPUP_NAMETABLE_OFFSET = NAMETABLE_0 + (POPUP_POS_Y * SCREEN_WIDTH) + POPUP_POS_
 MONEY_BYTES = 5
 COST_BYTES = 3
 
-DEBUG_COIN_AMOUNT = 50 ; amount of money given by the debug
+DEBUG_COIN_AMOUNT = 10 ; amount of money given by the debug
 
 ;; ==============================================
 ;;  COST CONSTANTS
