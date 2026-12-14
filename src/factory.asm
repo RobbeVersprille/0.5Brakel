@@ -785,10 +785,7 @@ end:
     RTS
 .endproc
 
-;; TODO:
-;; This is identical to FactoryDraw except it draws to vram immediatly
-;; instead of to ppu queue, this is used in DrawAllFactoriesInRect since
-;; rendering is disabled so we are not limited to vblank cycles
+;; Force draw the factory without using the ppuqueque
 .proc ForceDrawFactory
     LDY factory_y, X                 ; Y = tile row of this factory
     LDA factory_x, X                 ; A = tile column of this factory

@@ -294,21 +294,22 @@ end:
 
 ;; updates the title screen tick
 .proc UpdateTitleScreenTick
-    LDA state
-    CMP #END_SCROLL
-    BNE doTick
+    LDA state       ; load state in A
+    CMP #END_SCROLL ; check if the scroll has ended
+    BNE doTick      ; if not equal, do a tick
 
+    ;; handle the on scroll end state
     JSR OnScrollEnd
 
 doTick:
-    INC title_screen_tick
-    LDA title_screen_tick
-    AND #COLOR_SWAP_TICK
-    BEQ end
+    INC title_screen_tick   ; increment screen tick
+    LDA title_screen_tick   ; load screen tick in A
+    AND #COLOR_SWAP_TICK    ; check if color swap bit was set
+    BEQ end                 ; if not, go to the end
 
-    LDA title_screen_tick
-    EOR #COLOR_SWAP_TICK
-    STA title_screen_tick
+    LDA title_screen_tick   ; load title screen tick in A
+    EOR #COLOR_SWAP_TICK    ; toggle color swap flag
+    STA title_screen_tick   ; store back in screen tick
 
     LDA #PALETTE_TO_SWAP            ; load index of color palette to swap
     ASL                             ; *2
@@ -320,12 +321,13 @@ doTick:
     TXA                 ; transfer byte index to a
     STA PPU_ADDR        ; store in ppu address
 
-    LDA title_screen_tick
-    EOR #SWAP_FLAG
-    STA title_screen_tick
-    AND #SWAP_FLAG
-    BEQ swapOdd
+    LDA title_screen_tick   ; load the title screen tick value in A
+    EOR #SWAP_FLAG          ; toggle the swap flag
+    STA title_screen_tick   ; store it back in  screen tick
+    AND #SWAP_FLAG          ; check if swap flag was set
+    BEQ swapOdd             ; if not, swap the odd frame
 
+    ;; swap 2 colors in the palette
 swapEven:
     LDY TitleScreenPalettes, X
     STY PPU_DATA
@@ -338,6 +340,7 @@ swapEven:
 
     JMP end
 
+    ;; swap 2 colors in the palette
 swapOdd:
     LDY TitleScreenPalettes + 3, X  ; load first color of the color palette in Y
     STY PPU_DATA
@@ -353,23 +356,23 @@ end:
 .endproc
 
 .proc OnScrollEnd
-    LDA #DONE
-    STA state
+    LDA #DONE   ; load the done state of the title screen in A
+    STA state   ; store it in the state
     
-    LDA #<start_text
-    STA string_ptr
-    LDA #>start_text
-    STA string_ptr + 1
+    LDA #<start_text    ; load the start text low byte in A
+    STA string_ptr      ; store it in string ptr low byte
+    LDA #>start_text    ; load the high byte in A
+    STA string_ptr + 1  ; store the high byte in in string ptr high byte
 
-    LDA #START_TEXT_SIZE
-    STA string_size
+    LDA #START_TEXT_SIZE    ; load the start text size in A
+    STA string_size         ; store it in the string size
 
-    LDA #>START_TEXT_NAMETABLE_POS
-    STA PPU_ADDR
-    LDA #<START_TEXT_NAMETABLE_POS
-    STA PPU_ADDR
+    LDA #>START_TEXT_NAMETABLE_POS  ; load the high byte of the nametable position in A
+    STA PPU_ADDR                    ; store it in ppu address
+    LDA #<START_TEXT_NAMETABLE_POS  ; load the low byte of the nametable position in A
+    STA PPU_ADDR                    ; store it in ppu address
 
-    JMP DrawText
+    JMP DrawText                    ; go to draw text
 .endproc
 
 ;; handles a start press in the title screen
@@ -399,24 +402,24 @@ end:
     STA write_address
     STA PPU_ADDR
 
-    LDY #LOGO_HEIGHT
-    LDA #LOGO_TILE_0
+    LDY #LOGO_HEIGHT    ; load the logo height in Y
+    LDA #LOGO_TILE_0    ; load the first logo tile in A
 
 loopRow:
-    LDX #LOGO_WIDTH
+    LDX #LOGO_WIDTH ; load the logo width in X
 
 loopCol:
-    STA PPU_DATA
-    CLC
-    ADC #$01
+    STA PPU_DATA    ; store the current logo tile in vram
+    CLC             ; clear carry
+    ADC #$01        ; increment A
 
-    DEX
-    BNE loopCol
+    DEX             ; decrement amount of cols to write
+    BNE loopCol     ; if amount of cols to write is >0, keep looping
 
-    DEY
-    BEQ showCredits
+    DEY             ; decrement amount of rows to write
+    BEQ showCredits ; if amount of rows to write is <= 0, stop looping go to show credits
 
-    PHA
+    PHA ; push current logo tile onto stack
 
     ;; set ppu write to next row
     CLC                     ; clear carry for arithmetic
@@ -427,12 +430,13 @@ loopCol:
     LDA write_address + 1   ; load high byte of start address of prev row to write in A
     ADC #$00                ; add potential previous carry
     STA write_address + 1   ; store high byte of start address of current row to write in variable
-    STA PPU_ADDR
-    STX PPU_ADDR
+    
+    STA PPU_ADDR    ; store high byte of position in ppu address
+    STX PPU_ADDR    ; store low byte of position in ppu address
 
-    PLA
+    PLA ; pop the current logo tile from the stack
 
-    JMP loopRow
+    JMP loopRow ; keep looping the row
 
 showCredits:
 
@@ -491,29 +495,30 @@ end:
 
 .macro DrawPreviewList list_start, direction, place_subroutine, total_amount
 .scope
-    LDY #$00
+    LDY #$00    ; load 0 for list byte index
 
 @loop:
-    LDA list_start + 2, Y    ; load conveyor direction in A
-    STA direction
+    LDA list_start + 2, Y    ; load building direction in A
+    STA direction            ; keep it in direction
 
-    TYA
-    PHA
+    TYA ; transfer byte index into A
+    PHA ; push A
 
-    LDA list_start, Y
-    LDX list_start + 1, Y
+    LDA list_start, Y       ; load x position of building in A 
+    LDX list_start + 1, Y   ; load y position of building in A
 
-    JSR place_subroutine
-    JSR FlushPpuQueue
+    JSR place_subroutine    ; call the place building subroutine
+    JSR FlushPpuQueue       ; flush the ppu queue
 
-    PLA
-    TAY
+    PLA ; popp the byte index in A
+    TAY ; transfer byte index back into Y
 
+    ;; increment with 3 to get next building
     INY
     INY
     INY
 
-    CMP #total_amount
+    CPY #total_amount   ; check if byte index is still valid
     BNE @loop
 .endscope
 .endmacro
