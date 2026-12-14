@@ -267,10 +267,12 @@ selling_point_state: .res MAX_SELLING_POINTS
     CLC                 ; clear carry: failed, item ID is invalid
     RTS                 ; return
     sellPlanks:
+        LDX #$01
         LDA #ITEM_PLANK_PRICE
         JSR AddMoney                    ; add amount stored in constants
         JMP done
     sellSand:
+        LDX #$01
         LDA #ITEM_SAND_PRICE
         JSR AddMoney                    ; add amount stored in constants
         JMP done
@@ -299,18 +301,22 @@ selling_point_state: .res MAX_SELLING_POINTS
             JMP done
 
     sellPotion:
+        LDX #$01
         LDA #ITEM_POTION_PRICE
         JSR AddMoney                    ; add amount stored in constants
         JMP done
     sellWood:
+        LDX #$01
         LDA #ITEM_WOOD_PRICE
         JSR AddMoney                    ; add amount stored in constants
         JMP done
     sellStone:
+        LDX #$01
         LDA #ITEM_STONE_PRICE
         JSR AddMoney                    ; add amount stored in constants
         JMP done
     sellWheat:
+        LDX #$01
         LDA #ITEM_WHEAT_PRICE
         JSR AddMoney                    ; add amount stored in constants
                                         

@@ -66,7 +66,7 @@ MoneyVariablesEnd:
     CPX #(MoneyVariablesEnd - MoneyVariables)   ; check if index < MONEY_BYTES
     BNE @loop                                   ; while index < MONEY_BYTES keep looping
     
-    LDA #02
+    LDA #05
     LDX #1
     JSR AddMoney
     LDA #HUD_UPDATE_MONEY
@@ -220,10 +220,10 @@ end:
 ;; this table is in big endian so GetMoneyRequirementIndex could easily loop over the big values first
 MONEY_REQUIREMENT_SIZE = MoneyRequirementEnd - MoneyRequirement
 MoneyRequirement:
-    .byte $00, $00, $00, $00, $00   ; 0
-    .byte $00, $00, $00, $31, $63   ; 4 999
-    .byte $00, $00, $04, $63, $63   ; 49 999
-    .byte $00, $00, $09, $63, $63   ; 99 999
-    .byte $00, $00, $63, $63, $63   ; 999 999
-    .byte $09, $63, $63, $63, $63   ; 999 999 999
+    .byte $00, $00, $00, $00, $00   ; 0 => Unemployed
+    .byte $00, $00, $00, $09, $63   ; 999 => Poor
+    .byte $00, $00, $00, $63, $63   ; 9 999 => Business man
+    .byte $00, $00, $09, $63, $63   ; 99 999 => Rich
+    .byte $00, $09, $63, $63, $63   ; 9 999 999 => King
+    .byte $09, $63, $63, $63, $63   ; 999 999 999 => Cheater
 MoneyRequirementEnd:
